@@ -109,6 +109,7 @@ export function ReimbursementClaimTableRow({
         action();
     };
 
+    const isPending = row.workflow_state === 'Pending' || (!row.workflow_state && row.paid !== 1);
     const showActions = isHR && canEdit && (row.workflow_state === 'Pending' || row.workflow_state === 'Submitted');
 
     return (
@@ -188,7 +189,7 @@ export function ReimbursementClaimTableRow({
 
                 <TableCell align="right">
                     <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end', alignItems: 'center' }}>
-                        {canEdit && row.workflow_state !== 'Rejected' && (
+                        {canEdit && row.workflow_state !== 'Rejected' && !isPending && (
                             <IconButton onClick={(e) => handleClick(e, onEdit)} color="primary">
                                 <Iconify icon="solar:pen-bold" />
                             </IconButton>
