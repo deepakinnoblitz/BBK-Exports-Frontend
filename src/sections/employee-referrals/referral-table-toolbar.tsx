@@ -45,6 +45,18 @@ export function ReferralTableToolbar({
 }: Props) {
   const [sortAnchorEl, setSortAnchorEl] = useState<null | HTMLElement>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const handleSortClick = (event: React.MouseEvent<HTMLElement>) => {
     setSortAnchorEl(event.currentTarget);
@@ -61,6 +73,7 @@ export function ReferralTableToolbar({
 
   const handleClearSearch = () => {
     onFilterName({ target: { value: '' } } as React.ChangeEvent<HTMLInputElement>);
+    searchInputRef.current?.focus();
   };
 
   const currentSortLabel = sortOptions?.find((opt) => opt.value === sortBy)?.label || 'Sort';
@@ -97,6 +110,7 @@ export function ReferralTableToolbar({
       >
         <OutlinedInput
           fullWidth
+          inputRef={searchInputRef}
           value={filterName}
           onChange={onFilterName}
           onFocus={() => setIsSearchFocused(true)}
