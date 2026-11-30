@@ -136,6 +136,8 @@ export function handleFrappeError(json: any, defaultMessage: string = "An error 
 
     // If a "Mandatory Fields Required" message exists, remove individual "Value missing" messages
     const hasMandatorySummary = processedMessages.some(m => m.startsWith('Mandatory Fields Required'));
+    // If a formatted "already exists. Please use a different name." message exists, remove redundant raw "already exists" messages
+    const hasDuplicateSummary = processedMessages.some(m => m.includes('already exists. Please use a different name.'));
 
     const finalMessages = processedMessages.filter((m, index) => {
         // Normalization for comparison - remove all spaces and lowercase
@@ -150,6 +152,11 @@ export function handleFrappeError(json: any, defaultMessage: string = "An error 
 
         // Remove individual "Value missing" if we have a summary
         if (hasMandatorySummary && m.toLowerCase().includes('value missing')) return false;
+
+        // Remove redundant raw "already exists" if we have the formatted duplicate summary
+        if (hasDuplicateSummary && m.toLowerCase().includes('already exists') && !m.includes('already exists. Please use a different name.')) {
+            return false;
+        }
 
         return true;
     });
