@@ -760,8 +760,36 @@ export function JobOpeningsView() {
                             </Stack>
                             <DatePicker
                                 label="Closes On"
+                                minDate={
+                                    editJob?.posted_on && dayjs(editJob.posted_on).isValid()
+                                        ? dayjs(editJob.posted_on).startOf('day')
+                                        : editJob?.creation && dayjs(editJob.creation).isValid()
+                                            ? dayjs(editJob.creation).startOf('day')
+                                            : dayjs().startOf('day')
+                                }
                                 value={formData.closes_on ? dayjs(formData.closes_on) : null}
-                                onChange={(newValue) => setFormData({ ...formData, closes_on: newValue?.format('YYYY-MM-DD') || '' })}
+                                onChange={(newValue) => {
+                                    if (!newValue) {
+                                        setFormData({ ...formData, closes_on: '' });
+                                        return;
+                                    }
+                                    if (!newValue.isValid()) return;
+                                    const minDate =
+                                        editJob?.posted_on && dayjs(editJob.posted_on).isValid()
+                                            ? dayjs(editJob.posted_on).startOf('day')
+                                            : editJob?.creation && dayjs(editJob.creation).isValid()
+                                                ? dayjs(editJob.creation).startOf('day')
+                                                : dayjs().startOf('day');
+                                    if (newValue.isBefore(minDate, 'day')) {
+                                        setSnackbar({
+                                            open: true,
+                                            message: 'Closes On date cannot be earlier than Posted Date',
+                                            severity: 'error',
+                                        });
+                                        return;
+                                    }
+                                    setFormData({ ...formData, closes_on: newValue.format('YYYY-MM-DD') });
+                                }}
                                 slotProps={{
                                     textField: {
                                         fullWidth: true,

@@ -281,7 +281,11 @@ export function LeaveAllocationView() {
         if (!employee) errors.employee = 'Employee is required';
         if (!leaveType) errors.leaveType = 'Leave Type is required';
         if (!fromDate) errors.fromDate = 'From Date is required';
-        if (!toDate) errors.toDate = 'To Date is required';
+        if (!toDate) {
+            errors.toDate = 'To Date is required';
+        } else if (fromDate && dayjs(toDate).isBefore(dayjs(fromDate), 'day')) {
+            errors.toDate = 'To Date cannot be earlier than From Date';
+        }
         if (!totalLeaves) errors.totalLeaves = 'Total Leaves is required';
 
         setFormErrors(errors);
@@ -829,7 +833,11 @@ export function LeaveAllocationView() {
                                     format="DD-MM-YYYY"
                                     value={fromDate ? dayjs(fromDate) : null}
                                     onChange={(val) => {
-                                        setFromDate(val?.format('YYYY-MM-DD') || '');
+                                        const formatted = val && val.isValid() ? val.format('YYYY-MM-DD') : '';
+                                        setFromDate(formatted);
+                                        if (formatted && toDate && dayjs(toDate).isBefore(dayjs(formatted), 'day')) {
+                                            setToDate('');
+                                        }
                                         if (formErrors.fromDate) setFormErrors(prev => ({ ...prev, fromDate: '' }));
                                     }}
                                     slotProps={{
@@ -846,9 +854,22 @@ export function LeaveAllocationView() {
                                 <DatePicker
                                     label="To Date"
                                     format="DD-MM-YYYY"
+                                    minDate={fromDate && dayjs(fromDate).isValid() ? dayjs(fromDate) : undefined}
                                     value={toDate ? dayjs(toDate) : null}
                                     onChange={(val) => {
-                                        setToDate(val?.format('YYYY-MM-DD') || '');
+                                        if (!val) {
+                                            setToDate('');
+                                            if (formErrors.toDate) setFormErrors(prev => ({ ...prev, toDate: '' }));
+                                            return;
+                                        }
+                                        if (!val.isValid()) return;
+                                        if (fromDate && dayjs(fromDate).isValid() && val.isBefore(dayjs(fromDate), 'day')) {
+                                            const msg = 'To Date cannot be earlier than From Date';
+                                            setFormErrors(prev => ({ ...prev, toDate: msg }));
+                                            setSnackbar({ open: true, message: msg, severity: 'error' });
+                                            return;
+                                        }
+                                        setToDate(val.format('YYYY-MM-DD'));
                                         if (formErrors.toDate) setFormErrors(prev => ({ ...prev, toDate: '' }));
                                     }}
                                     slotProps={{
