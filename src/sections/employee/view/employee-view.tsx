@@ -602,15 +602,15 @@ export function EmployeeView() {
                 })
                 .catch(console.error);
 
-            // Explicitly fetch options for line_order
-            getDoctypeList('Line Order', ['name', 'line_name'])
+            // Explicitly fetch options for line_order (Active only)
+            getDoctypeList('Line Order', ['name', 'line_name', 'status'], { status: 'Active' })
                 .then((options) => {
                     setFieldOptions(prev => ({ ...prev, 'line_order': options }));
                 })
                 .catch(console.error);
 
-            // Explicitly fetch options for shift
-            getDoctypeList('Shift', ['name', 'shift_name'])
+            // Explicitly fetch options for shift (Active only)
+            getDoctypeList('Shift', ['name', 'shift_name', 'status'], { status: 'Active' })
                 .then((options) => {
                     setFieldOptions(prev => ({ ...prev, 'shift': options }));
                 })
@@ -4851,7 +4851,7 @@ export function EmployeeView() {
                     });
                     handleInputChange('line_order', newLineOrder);
                     try {
-                        const freshOptions = await getDoctypeList('Line Order', ['name', 'line_name']);
+                        const freshOptions = await getDoctypeList('Line Order', ['name', 'line_name', 'status'], { status: 'Active' });
                         setFieldOptions(prev => ({
                             ...prev,
                             line_order: freshOptions
@@ -4879,7 +4879,7 @@ export function EmployeeView() {
                     });
                     handleInputChange('shift', newShift);
                     try {
-                        const freshOptions = await getDoctypeList('Shift', ['name', 'shift_name']);
+                        const freshOptions = await getDoctypeList('Shift', ['name', 'shift_name', 'status'], { status: 'Active' });
                         setFieldOptions(prev => ({
                             ...prev,
                             shift: freshOptions
