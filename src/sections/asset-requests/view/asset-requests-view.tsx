@@ -433,6 +433,13 @@ export function AssetRequestsView() {
                     updateData.assigned_asset = assignAsset.name;
                 }
                 if (hrAction === 'approve' && hrActionRequest.request_type === 'Return Request' && hrReturnDate) {
+                    const minReturnDate =
+                        hrActionRequest.creation && dayjs(hrActionRequest.creation).isValid()
+                            ? dayjs(hrActionRequest.creation).startOf('day')
+                            : dayjs().startOf('day');
+                    if (dayjs(hrReturnDate).isBefore(minReturnDate, 'day')) {
+                        throw new Error('Return Date cannot be earlier than the request created date');
+                    }
                     updateData.return_date = hrReturnDate;
                 }
                 await updateAssetRequest(hrActionRequest.name, updateData);
@@ -1397,8 +1404,32 @@ export function AssetRequestsView() {
                                     <DatePicker
                                         label="Return Date"
                                         format="DD-MM-YYYY"
+                                        minDate={
+                                            hrActionRequest?.creation && dayjs(hrActionRequest.creation).isValid()
+                                                ? dayjs(hrActionRequest.creation).startOf('day')
+                                                : dayjs().startOf('day')
+                                        }
                                         value={hrReturnDate ? dayjs(hrReturnDate) : null}
-                                        onChange={(val) => setHrReturnDate(val?.format('YYYY-MM-DD') || '')}
+                                        onChange={(val) => {
+                                            if (!val) {
+                                                setHrReturnDate('');
+                                                return;
+                                            }
+                                            if (!val.isValid()) return;
+                                            const minDate =
+                                                hrActionRequest?.creation && dayjs(hrActionRequest.creation).isValid()
+                                                    ? dayjs(hrActionRequest.creation).startOf('day')
+                                                    : dayjs().startOf('day');
+                                            if (val.isBefore(minDate, 'day')) {
+                                                setSnackbar({
+                                                    open: true,
+                                                    message: 'Return Date cannot be earlier than the request created date',
+                                                    severity: 'error',
+                                                });
+                                                return;
+                                            }
+                                            setHrReturnDate(val.format('YYYY-MM-DD'));
+                                        }}
                                         slotProps={{
                                             textField: { fullWidth: true, InputLabelProps: { shrink: true }, sx: fieldSx, placeholder: 'Today if not set' },
                                         }}
