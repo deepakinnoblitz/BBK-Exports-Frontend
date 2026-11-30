@@ -206,10 +206,6 @@ const validateImportEmployeeRow = (
         errors.push('Missing Employee Name');
     }
 
-    if (!empRecord.email?.trim()) {
-        errors.push('Missing Email');
-    }
-
     if (!empRecord.employee_type?.trim()) {
         errors.push('Missing Employee Type');
     }
