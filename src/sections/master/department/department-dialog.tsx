@@ -120,13 +120,19 @@ export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
         } else if (nameTrimmed.length > 140 || departmentName.length > 140) {
             errs.push('name_max_length');
         }
-        if (departmentCode.trim() && isDuplicateCode(departmentCode)) errs.push('code_duplicate');
+        if (departmentCode.trim().length > 140 || departmentCode.length > 140) {
+            errs.push('code_max_length');
+        } else if (departmentCode.trim() && isDuplicateCode(departmentCode)) {
+            errs.push('code_duplicate');
+        }
 
         if (errs.length > 0) {
             setError(errs.join(','));
             let msg = 'Please fill in all required fields';
             if (errs.includes('name_max_length')) {
                 msg = 'Maximum character limit is 140 characters for Department Name.';
+            } else if (errs.includes('code_max_length')) {
+                msg = 'Maximum character limit is 140 characters for Department Code.';
             } else if (errs.includes('code_duplicate')) {
                 msg = 'Department code already exists. Please enter a unique department code.';
             } else if (errs.includes('name')) {
@@ -185,12 +191,35 @@ export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
                 lowerMsg.includes('will get truncated') ||
                 lowerMsg.includes('character limit is 140')
             ) {
-                setError((prev) => {
-                    const list = prev ? prev.split(',') : [];
-                    if (!list.includes('name_max_length')) list.push('name_max_length');
-                    return list.join(',');
-                });
-                setSnackbar({ open: true, message: 'Maximum character limit is 140 characters for Department Name.', severity: 'error' });
+                const isCodeLengthError =
+                    lowerMsg.includes('department code') ||
+                    lowerMsg.includes('department_code') ||
+                    departmentCode.trim().length > 140 ||
+                    departmentCode.length > 140;
+                const isNameLengthError =
+                    lowerMsg.includes('department name') ||
+                    lowerMsg.includes('department_name') ||
+                    departmentName.trim().length > 140 ||
+                    departmentName.length > 140;
+
+                if (isCodeLengthError) {
+                    setError((prev) => {
+                        const list = prev ? prev.split(',').filter(Boolean) : [];
+                        if (!list.includes('code_max_length')) list.push('code_max_length');
+                        return list.join(',');
+                    });
+                    setSnackbar({ open: true, message: 'Maximum character limit is 140 characters for Department Code.', severity: 'error' });
+                } else if (isNameLengthError) {
+                    setError((prev) => {
+                        const list = prev ? prev.split(',').filter(Boolean) : [];
+                        if (!list.includes('name_max_length')) list.push('name_max_length');
+                        return list.join(',');
+                    });
+                    setSnackbar({ open: true, message: 'Maximum character limit is 140 characters for Department Name.', severity: 'error' });
+                } else {
+                    setError(msg);
+                    setSnackbar({ open: true, message: msg, severity: 'error' });
+                }
             } else {
                 setError(msg);
                 setSnackbar({ open: true, message: msg, severity: 'error' });
@@ -265,14 +294,27 @@ export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
                             label="Department Code"
                             value={departmentCode}
                             onChange={(e) => {
-                                setDepartmentCode(e.target.value);
-                                if (error.split(',').includes('code_duplicate')) {
-                                    setError(error.split(',').filter((err) => err !== 'code_duplicate').join(','));
-                                }
+                                const val = e.target.value;
+                                setDepartmentCode(val);
+                                const errList = error.split(',').filter(Boolean);
+                                const nextErrs = errList.filter((err) => {
+                                    if (err === 'code_duplicate') return false;
+                                    if (err === 'code_max_length' && val.trim().length <= 140 && val.length <= 140) return false;
+                                    return true;
+                                });
+                                setError(nextErrs.join(','));
                             }}
-                            error={error.split(',').includes('code_duplicate') || (departmentCode.trim() !== '' && isDuplicateCode(departmentCode))}
+                            error={
+                                error.split(',').includes('code_duplicate') ||
+                                error.split(',').includes('code_max_length') ||
+                                departmentCode.length > 140 ||
+                                departmentCode.trim().length > 140 ||
+                                (departmentCode.trim() !== '' && isDuplicateCode(departmentCode))
+                            }
                             helperText={
-                                (error.split(',').includes('code_duplicate') || (departmentCode.trim() !== '' && isDuplicateCode(departmentCode)))
+                                (error.split(',').includes('code_max_length') || departmentCode.length > 140 || departmentCode.trim().length > 140)
+                                    ? 'Maximum character limit is 140 characters'
+                                    : (error.split(',').includes('code_duplicate') || (departmentCode.trim() !== '' && isDuplicateCode(departmentCode)))
                                     ? 'Department code already exists'
                                     : ''
                             }
