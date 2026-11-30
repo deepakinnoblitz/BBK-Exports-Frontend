@@ -364,10 +364,21 @@ export async function createBankAccount(data: Partial<BankAccount>) {
 
 export async function updateBankAccount(name: string, data: Partial<BankAccount>) {
     const headers = await getAuthHeaders();
+    let targetName = name;
+    const requestedAccNum = data.account_number?.trim();
+
+    if (requestedAccNum && requestedAccNum !== name) {
+        const renamed = await renameBankAccount(name, requestedAccNum);
+        targetName = renamed || requestedAccNum;
+    }
+
+    const { account_number, ...restData } = data;
+    const payload = targetName !== name ? restData : data;
+
     const res = await frappeRequest("/api/method/frappe.client.set_value", {
         method: "POST",
         headers,
-        body: JSON.stringify({ doctype: "Bank Account", name, fieldname: data })
+        body: JSON.stringify({ doctype: "Bank Account", name: targetName, fieldname: payload })
     });
     const json = await res.json();
     if (!res.ok) throw new Error(handleFrappeError(json, "Failed to update bank account"));
