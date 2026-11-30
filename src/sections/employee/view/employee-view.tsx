@@ -1058,7 +1058,36 @@ export function EmployeeView() {
 
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, fieldname: string) => {
         const file = event.target.files?.[0];
+        event.target.value = '';
         if (!file) return;
+
+        const fileNameLower = file.name.toLowerCase();
+        const fileTypeLower = (file.type || '').toLowerCase();
+        const allowedImageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg'];
+        const isImage =
+            !fileTypeLower.startsWith('video/') &&
+            !fileTypeLower.startsWith('audio/') &&
+            (fileTypeLower ? fileTypeLower.startsWith('image/') : allowedImageExts.some((ext) => fileNameLower.endsWith(ext))) &&
+            allowedImageExts.some((ext) => fileNameLower.endsWith(ext));
+
+        if (!isImage) {
+            setSnackbar({
+                open: true,
+                message: 'Only image files (PNG, JPG, JPEG, WEBP, GIF) are allowed for Profile Picture.',
+                severity: 'error',
+            });
+            return;
+        }
+
+        const MAX_FILE_SIZE = 5 * 1024 * 1024;
+        if (file.size > MAX_FILE_SIZE) {
+            setSnackbar({
+                open: true,
+                message: 'Profile Picture size exceeds 5MB limit. Please upload an image smaller than 5MB.',
+                severity: 'error',
+            });
+            return;
+        }
 
         try {
             setUploading(true);
@@ -3565,7 +3594,7 @@ export function EmployeeView() {
                             disabled={uploading}
                         >
                             {uploading ? 'Uploading...' : (formData[fieldname] ? 'Change Image' : 'Upload Image')}
-                            <input type="file" hidden accept="image/*" onChange={(e) => handleFileUpload(e, fieldname)} />
+                            <input type="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,image/*" onChange={(e) => handleFileUpload(e, fieldname)} />
                         </Button>
                     </Stack>
                 </Box>
