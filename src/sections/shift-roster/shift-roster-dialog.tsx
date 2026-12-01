@@ -89,10 +89,25 @@ export function ShiftRosterDialog({
       setLoadingData(true);
       const [empRes, shiftRes] = await Promise.all([
         getDoctypeList('Employee', ['name', 'employee_name', 'department', 'designation', 'shift']),
-        getDoctypeList('Shift', ['name', 'shift_name', 'start_time', 'end_time']),
+        getDoctypeList('Shift', ['name', 'shift_name', 'start_time', 'end_time', 'status'], { status: 'Active' }),
       ]);
+      let nextShifts = shiftRes || [];
+      if (editData?.shift && !nextShifts.some((s: any) => s.name === editData.shift)) {
+        try {
+          const existingShift = await getDoctypeList(
+            'Shift',
+            ['name', 'shift_name', 'start_time', 'end_time', 'status'],
+            { name: editData.shift }
+          );
+          if (existingShift && existingShift.length > 0) {
+            nextShifts = [existingShift[0], ...nextShifts];
+          }
+        } catch {
+          // ignore
+        }
+      }
       setEmployees(empRes || []);
-      setShifts(shiftRes || []);
+      setShifts(nextShifts);
     } catch (err: any) {
       console.error('Failed to load masters:', err);
     } finally {

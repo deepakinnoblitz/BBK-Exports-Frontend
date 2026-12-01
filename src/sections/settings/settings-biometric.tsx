@@ -34,10 +34,11 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { fDateTime } from 'src/utils/format-time';
 
 import {
-  triggerManualSync,
   getBiometricStatus,
+  runBatchedManualSync,
   reprocessUnmappedLogs,
   testBiometricConnection,
+  type BatchedSyncProgress,
 } from 'src/api/biometric';
 
 import { Label } from 'src/components/label';
@@ -192,10 +193,19 @@ export function SettingsBiometric({ data, onChange, onRefresh, errors, onClearEr
     }
   };
 
+  const [syncProgress, setSyncProgress] = useState<BatchedSyncProgress | null>(null);
+
   const handleManualSync = async () => {
     try {
       setSyncingNow(true);
-      const res = await triggerManualSync(manualFromDate || undefined, manualToDate || undefined);
+      setSyncProgress(null);
+      const res = await runBatchedManualSync(
+        manualFromDate || undefined,
+        manualToDate || undefined,
+        {
+          onProgress: (prog) => setSyncProgress(prog),
+        }
+      );
       enqueueSnackbar(
         `Sync completed! Received: ${res.records_received}, Created: ${res.records_created}, Duplicates Skipped: ${res.duplicates_skipped}, Punches Processed: ${res.processed_punches}`,
         { variant: 'success' }
@@ -206,6 +216,7 @@ export function SettingsBiometric({ data, onChange, onRefresh, errors, onClearEr
       enqueueSnackbar(error.message || 'Manual synchronization failed.', { variant: 'error' });
     } finally {
       setSyncingNow(false);
+      setSyncProgress(null);
     }
   };
 
@@ -784,7 +795,11 @@ export function SettingsBiometric({ data, onChange, onRefresh, errors, onClearEr
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {syncingNow ? 'Syncing...' : 'Sync Attendance Now'}
+                  {syncingNow
+                    ? syncProgress && syncProgress.total > 1
+                      ? `Syncing ${syncProgress.current}/${syncProgress.total}...`
+                      : 'Syncing...'
+                    : 'Sync Attendance Now'}
                 </Button>
 
                 <Button

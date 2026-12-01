@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
-import { useState } from 'react';
 import { useSnackbar } from 'notistack';
+import { useRef, useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -15,10 +15,11 @@ import IconButton from '@mui/material/IconButton';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
+import LinearProgress from '@mui/material/LinearProgress';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import CircularProgress from '@mui/material/CircularProgress';
 
-import { triggerManualSync } from 'src/api/biometric';
+import { runBatchedManualSync, type BatchedSyncProgress } from 'src/api/biometric';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -46,12 +47,16 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
   const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(dayjs());
   const [toDate, setToDate] = useState<dayjs.Dayjs | null>(dayjs());
   const [loading, setLoading] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<BatchedSyncProgress | null>(null);
+  const cancelRequestedRef = useRef(false);
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
 
   const handleReset = () => {
     setFromDate(dayjs());
     setToDate(dayjs());
     setLoading(false);
+    setSyncProgress(null);
+    cancelRequestedRef.current = false;
     setSyncResult(null);
   };
 
@@ -85,18 +90,31 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
     }
 
     setLoading(true);
+    setSyncProgress(null);
+    cancelRequestedRef.current = false;
 
     try {
       const fromStr = fromDate.format('YYYY-MM-DD');
       const toStr = toDate.format('YYYY-MM-DD');
-      const result = await triggerManualSync(fromStr, toStr);
+      const result = await runBatchedManualSync(fromStr, toStr, {
+        onProgress: (prog) => setSyncProgress(prog),
+        shouldCancel: () => cancelRequestedRef.current,
+      });
       setSyncResult(result);
-      enqueueSnackbar('Biometric attendance sync completed successfully', { variant: 'success' });
+      if (result.cancelled) {
+        enqueueSnackbar(
+          `Sync stopped after ${result.completed_batches} of ${result.total_batches} day(s).`,
+          { variant: 'warning' }
+        );
+      } else {
+        enqueueSnackbar('Biometric attendance sync completed successfully', { variant: 'success' });
+      }
     } catch (err: any) {
       const msg = err?.message || 'Biometric Integration is disabled in Biometric Settings.';
       enqueueSnackbar(msg, { variant: 'error' });
     } finally {
       setLoading(false);
+      setSyncProgress(null);
     }
   };
 
@@ -272,14 +290,51 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
 
           <DialogContent sx={{ px: 3, py: 3 }}>
             {loading ? (
-              <Box sx={{ py: 6, textAlign: 'center' }}>
+              <Box sx={{ py: 5, textAlign: 'center' }}>
                 <CircularProgress size={48} sx={{ color: '#059669', mb: 2.5 }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                  Syncing Biometric Logs...
+                  {syncProgress && syncProgress.total > 1
+                    ? `Syncing Day ${syncProgress.current} of ${syncProgress.total}...`
+                    : 'Syncing Biometric Logs...'}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                  Fetching device logs and calculating attendance for {fromDate?.format('DD MMM YYYY')}
+                  {syncProgress && syncProgress.total > 1
+                    ? `Fetching device logs and calculating attendance for ${dayjs(syncProgress.label).format('DD MMM YYYY')}`
+                    : `Fetching device logs and calculating attendance for ${fromDate?.format('DD MMM YYYY')}`}
                 </Typography>
+                {syncProgress && syncProgress.total > 1 && (
+                  <Box sx={{ mt: 3, px: 2 }}>
+                    <LinearProgress
+                      variant="determinate"
+                      value={Math.round((syncProgress.current / syncProgress.total) * 100)}
+                      sx={{
+                        height: 8,
+                        borderRadius: 4,
+                        bgcolor: (theme) => alpha('#059669', 0.16),
+                        '& .MuiLinearProgress-bar': { bgcolor: '#059669', borderRadius: 4 },
+                      }}
+                    />
+                    <Stack direction="row" justifyContent="space-between" sx={{ mt: 1 }}>
+                      <Typography variant="caption" color="text.secondary">
+                        Received: {syncProgress.totals.records_received} · Created: {syncProgress.totals.records_created} · Punches: {syncProgress.totals.processed_punches}
+                      </Typography>
+                      <Typography variant="caption" fontWeight={700} color="text.primary">
+                        {Math.round((syncProgress.current / syncProgress.total) * 100)}%
+                      </Typography>
+                    </Stack>
+                    <Button
+                      size="small"
+                      color="error"
+                      variant="outlined"
+                      onClick={() => {
+                        cancelRequestedRef.current = true;
+                      }}
+                      sx={{ mt: 2 }}
+                    >
+                      Stop After Current Day
+                    </Button>
+                  </Box>
+                )}
               </Box>
             ) : (
               <Stack spacing={3}>
