@@ -75,6 +75,118 @@ export async function getBiometricStatus(): Promise<BiometricStatus> {
   return json.message;
 }
 
+export type BatchedSyncProgress = {
+  current: number;
+  total: number;
+  label: string;
+  totals: {
+    status: string;
+    records_received: number;
+    records_created: number;
+    duplicates_skipped: number;
+    processed_punches: number;
+    errors: number;
+  };
+};
+
+export function buildSyncBatches(
+  fromDate?: string,
+  toDate?: string
+): Array<{ from: string; to: string; label: string }> {
+  if (!fromDate && !toDate) {
+    return [{ from: '', to: '', label: 'Default' }];
+  }
+
+  const startStr = (fromDate || toDate || '').trim();
+  const endStr = (toDate || fromDate || '').trim();
+
+  const startDateOnly = startStr.slice(0, 10);
+  const endDateOnly = endStr.slice(0, 10);
+
+  const startMs = Date.parse(`${startDateOnly}T00:00:00Z`);
+  const endMs = Date.parse(`${endDateOnly}T00:00:00Z`);
+
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || startMs >= endMs) {
+    return [{ from: startStr, to: endStr, label: startDateOnly || 'Sync' }];
+  }
+
+  const batches: Array<{ from: string; to: string; label: string }> = [];
+  const oneDayMs = 24 * 60 * 60 * 1000;
+
+  for (let ms = startMs; ms <= endMs; ms += oneDayMs) {
+    const dayStr = new Date(ms).toISOString().slice(0, 10);
+    const isFirst = ms === startMs;
+    const isLast = ms === endMs;
+    const batchFrom = isFirst && startStr.length > 10 ? startStr : dayStr;
+    const batchTo = isLast && endStr.length > 10 ? endStr : dayStr;
+    batches.push({ from: batchFrom, to: batchTo, label: dayStr });
+  }
+
+  return batches;
+}
+
+export async function runBatchedManualSync(
+  fromDate?: string,
+  toDate?: string,
+  options?: {
+    onProgress?: (progress: BatchedSyncProgress) => void;
+    shouldCancel?: () => boolean;
+  }
+): Promise<{
+  status: string;
+  records_received: number;
+  records_created: number;
+  duplicates_skipped: number;
+  processed_punches: number;
+  errors: number;
+  cancelled: boolean;
+  completed_batches: number;
+  total_batches: number;
+}> {
+  const batches = buildSyncBatches(fromDate, toDate);
+  const totals = {
+    status: 'success',
+    records_received: 0,
+    records_created: 0,
+    duplicates_skipped: 0,
+    processed_punches: 0,
+    errors: 0,
+  };
+
+  let completedBatches = 0;
+  let cancelled = false;
+
+  for (let i = 0; i < batches.length; i += 1) {
+    if (options?.shouldCancel?.()) {
+      cancelled = true;
+      break;
+    }
+
+    const batch = batches[i];
+    options?.onProgress?.({
+      current: i + 1,
+      total: batches.length,
+      label: batch.label,
+      totals: { ...totals },
+    });
+
+    const res = await triggerManualSync(batch.from || undefined, batch.to || undefined);
+    totals.records_received += Number(res?.records_received || 0);
+    totals.records_created += Number(res?.records_created || 0);
+    totals.duplicates_skipped += Number(res?.duplicates_skipped || 0);
+    totals.processed_punches += Number(res?.processed_punches || 0);
+    totals.errors += Number(res?.errors || 0);
+    completedBatches += 1;
+  }
+
+  return {
+    ...totals,
+    cancelled,
+    completed_batches: completedBatches,
+    total_batches: batches.length,
+  };
+}
+
 export async function triggerManualSync(fromDate?: string, toDate?: string): Promise<any> {
   const headers = await getAuthHeaders();
   const params: Record<string, any> = {};

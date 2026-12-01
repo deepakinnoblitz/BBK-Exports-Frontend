@@ -147,7 +147,7 @@ export function ShiftRosterListView({
     try {
       const [empRes, shiftRes] = await Promise.all([
         getDoctypeList('Employee', ['name', 'employee_name', 'department']),
-        getDoctypeList('Shift', ['name', 'shift_name']),
+        getDoctypeList('Shift', ['name', 'shift_name', 'status'], { status: 'Active' }),
       ]);
       setEmployees(empRes || []);
       setShifts(shiftRes || []);

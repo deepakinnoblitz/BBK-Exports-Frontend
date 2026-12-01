@@ -91,7 +91,7 @@ export function EmployeeSelectorDialog({
     try {
       const [deptRes, shiftRes, lineRes] = await Promise.all([
         getDoctypeList('Department', ['name', 'department_name']),
-        getDoctypeList('Shift', ['name', 'shift_name']),
+        getDoctypeList('Shift', ['name', 'shift_name', 'status'], { status: 'Active' }),
         getDoctypeList('Line Order', ['name', 'line_name', 'status']),
       ]);
       setDepartments(deptRes || []);
