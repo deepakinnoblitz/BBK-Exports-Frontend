@@ -78,6 +78,8 @@ import { createRolePermission, type PermissionAccess, getPopulatedPermissions } 
 import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
 
+import { useAuth } from 'src/auth/auth-context';
+
 interface RolePermissionCreateViewProps {
     onBack?: () => void;
 }
@@ -85,6 +87,7 @@ interface RolePermissionCreateViewProps {
 export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewProps = {}) {
     const router = useRouter();
     const { enqueueSnackbar } = useSnackbar();
+    const { refreshUser } = useAuth();
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
@@ -267,6 +270,7 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
                 permissions: cleanedPermissions,
             };
             await createRolePermission(payload);
+            await refreshUser();
             enqueueSnackbar('Role permission created successfully', { variant: 'success' });
             if (onBack) {
                 onBack();

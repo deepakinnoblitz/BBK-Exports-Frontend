@@ -104,6 +104,8 @@ import { getRolePermission, updateRolePermission, type PermissionAccess, getPopu
 import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
 
+import { useAuth } from 'src/auth/auth-context';
+
 interface RolePermissionEditViewProps {
     name: string;
     onBack?: () => void;
@@ -112,6 +114,7 @@ interface RolePermissionEditViewProps {
 export function RolePermissionEditView({ name, onBack }: RolePermissionEditViewProps = { name: '' }) {
     const router = useRouter();
     const { enqueueSnackbar } = useSnackbar();
+    const { refreshUser } = useAuth();
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
@@ -326,6 +329,7 @@ export function RolePermissionEditView({ name, onBack }: RolePermissionEditViewP
                 permissions: cleanedPermissions,
             };
             await updateRolePermission(name, payload);
+            await refreshUser();
             enqueueSnackbar('Role permission updated successfully', { variant: 'success' });
         } catch (err: any) {
             enqueueSnackbar(err.message || 'Failed to save configuration.', { variant: 'error' });
