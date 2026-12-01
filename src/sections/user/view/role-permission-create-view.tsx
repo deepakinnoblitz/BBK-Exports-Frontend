@@ -115,8 +115,18 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
         }
     };
 
+    const hasOtherPermissionsEnabled = (row: PermissionAccess) =>
+        Boolean(
+            row.add_permission ||
+                row.edit_permission ||
+                row.delete_permission ||
+                row.export_permission ||
+                row.import_permission
+        );
+
     const togglePermission = (idx: number, field: keyof PermissionAccess) => {
         if (!isActionAllowed(permissions[idx].module_id, permissions[idx].screen_id, field)) return;
+        if (field === 'view_permission' && hasOtherPermissionsEnabled(permissions[idx])) return;
         const updated = [...permissions];
         const val = updated[idx][field] as number;
         const newVal = val ? 0 : 1;
@@ -288,10 +298,12 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
             );
         }
         const value = row[key];
+        const isViewLocked = key === 'view_permission' && hasOtherPermissionsEnabled(row);
         return (
             <TableCell align="center" sx={{ borderRight: '1px solid rgba(224, 224, 224, 1)' }}>
                 <Android12Switch
-                    checked={!!value}
+                    checked={!!value || isViewLocked}
+                    disabled={isViewLocked}
                     onChange={() => togglePermission(idx, key)}
                 />
             </TableCell>
