@@ -13,6 +13,7 @@ import Select from '@mui/material/Select';
 import TableRow from '@mui/material/TableRow';
 import MenuItem from '@mui/material/MenuItem';
 import TableBody from '@mui/material/TableBody';
+import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import TableCell from '@mui/material/TableCell';
 import Typography from '@mui/material/Typography';
@@ -451,7 +452,7 @@ export function RolePermissionEditView({ name, onBack }: RolePermissionEditViewP
                     <CircularProgress />
                 </Box>
             ) : (
-                <Card sx={{ p: 3 }}>
+                <Card sx={{ p: 3, overflow: 'visible' }}>
                     {formError && permissions.length === 0 && <Alert severity="error" sx={{ mb: 3 }}>{formError}</Alert>}
 
                     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 3, mb: 4 }}>
@@ -495,10 +496,21 @@ export function RolePermissionEditView({ name, onBack }: RolePermissionEditViewP
                         </FormControl>
                     </Box>
 
-                    <TableContainer sx={{ border: '1px solid rgba(224, 224, 224, 1)', borderRadius: 1 }}>
-                        <Scrollbar>
-                            <Table size="medium">
-                                <TableRow sx={{ bgcolor: COMMON_COLORS.emerald.main, position: 'sticky', top: 0, zIndex: 1 }}>
+                    <TableContainer sx={{ border: '1px solid rgba(224, 224, 224, 1)', borderRadius: 1, overflow: 'visible' }}>
+                        <Table size="medium">
+                            <TableHead
+                                sx={{
+                                    '& .MuiTableCell-root': {
+                                        position: 'sticky',
+                                        top: {
+                                            xs: 'calc(var(--layout-top-accent-height, 36px) + var(--layout-header-mobile-height, 64px))',
+                                            md: 'calc(var(--layout-top-accent-height, 36px) + var(--layout-header-desktop-height, 72px))',
+                                        },
+                                        zIndex: 2,
+                                    },
+                                }}
+                            >
+                                <TableRow sx={{ bgcolor: COMMON_COLORS.emerald.main }}>
                                     <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Modules</TableCell>
                                     <TableCell sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Screens</TableCell>
                                     <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>All</TableCell>
@@ -509,6 +521,7 @@ export function RolePermissionEditView({ name, onBack }: RolePermissionEditViewP
                                     <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Export</TableCell>
                                     <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Import</TableCell>
                                 </TableRow>
+                            </TableHead>
 
                                 <TableBody>
                                     {permissions.length > 0 ? (
@@ -564,7 +577,6 @@ export function RolePermissionEditView({ name, onBack }: RolePermissionEditViewP
                                     )}
                                 </TableBody>
                             </Table>
-                        </Scrollbar>
                     </TableContainer>
                 </Card>
             )}
