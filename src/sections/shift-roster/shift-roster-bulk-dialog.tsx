@@ -96,7 +96,7 @@ export function ShiftRosterBulkDialog({ open, onClose, onSuccess }: Props) {
   const loadDropdowns = async () => {
     try {
       setLoadingData(true);
-      const shiftRes = await getDoctypeList('Shift', ['name', 'shift_name', 'start_time', 'end_time']);
+      const shiftRes = await getDoctypeList('Shift', ['name', 'shift_name', 'start_time', 'end_time', 'status'], { status: 'Active' });
       setShifts(shiftRes || []);
     } catch (err) {
       console.error(err);

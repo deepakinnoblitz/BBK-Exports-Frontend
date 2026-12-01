@@ -90,7 +90,7 @@ export function ShiftRotationDialog({ open, onClose, onSuccess, editName }: Prop
   const loadMasters = async () => {
     try {
       const [shiftRes, deptRes] = await Promise.all([
-        getDoctypeList('Shift', ['name', 'shift_name', 'start_time', 'end_time']),
+        getDoctypeList('Shift', ['name', 'shift_name', 'start_time', 'end_time', 'status'], { status: 'Active' }),
         getDoctypeList('Department', ['name', 'department_name']),
       ]);
       setShifts(shiftRes || []);

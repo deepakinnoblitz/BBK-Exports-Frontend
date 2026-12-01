@@ -56,7 +56,9 @@ export function ShiftRotationGenerateDialog({
   onError,
 }: Props) {
   const [fetchedRotations, setFetchedRotations] = useState<ShiftRotation[]>([]);
-  const availableRotations = rotations && rotations.length > 0 ? rotations : fetchedRotations;
+  const availableRotations = (rotations && rotations.length > 0 ? rotations : fetchedRotations).filter(
+    (r) => (r.status || 'Active') === 'Active'
+  );
 
   const [selectedName, setSelectedName] = useState<string>('');
   const [rotationDetail, setRotationDetail] = useState<ShiftRotation | null>(null);
@@ -131,7 +133,7 @@ export function ShiftRotationGenerateDialog({
   const loadMasters = async () => {
     try {
       if (!rotations || rotations.length === 0) {
-        const rotRes = await getDoctypeList('Shift Rotation', ['name', 'rotation_name', 'frequency', 'status', 'department']);
+        const rotRes = await getDoctypeList('Shift Rotation', ['name', 'rotation_name', 'frequency', 'status', 'department'], { status: 'Active' });
         setFetchedRotations(rotRes || []);
       }
     } catch (e) {
@@ -139,9 +141,15 @@ export function ShiftRotationGenerateDialog({
     }
   };
 
+  const isSelectedRotationInactive = rotationDetail?.status === 'Inactive';
+
   const handleGenerate = async () => {
     if (!selectedName) {
       onError('Please select a Shift Rotation.');
+      return;
+    }
+    if (isSelectedRotationInactive) {
+      onError('Selected Shift Rotation is Inactive. Only Active rotations can generate rosters.');
       return;
     }
     if (!startDate || !endDate) {
@@ -634,6 +642,12 @@ export function ShiftRotationGenerateDialog({
               </Stack>
             </Box>
 
+            {isSelectedRotationInactive && (
+              <Alert severity="error" sx={{ borderRadius: 1.5 }}>
+                This Shift Rotation is <b>Inactive</b>. Only Active Shift Rotations can generate rosters.
+              </Alert>
+            )}
+
             {overrideConflicts && (
               <Alert severity="warning" sx={{ borderRadius: 1.5 }}>
                 Any active shift roster assignments on overlapping dates for selected employees will be <b>cancelled and replaced</b> with rotation shifts.
@@ -646,7 +660,7 @@ export function ShiftRotationGenerateDialog({
           <Button
             variant="contained"
             onClick={handleGenerate}
-            disabled={!selectedName || selectedEmployeeIds.length === 0 || submitting || loadingDetail}
+            disabled={!selectedName || isSelectedRotationInactive || selectedEmployeeIds.length === 0 || submitting || loadingDetail}
             startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <Iconify icon={"solar:play-bold" as any} />}
             sx={{
               bgcolor: COMMON_COLORS.primaryButton.bg,
