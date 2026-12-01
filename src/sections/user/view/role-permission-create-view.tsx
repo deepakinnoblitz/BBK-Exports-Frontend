@@ -13,6 +13,7 @@ import Select from '@mui/material/Select';
 import TableRow from '@mui/material/TableRow';
 import MenuItem from '@mui/material/MenuItem';
 import TableBody from '@mui/material/TableBody';
+import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import TableCell from '@mui/material/TableCell';
 import InputLabel from '@mui/material/InputLabel';
@@ -78,6 +79,8 @@ import { createRolePermission, type PermissionAccess, getPopulatedPermissions } 
 import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
 
+import { useAuth } from 'src/auth/auth-context';
+
 interface RolePermissionCreateViewProps {
     onBack?: () => void;
 }
@@ -85,6 +88,7 @@ interface RolePermissionCreateViewProps {
 export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewProps = {}) {
     const router = useRouter();
     const { enqueueSnackbar } = useSnackbar();
+    const { refreshUser } = useAuth();
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
@@ -115,8 +119,18 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
         }
     };
 
+    const hasOtherPermissionsEnabled = (row: PermissionAccess) =>
+        Boolean(
+            row.add_permission ||
+                row.edit_permission ||
+                row.delete_permission ||
+                row.export_permission ||
+                row.import_permission
+        );
+
     const togglePermission = (idx: number, field: keyof PermissionAccess) => {
         if (!isActionAllowed(permissions[idx].module_id, permissions[idx].screen_id, field)) return;
+        if (field === 'view_permission' && hasOtherPermissionsEnabled(permissions[idx])) return;
         const updated = [...permissions];
         const val = updated[idx][field] as number;
         const newVal = val ? 0 : 1;
@@ -257,6 +271,7 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
                 permissions: cleanedPermissions,
             };
             await createRolePermission(payload);
+            await refreshUser();
             enqueueSnackbar('Role permission created successfully', { variant: 'success' });
             if (onBack) {
                 onBack();
@@ -288,10 +303,12 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
             );
         }
         const value = row[key];
+        const isViewLocked = key === 'view_permission' && hasOtherPermissionsEnabled(row);
         return (
             <TableCell align="center" sx={{ borderRight: '1px solid rgba(224, 224, 224, 1)' }}>
                 <Android12Switch
-                    checked={!!value}
+                    checked={!!value || isViewLocked}
+                    disabled={isViewLocked}
                     onChange={() => togglePermission(idx, key)}
                 />
             </TableCell>
@@ -357,7 +374,7 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
                 </Stack>
             </Stack>
 
-            <Card sx={{ p: 3 }}>
+            <Card sx={{ p: 3, overflow: 'visible' }}>
                 {formError && <Alert severity="error" sx={{ mb: 3 }}>{formError}</Alert>}
 
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 3, mb: 4 }}>
@@ -407,10 +424,21 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
                     </FormControl>
                 </Box>
 
-                <TableContainer sx={{ border: '1px solid rgba(224, 224, 224, 1)', borderRadius: 2 }}>
-                    <Scrollbar>
-                        <Table size="medium">
-                            <TableRow sx={{ bgcolor: COMMON_COLORS.emerald.main, position: 'sticky', top: 0, zIndex: 1 }}>
+                <TableContainer sx={{ border: '1px solid rgba(224, 224, 224, 1)', borderRadius: 2, overflow: 'visible' }}>
+                    <Table size="medium">
+                        <TableHead
+                            sx={{
+                                '& .MuiTableCell-root': {
+                                    position: 'sticky',
+                                    top: {
+                                        xs: 'calc(var(--layout-top-accent-height, 36px) + var(--layout-header-mobile-height, 64px))',
+                                        md: 'calc(var(--layout-top-accent-height, 36px) + var(--layout-header-desktop-height, 72px))',
+                                    },
+                                    zIndex: 2,
+                                },
+                            }}
+                        >
+                            <TableRow sx={{ bgcolor: COMMON_COLORS.emerald.main }}>
                                 <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Modules</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Screens</TableCell>
                                 <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>All</TableCell>
@@ -421,6 +449,7 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
                                 <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Export</TableCell>
                                 <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Import</TableCell>
                             </TableRow>
+                        </TableHead>
 
                             <TableBody>
                                 {permissions.length > 0 ? (
@@ -475,7 +504,6 @@ export function RolePermissionCreateView({ onBack }: RolePermissionCreateViewPro
                                 )}
                             </TableBody>
                         </Table>
-                    </Scrollbar>
                 </TableContainer>
             </Card>
         </DashboardContent>
@@ -512,7 +540,8 @@ export const isActionAllowed = (moduleId: string, screenId: string, key: string)
         'my leave application',
         'my reimbursement claim',
         'my asset requests',
-        'refer a friend'
+        'refer a friend',
+        'employee referral list',
     ];
     if (onlyViewAndAddScreens.includes(scr)) {
         return key === 'view_permission' || key === 'add_permission';

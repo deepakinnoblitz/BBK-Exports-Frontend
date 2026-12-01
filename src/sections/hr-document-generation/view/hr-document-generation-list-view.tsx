@@ -39,6 +39,8 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 
 import { ProposalTableHead } from 'src/sections/proposal/proposal-table-head';
 
+import { useAuth } from 'src/auth/auth-context';
+
 import { HRDocumentGenerationTableToolbar } from '../hr-document-generation-table-toolbar';
 import { HRDocumentGenerationFiltersDrawer } from '../hr-document-generation-filters-drawer';
 
@@ -85,6 +87,12 @@ const getStatusStyle = (status?: string) => {
 
 export function HRDocumentGenerationListView() {
     const router = useRouter();
+    const { user } = useAuth();
+    const actionPerms = user?.permissions?.actions?.document_generation;
+    const hasCustomPerms = Boolean(user?.permissions?.custom_permissions_assigned && actionPerms);
+    const canCreateDoc = hasCustomPerms ? !!actionPerms?.create : true;
+    const canEditDoc = hasCustomPerms ? !!actionPerms?.edit : true;
+    const canDeleteDoc = hasCustomPerms ? !!actionPerms?.delete : true;
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
     const [filterName, setFilterName] = useState('');
@@ -198,19 +206,21 @@ export function HRDocumentGenerationListView() {
                         Document Generation
                     </Typography>
                 </Stack>
-                <Button
-                    variant="contained"
-                    startIcon={<Iconify icon="mingcute:add-line" />}
-                    onClick={() => router.push('/hr-document-generation/new')}
-                    sx={{
-                        borderRadius: 1,
-                        bgcolor: '#059669',
-                        color: 'common.white',
-                        '&:hover': { bgcolor: '#047857' },
-                    }}
-                >
-                    New Document
-                </Button>
+                {canCreateDoc && (
+                    <Button
+                        variant="contained"
+                        startIcon={<Iconify icon="mingcute:add-line" />}
+                        onClick={() => router.push('/hr-document-generation/new')}
+                        sx={{
+                            borderRadius: 1,
+                            bgcolor: '#059669',
+                            color: 'common.white',
+                            '&:hover': { bgcolor: '#047857' },
+                        }}
+                    >
+                        New Document
+                    </Button>
+                )}
             </Stack>
 
             <Card>
@@ -346,25 +356,29 @@ export function HRDocumentGenerationListView() {
                                                             <Iconify icon="solar:eye-bold" />
                                                         </IconButton>
 
-                                                        <IconButton
-                                                            onClick={() =>
-                                                                router.push(
-                                                                    `/hr-document-generation/${encodeURIComponent(row.name)}/edit`
-                                                                )
-                                                            }
-                                                            sx={{ color: 'primary.main' }}
-                                                            title="Edit"
-                                                        >
-                                                            <Iconify icon="solar:pen-bold" />
-                                                        </IconButton>
+                                                        {canEditDoc && (
+                                                            <IconButton
+                                                                onClick={() =>
+                                                                    router.push(
+                                                                        `/hr-document-generation/${encodeURIComponent(row.name)}/edit`
+                                                                    )
+                                                                }
+                                                                sx={{ color: 'primary.main' }}
+                                                                title="Edit"
+                                                            >
+                                                                <Iconify icon="solar:pen-bold" />
+                                                            </IconButton>
+                                                        )}
 
-                                                        <IconButton
-                                                            onClick={() => setConfirmDelete({ open: true, id: row.name })}
-                                                            sx={{ color: 'error.main' }}
-                                                            title="Delete"
-                                                        >
-                                                            <Iconify icon="solar:trash-bin-trash-bold" />
-                                                        </IconButton>
+                                                        {canDeleteDoc && (
+                                                            <IconButton
+                                                                onClick={() => setConfirmDelete({ open: true, id: row.name })}
+                                                                sx={{ color: 'error.main' }}
+                                                                title="Delete"
+                                                            >
+                                                                <Iconify icon="solar:trash-bin-trash-bold" />
+                                                            </IconButton>
+                                                        )}
                                                     </Box>
                                                 </TableCell>
 

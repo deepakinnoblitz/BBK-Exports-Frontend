@@ -11,6 +11,7 @@ import { alpha } from '@mui/material/styles';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -183,7 +184,7 @@ export function RolePermissionDetailsView({ name, onBack, onEdit }: RolePermissi
                     <CircularProgress />
                 </Box>
             ) : (
-                <Card sx={{ p: 3 }}>
+                <Card sx={{ p: 3, overflow: 'visible' }}>
                     {formError && <Alert severity="error" sx={{ mb: 3 }}>{formError}</Alert>}
 
                     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 3, mb: 4 }}>
@@ -206,19 +207,31 @@ export function RolePermissionDetailsView({ name, onBack, onEdit }: RolePermissi
                     </Box>
 
                     {permissions.length > 0 && (
-                        <TableContainer sx={{ border: '1px solid rgba(224, 224, 224, 1)', borderRadius: 1 }}>
-                            <Scrollbar>
-                                <Table size="medium">
+                        <TableContainer sx={{ border: '1px solid rgba(224, 224, 224, 1)', borderRadius: 1, overflow: 'visible' }}>
+                            <Table size="medium">
+                                <TableHead
+                                    sx={{
+                                        '& .MuiTableCell-root': {
+                                            position: 'sticky',
+                                            top: {
+                                                xs: 'calc(var(--layout-top-accent-height, 36px) + var(--layout-header-mobile-height, 64px))',
+                                                md: 'calc(var(--layout-top-accent-height, 36px) + var(--layout-header-desktop-height, 72px))',
+                                            },
+                                            zIndex: 2,
+                                        },
+                                    }}
+                                >
                                     <TableRow sx={{ bgcolor: COMMON_COLORS.emerald.main }}>
-                                        <TableCell sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Menu Name</TableCell>
-                                        <TableCell sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Access Name</TableCell>
-                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Add</TableCell>
-                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Edit</TableCell>
-                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>View</TableCell>
-                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Delete</TableCell>
-                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Export</TableCell>
-                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)' }}>Import</TableCell>
+                                        <TableCell sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Menu Name</TableCell>
+                                        <TableCell sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Access Name</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Add</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Edit</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>View</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Delete</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Export</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 800, color: 'common.white', borderRight: '1px solid rgba(224, 224, 224, 1)', bgcolor: COMMON_COLORS.emerald.main }}>Import</TableCell>
                                     </TableRow>
+                                </TableHead>
 
                                     <TableBody>
                                         {permissions.map((row, idx) => {
@@ -253,7 +266,6 @@ export function RolePermissionDetailsView({ name, onBack, onEdit }: RolePermissi
                                         })}
                                     </TableBody>
                                 </Table>
-                            </Scrollbar>
                         </TableContainer>
                     )}
                 </Card>

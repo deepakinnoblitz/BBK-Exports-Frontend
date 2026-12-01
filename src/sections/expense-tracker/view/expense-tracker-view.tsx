@@ -51,11 +51,11 @@ const SORT_OPTIONS = [
 
 export default function ExpenseTrackerView() {
     const { user } = useAuth();
-    const hasCustomPerms = user?.permissions?.custom_permissions_assigned && (user?.permissions?.actions?.expenses || user?.permissions?.actions?.crm_expenses);
-    const actionPerms = user?.permissions?.actions?.expenses || user?.permissions?.actions?.crm_expenses;
-    const canCreateExpense = hasCustomPerms && actionPerms ? !!actionPerms?.create : true;
-    const canEditExpense = hasCustomPerms && actionPerms ? !!actionPerms?.edit : true;
-    const canDeleteExpense = hasCustomPerms && actionPerms ? !!actionPerms?.delete : true;
+    const actionPerms = user?.permissions?.actions?.company_expenses || user?.permissions?.actions?.expenses || user?.permissions?.actions?.crm_expenses;
+    const hasCustomPerms = Boolean(user?.permissions?.custom_permissions_assigned && actionPerms);
+    const canCreateExpense = hasCustomPerms ? !!actionPerms?.create : true;
+    const canEditExpense = hasCustomPerms ? !!actionPerms?.edit : true;
+    const canDeleteExpense = hasCustomPerms ? !!actionPerms?.delete : true;
 
     const { enqueueSnackbar } = useSnackbar();
     const [page, setPage] = useState(0);
