@@ -23,6 +23,8 @@ import { getHRDocumentGeneration, getHRDocumentGenerationPrintUrl } from 'src/ap
 
 import { Iconify } from 'src/components/iconify';
 
+import { useAuth } from 'src/auth/auth-context';
+
 type Props = {
     id: string;
 };
@@ -59,6 +61,10 @@ const getStatusStyle = (status?: string) => {
 
 export function HRDocumentGenerationDetailsView({ id }: Props) {
     const router = useRouter();
+    const { user } = useAuth();
+    const actionPerms = user?.permissions?.actions?.document_generation;
+    const hasCustomPerms = Boolean(user?.permissions?.custom_permissions_assigned && actionPerms);
+    const canEditDoc = hasCustomPerms ? !!actionPerms?.edit : true;
     const [loading, setLoading] = useState(true);
     const [printing, setPrinting] = useState(false);
     const [doc, setDoc] = useState<HRDocumentGeneration | null>(null);
@@ -160,24 +166,26 @@ export function HRDocumentGenerationDetailsView({ id }: Props) {
                     >
                         Print
                     </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => router.push(`/hr-document-generation/${encodeURIComponent(doc.name)}/edit`)}
-                        startIcon={<IoMdCreate size={20} />}
-                        sx={{
-                            borderRadius: 1.5,
-                            fontWeight: 600,
-                            textTransform: 'none',
-                            bgcolor: '#059669',
-                            color: 'common.white',
-                            px: 3,
-                            '&:hover': {
-                                bgcolor: '#047857',
-                            },
-                        }}
-                    >
-                        Edit
-                    </Button>
+                    {canEditDoc && (
+                        <Button
+                            variant="contained"
+                            onClick={() => router.push(`/hr-document-generation/${encodeURIComponent(doc.name)}/edit`)}
+                            startIcon={<IoMdCreate size={20} />}
+                            sx={{
+                                borderRadius: 1.5,
+                                fontWeight: 600,
+                                textTransform: 'none',
+                                bgcolor: '#059669',
+                                color: 'common.white',
+                                px: 3,
+                                '&:hover': {
+                                    bgcolor: '#047857',
+                                },
+                            }}
+                        >
+                            Edit
+                        </Button>
+                    )}
                 </Stack>
             </Stack>
 
