@@ -528,7 +528,8 @@ export const isActionAllowed = (moduleId: string, screenId: string, key: string)
         'my leave application',
         'my reimbursement claim',
         'my asset requests',
-        'refer a friend'
+        'refer a friend',
+        'employee referral list',
     ];
     if (onlyViewAndAddScreens.includes(scr)) {
         return key === 'view_permission' || key === 'add_permission';
