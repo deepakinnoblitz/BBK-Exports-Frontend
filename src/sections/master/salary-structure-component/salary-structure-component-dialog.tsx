@@ -6,7 +6,6 @@ import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
-import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
@@ -15,7 +14,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Autocomplete from '@mui/material/Autocomplete';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import CircularProgress from '@mui/material/CircularProgress';
 
 import { COMMON_COLORS } from 'src/theme';
@@ -48,7 +46,6 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
     const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
     const [availableEarningOptions, setAvailableEarningOptions] = useState<string[]>([]);
     const [staticAmount, setStaticAmount] = useState<string>('');
-    const [isDefault, setIsDefault] = useState(false);
     const [isPercentageFocused, setIsPercentageFocused] = useState(false);
 
     const [loading, setLoading] = useState(false);
@@ -100,7 +97,6 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
                         setSelectedComponents(parsedSelected);
 
                         setStaticAmount(percentVal ? '' : (data.static_amount != null && Number(data.static_amount) > 0 ? String(data.static_amount) : ''));
-                        setIsDefault(!!data.is_default);
                     } catch (err) {
                         console.error('Failed to fetch component:', err);
                         setSnackbar({ open: true, message: 'Failed to fetch details', severity: 'error' });
@@ -114,7 +110,6 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
                     setPercentageBasis('Full (Total Gross / CTC)');
                     setSelectedComponents([]);
                     setStaticAmount('');
-                    setIsDefault(false);
                 }
                 setError('');
             }
@@ -136,21 +131,6 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
 
             const percentNum = percentage !== '' && !Number.isNaN(parseFloat(percentage)) ? parseFloat(percentage) : 0;
 
-            if (isDefault && type === 'Earning' && percentageBasis === 'Full (Total Gross / CTC)') {
-                const allComponents = await fetchSalaryComponents();
-                const otherDefaultEarningsTotal = allComponents
-                    .filter((c: any) => c.is_default && c.type === 'Earning' && c.name !== id && (c.percentage_basis || 'Full (Total Gross / CTC)') === 'Full (Total Gross / CTC)')
-                    .reduce((sum: number, c: any) => sum + (parseFloat(c.percentage) || 0), 0);
-
-                if (otherDefaultEarningsTotal + percentNum > 100) {
-                    const msg = `Total Default Earnings cannot exceed 100%. Current total with this change: ${(otherDefaultEarningsTotal + percentNum).toFixed(2)}%`;
-                    setError(msg);
-                    setSnackbar({ open: true, message: msg, severity: 'error' });
-                    setLoading(false);
-                    return;
-                }
-            }
-
             if (percentNum > 0 && percentageBasis === 'Selected Component(s)' && selectedComponents.length === 0) {
                 const msg = 'Please select at least one base earning component for percentage calculation';
                 setError(msg);
@@ -166,7 +146,6 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
                 percentage_basis: percentNum > 0 ? percentageBasis : 'Full (Total Gross / CTC)',
                 selected_components: percentNum > 0 && percentageBasis === 'Selected Component(s)' ? JSON.stringify(selectedComponents) : '[]',
                 static_amount: percentNum > 0 ? 0 : (staticAmount !== '' && !Number.isNaN(parseFloat(staticAmount)) ? parseFloat(staticAmount) : 0),
-                is_default: isDefault ? 1 : 0,
             };
 
             if (id) {
@@ -336,26 +315,6 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
                                 />
                             </Box>
                         )}
-
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                height: 56,
-                                gridColumn: '1 / -1',
-                            }}
-                        >
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={isDefault}
-                                        onChange={(e) => setIsDefault(e.target.checked)}
-                                        color="primary"
-                                    />
-                                }
-                                label="Is Default"
-                            />
-                        </Box>
                     </Box>
                 </Box>
             </DialogContent>

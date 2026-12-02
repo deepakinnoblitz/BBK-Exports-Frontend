@@ -105,10 +105,6 @@ export function SalaryStructureComponentView() {
   const notFound = !data.length && !!filterName;
   const empty = !loading && !data.length && !filterName;
 
-  const totalDefaultEarningPercent = data
-    .filter((c) => c.is_default && c.type === 'Earning')
-    .reduce((sum, c) => sum + (parseFloat(c.percentage) || 0), 0);
-
   const handleOpenFilters = () => setOpenFilters(true);
   const handleCloseFilters = () => setOpenFilters(false);
 
@@ -173,22 +169,6 @@ export function SalaryStructureComponentView() {
           </Button>
         )}
       </Stack>
-
-      <Alert
-        severity={totalDefaultEarningPercent === 100 ? 'success' : 'warning'}
-        variant="outlined"
-        sx={{ mb: 3, border: (theme) => `1px solid ${totalDefaultEarningPercent === 100 ? theme.palette.success.main : theme.palette.warning.main}20` }}
-        icon={<Iconify icon={totalDefaultEarningPercent === 100 ? "solar:check-circle-bold" : "solar:info-circle-bold"} />}
-      >
-        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-          Default Earning Configuration: {totalDefaultEarningPercent.toFixed(2)}%
-        </Typography>
-        <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-          {totalDefaultEarningPercent === 100 
-            ? 'Configuration is valid for Default Splitting.' 
-            : `Total Default Earning percentage must be exactly 100% for proper splitting. Current total: ${totalDefaultEarningPercent.toFixed(2)}%`}
-        </Typography>
-      </Alert>
 
       <Card>
         <LeadTableToolbar
