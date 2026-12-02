@@ -519,10 +519,13 @@ export function AttendanceView() {
         if (!formData.attendance_date) return 'Attendance Date is required';
         if (!formData.status) return 'Status is required';
 
-        // Time validation for Present/Half Day
+        // Time validation for Present/Half Day/Missing
         if (formData.status === 'Present' || formData.status === 'Half Day') {
             if (!formData.in_time) return 'In Time is required for ' + formData.status;
             if (!formData.out_time) return 'Out Time is required for ' + formData.status;
+        }
+        if (formData.status === 'Missing' && !formData.in_time && !formData.out_time) {
+            return 'Please enter either In Time or Out Time for Missing status';
         }
 
         // Logical time check (allow overnight clock times where out_time < in_time)
@@ -1294,10 +1297,90 @@ export function AttendanceView() {
                                 {renderField('out_time', 'Out Time', 'time')}
                             </Box>
 
-                            <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: isSystemManager ? '1fr 1fr 1fr' : '1fr 1fr' }} gap={2}>
-                                {renderField('working_hours_display', 'Working Hours', 'text', [], { InputProps: { readOnly: true } })}
-                                {renderField('official_overtime', 'Overtime', 'text', [], { InputProps: { readOnly: true } })}
-                                {isSystemManager && renderField('unofficial_overtime', 'Extra Overtime', 'text', [], { InputProps: { readOnly: true } })}
+                            <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: isSystemManager ? '1fr 1fr 1fr' : '1fr 1fr' }} gap={1.5}>
+                                {[
+                                    {
+                                        label: 'Working Hours',
+                                        value: formData.working_hours_display || '0:00',
+                                        icon: 'solar:clock-circle-bold' as const,
+                                        colorKey: 'success' as const,
+                                    },
+                                    {
+                                        label: 'Overtime',
+                                        value: formData.official_overtime || '0:00',
+                                        icon: 'solar:stopwatch-bold' as const,
+                                        colorKey: 'warning' as const,
+                                    },
+                                    ...(isSystemManager
+                                        ? [
+                                              {
+                                                  label: 'Extra Overtime',
+                                                  value: formData.unofficial_overtime || '0:00',
+                                                  icon: 'solar:info-circle-bold' as const,
+                                                  colorKey: 'info' as const,
+                                              },
+                                          ]
+                                        : []),
+                                ].map((metric) => (
+                                    <Box
+                                        key={metric.label}
+                                        sx={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 1.5,
+                                            px: 1.75,
+                                            py: 1.25,
+                                            borderRadius: 1.5,
+                                            bgcolor: 'background.neutral',
+                                            border: (theme) => `1px solid ${alpha(theme.palette.grey[500], 0.16)}`,
+                                        }}
+                                    >
+                                        <Box
+                                            sx={{
+                                                width: 38,
+                                                height: 38,
+                                                borderRadius: 1.25,
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                flexShrink: 0,
+                                                bgcolor: (theme) => alpha(theme.palette[metric.colorKey].main, 0.14),
+                                                color: `${metric.colorKey}.dark`,
+                                            }}
+                                        >
+                                            <Iconify icon={metric.icon} width={20} />
+                                        </Box>
+                                        <Box sx={{ minWidth: 0 }}>
+                                            <Typography
+                                                variant="caption"
+                                                sx={{
+                                                    color: 'text.secondary',
+                                                    fontWeight: 600,
+                                                    display: 'block',
+                                                    lineHeight: 1.8,
+                                                }}
+                                            >
+                                                {metric.label}
+                                            </Typography>
+                                            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
+                                                <Typography
+                                                    variant="subtitle1"
+                                                    sx={{
+                                                        fontWeight: 700,
+                                                        color: 'text.primary',
+                                                        fontVariantNumeric: 'tabular-nums',
+                                                        lineHeight: 1.3,
+                                                    }}
+                                                >
+                                                    {metric.value}
+                                                </Typography>
+                                                <Typography variant="caption" sx={{ color: 'text.disabled', fontWeight: 500 }}>
+                                                    hrs
+                                                </Typography>
+                                            </Box>
+                                        </Box>
+                                    </Box>
+                                ))}
                             </Box>
 
                             {formData.employee && (
