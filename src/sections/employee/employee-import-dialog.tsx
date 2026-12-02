@@ -188,10 +188,32 @@ const collectSheetFieldCounts = (rows: any[]) => {
     return { idCounts, uniqueCounts };
 };
 
+const ALLOWED_GENDER_OPTIONS = ['Male', 'Female', 'Other'];
+const ALLOWED_MARITAL_STATUS_OPTIONS = ['Single', 'Married', 'Other'];
+const ALLOWED_PRODUCTION_TYPE_OPTIONS = ['Production', 'Non Production'];
+
+const matchesMasterOption = (val: string, options: string[]): boolean => {
+    const normalized = val.trim().toLowerCase();
+    return options.some((opt) => String(opt || '').trim().toLowerCase() === normalized);
+};
+
 const validateImportEmployeeRow = (
     empRecord: any,
     sheetCounts: { idCounts: Map<string, number>; uniqueCounts: Record<string, Map<string, number>> },
-    masterBankOptions: any[]
+    masterBankOptions: any[],
+    masterFieldOptions?: {
+        blood_group_master?: string[];
+        department?: string[];
+        designation?: string[];
+        employee_type?: string[];
+        line_order?: string[];
+        shift?: string[];
+        bus_travel_route?: string[];
+        bus_route_point?: string[];
+        bus_route_points_by_route?: Record<string, string[]>;
+        qualification?: string[];
+        user?: string[];
+    }
 ): string[] => {
     const errors: string[] = [];
     const empDocName = String(empRecord.name || empRecord.employee_id || '').trim();
@@ -208,6 +230,52 @@ const validateImportEmployeeRow = (
 
     if (!empRecord.employee_type?.trim()) {
         errors.push('Missing Employee Type');
+    }
+
+    if (masterFieldOptions) {
+        const masterChecks: Array<{ key: string; label: string; options?: string[] }> = [
+            { key: 'blood_group', label: 'Blood Group', options: masterFieldOptions.blood_group_master },
+            { key: 'department', label: 'Department', options: masterFieldOptions.department },
+            { key: 'designation', label: 'Designation', options: masterFieldOptions.designation },
+            { key: 'employee_type', label: 'Employee Type', options: masterFieldOptions.employee_type },
+            { key: 'line_order', label: 'Line Order', options: masterFieldOptions.line_order },
+            { key: 'shift', label: 'Shift', options: masterFieldOptions.shift },
+            { key: 'bus_travel_route', label: 'Bus Travel Route', options: masterFieldOptions.bus_travel_route },
+            { key: 'qualification', label: 'Qualification', options: masterFieldOptions.qualification },
+            { key: 'user', label: 'User Login Email', options: masterFieldOptions.user },
+        ];
+
+        for (const check of masterChecks) {
+            const rawVal = String(empRecord[check.key] || '').trim();
+            if (rawVal && Array.isArray(check.options) && !matchesMasterOption(rawVal, check.options)) {
+                errors.push(`${check.label} '${rawVal}' not found in Masters`);
+            }
+        }
+
+        const routeVal = String(empRecord.bus_travel_route || '').trim();
+        const pointVal = String(empRecord.bus_route_point || '').trim();
+        if (pointVal) {
+            const routeKey = routeVal.toLowerCase();
+            const routePoints = routeKey && masterFieldOptions.bus_route_points_by_route?.[routeKey]
+                ? masterFieldOptions.bus_route_points_by_route[routeKey]
+                : masterFieldOptions.bus_route_point;
+            if (Array.isArray(routePoints) && !matchesMasterOption(pointVal, routePoints)) {
+                errors.push(`Bus Route Point '${pointVal}' not found in Masters`);
+            }
+        }
+
+        const selectChecks: Array<{ key: string; label: string; allowed: string[] }> = [
+            { key: 'sex', label: 'Gender', allowed: ALLOWED_GENDER_OPTIONS },
+            { key: 'marital_status', label: 'Marital Status', allowed: ALLOWED_MARITAL_STATUS_OPTIONS },
+            { key: 'production_type', label: 'Production Type', allowed: ALLOWED_PRODUCTION_TYPE_OPTIONS },
+        ];
+
+        for (const check of selectChecks) {
+            const rawVal = String(empRecord[check.key] || '').trim();
+            if (rawVal && !matchesMasterOption(rawVal, check.allowed)) {
+                errors.push(`${check.label} '${rawVal}' not valid (allowed: ${check.allowed.join(', ')})`);
+            }
+        }
     }
 
     const hasBankDetails = Boolean(
@@ -434,19 +502,31 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
     // Master options for edit dialog autocomplete
     const [fieldOptions, setFieldOptions] = useState<{
         blood_group: string[];
+        blood_group_master: string[];
         department: string[];
         designation: string[];
         employee_type: string[];
+        line_order: string[];
         shift: string[];
+        bus_travel_route: string[];
+        bus_route_point: string[];
+        bus_route_points_by_route: Record<string, string[]>;
         qualification: string[];
+        user: string[];
         bank_account: any[];
     }>({
         blood_group: DEFAULT_BLOOD_GROUPS,
+        blood_group_master: [],
         department: [],
         designation: [],
         employee_type: [],
+        line_order: [],
         shift: [],
+        bus_travel_route: [],
+        bus_route_point: [],
+        bus_route_points_by_route: {},
         qualification: [],
+        user: [],
         bank_account: [],
     });
 
@@ -464,7 +544,11 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 getDoctypeList('Blood Group', ['name', 'blood_group']),
                 getDoctypeList('Qualification', ['name', 'qualification']),
                 getDoctypeList('Bank Account', ['name', 'bank_account_name', 'account_number', 'bank_name', 'branch', 'ifsc_code']),
-            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes]) => {
+                getDoctypeList('Line Order', ['name']),
+                getDoctypeList('Bus Travel Route', ['name', 'route_name']),
+                getDoctypeList('Bus Route Point', ['point_name', 'parent']),
+                getDoctypeList('User', ['name', 'email']),
+            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes, lineRes, routeRes, pointRes, userRes]) => {
                 const depts = deptRes.status === 'fulfilled' && Array.isArray(deptRes.value)
                     ? deptRes.value.map((d: any) => d.name).filter(Boolean)
                     : [];
@@ -487,14 +571,44 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 const banks = bankRes.status === 'fulfilled' && Array.isArray(bankRes.value)
                     ? bankRes.value
                     : [];
+                const lines = lineRes.status === 'fulfilled' && Array.isArray(lineRes.value)
+                    ? lineRes.value.map((l: any) => l.name).filter(Boolean)
+                    : [];
+                const routes = routeRes.status === 'fulfilled' && Array.isArray(routeRes.value)
+                    ? routeRes.value.flatMap((r: any) => [r.name, r.route_name]).filter(Boolean)
+                    : [];
+                const allPoints: string[] = [];
+                const pointsByRoute: Record<string, string[]> = {};
+                if (pointRes.status === 'fulfilled' && Array.isArray(pointRes.value)) {
+                    pointRes.value.forEach((p: any) => {
+                        const pt = String(p?.point_name || p?.name || '').trim();
+                        const parent = String(p?.parent || '').trim().toLowerCase();
+                        if (pt) {
+                            allPoints.push(pt);
+                            if (parent) {
+                                if (!pointsByRoute[parent]) pointsByRoute[parent] = [];
+                                pointsByRoute[parent].push(pt);
+                            }
+                        }
+                    });
+                }
+                const users = userRes.status === 'fulfilled' && Array.isArray(userRes.value)
+                    ? userRes.value.flatMap((u: any) => [u.name, u.email]).filter(Boolean)
+                    : [];
 
                 setFieldOptions({
                     blood_group: bgs,
+                    blood_group_master: Array.from(new Set(customBgs)),
                     department: Array.from(new Set(depts)),
                     designation: Array.from(new Set(desigs)),
                     employee_type: Array.from(new Set(types)),
+                    line_order: Array.from(new Set(lines)),
                     shift: Array.from(new Set(shifts)),
+                    bus_travel_route: Array.from(new Set(routes)),
+                    bus_route_point: Array.from(new Set(allPoints)),
+                    bus_route_points_by_route: pointsByRoute,
                     qualification: Array.from(new Set(quals)),
+                    user: Array.from(new Set(users)),
                     bank_account: banks,
                 });
             }).catch((err) => console.error('Failed to prefetch master options:', err));
@@ -1014,7 +1128,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
 
         const sheetCounts = collectSheetFieldCounts(processedRows);
         processedRows.forEach((empRecord) => {
-            empRecord._errors = validateImportEmployeeRow(empRecord, sheetCounts, fieldOptions.bank_account);
+            empRecord._errors = validateImportEmployeeRow(empRecord, sheetCounts, fieldOptions.bank_account, fieldOptions);
         });
 
         setPreviewRows(processedRows);
@@ -1073,15 +1187,26 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
             }
         }
 
-        setPreviewRows((prev) => {
-            const next = [...prev];
-            next[editingIndex] = { ...editForm };
-            const sheetCounts = collectSheetFieldCounts(next);
-            return next.map((row) => ({
+        const candidateRows = previewRows.map((row, idx) => (idx === editingIndex ? { ...editForm } : row));
+        const candidateSheetCounts = collectSheetFieldCounts(candidateRows);
+        const editRowErrors = validateImportEmployeeRow(
+            editForm,
+            candidateSheetCounts,
+            fieldOptions.bank_account,
+            fieldOptions
+        );
+
+        if (editRowErrors.length > 0) {
+            enqueueSnackbar(editRowErrors[0], { variant: 'error' });
+            return;
+        }
+
+        setPreviewRows(
+            candidateRows.map((row) => ({
                 ...row,
-                _errors: validateImportEmployeeRow(row, sheetCounts, fieldOptions.bank_account),
-            }));
-        });
+                _errors: validateImportEmployeeRow(row, candidateSheetCounts, fieldOptions.bank_account, fieldOptions),
+            }))
+        );
 
         setEditingIndex(null);
         setEditForm(null);
@@ -1180,7 +1305,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
             const sheetCounts = collectSheetFieldCounts(next);
             return next.map((row) => ({
                 ...row,
-                _errors: validateImportEmployeeRow(row, sheetCounts, fieldOptions.bank_account),
+                _errors: validateImportEmployeeRow(row, sheetCounts, fieldOptions.bank_account, fieldOptions),
             }));
         });
     };
@@ -2161,10 +2286,22 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                         helperText={!editForm.employee_name?.trim() ? 'Required' : ''}
                                     />
                                     <TextField
+                                        label="Father/Husband Name"
+                                        size="small"
+                                        value={editForm.father_husband_name || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, father_husband_name: e.target.value })}
+                                    />
+                                    <TextField
                                         label="Email"
                                         size="small"
                                         value={editForm.email || ''}
                                         onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                                    />
+                                    <TextField
+                                        label="Personal Email"
+                                        size="small"
+                                        value={editForm.personal_email || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, personal_email: e.target.value })}
                                     />
                                     <TextField
                                         label="Joining Date (YYYY-MM-DD)"
@@ -2224,6 +2361,12 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Gender"
                                                 size="small"
                                                 placeholder="Select Gender"
+                                                error={Boolean(editForm.sex?.trim() && !matchesMasterOption(editForm.sex, ALLOWED_GENDER_OPTIONS))}
+                                                helperText={
+                                                    editForm.sex?.trim() && !matchesMasterOption(editForm.sex, ALLOWED_GENDER_OPTIONS)
+                                                        ? `Allowed: ${ALLOWED_GENDER_OPTIONS.join(', ')}`
+                                                        : ''
+                                                }
                                             />
                                         )}
                                     />
@@ -2257,6 +2400,12 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Blood Group"
                                                 size="small"
                                                 placeholder="Select Blood Group"
+                                                error={Boolean(editForm.blood_group?.trim() && !matchesMasterOption(editForm.blood_group, fieldOptions.blood_group_master))}
+                                                helperText={
+                                                    editForm.blood_group?.trim() && !matchesMasterOption(editForm.blood_group, fieldOptions.blood_group_master)
+                                                        ? `Blood Group '${editForm.blood_group.trim()}' not found in Masters`
+                                                        : ''
+                                                }
                                             />
                                         )}
                                     />
@@ -2280,6 +2429,12 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Marital Status"
                                                 size="small"
                                                 placeholder="Select Marital Status"
+                                                error={Boolean(editForm.marital_status?.trim() && !matchesMasterOption(editForm.marital_status, ALLOWED_MARITAL_STATUS_OPTIONS))}
+                                                helperText={
+                                                    editForm.marital_status?.trim() && !matchesMasterOption(editForm.marital_status, ALLOWED_MARITAL_STATUS_OPTIONS)
+                                                        ? `Allowed: ${ALLOWED_MARITAL_STATUS_OPTIONS.join(', ')}`
+                                                        : ''
+                                                }
                                             />
                                         )}
                                     />
@@ -2313,8 +2468,32 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Qualification"
                                                 size="small"
                                                 placeholder="Select Qualification"
+                                                error={Boolean(editForm.qualification?.trim() && !matchesMasterOption(editForm.qualification, fieldOptions.qualification))}
+                                                helperText={
+                                                    editForm.qualification?.trim() && !matchesMasterOption(editForm.qualification, fieldOptions.qualification)
+                                                        ? `Qualification '${editForm.qualification.trim()}' not found in Masters`
+                                                        : ''
+                                                }
                                             />
                                         )}
+                                    />
+                                    <TextField
+                                        label="Country"
+                                        size="small"
+                                        value={editForm.country || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
+                                    />
+                                    <TextField
+                                        label="State"
+                                        size="small"
+                                        value={editForm.state || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, state: e.target.value })}
+                                    />
+                                    <TextField
+                                        label="City"
+                                        size="small"
+                                        value={editForm.city || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
                                     />
                                 </Box>
                             </Box>
@@ -2357,6 +2536,12 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Department"
                                                 size="small"
                                                 placeholder="Select Department"
+                                                error={Boolean(editForm.department?.trim() && !matchesMasterOption(editForm.department, fieldOptions.department))}
+                                                helperText={
+                                                    editForm.department?.trim() && !matchesMasterOption(editForm.department, fieldOptions.department)
+                                                        ? `Department '${editForm.department.trim()}' not found in Masters`
+                                                        : ''
+                                                }
                                             />
                                         )}
                                     />
@@ -2390,6 +2575,12 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Designation"
                                                 size="small"
                                                 placeholder="Select Designation"
+                                                error={Boolean(editForm.designation?.trim() && !matchesMasterOption(editForm.designation, fieldOptions.designation))}
+                                                helperText={
+                                                    editForm.designation?.trim() && !matchesMasterOption(editForm.designation, fieldOptions.designation)
+                                                        ? `Designation '${editForm.designation.trim()}' not found in Masters`
+                                                        : ''
+                                                }
                                             />
                                         )}
                                     />
@@ -2436,8 +2627,14 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Employee Type"
                                                 size="small"
                                                 placeholder="Select Employee Type"
-                                                error={!editForm.employee_type?.trim()}
-                                                helperText={!editForm.employee_type?.trim() ? 'Employee Type is required' : ''}
+                                                error={!editForm.employee_type?.trim() || !matchesMasterOption(editForm.employee_type, fieldOptions.employee_type)}
+                                                helperText={
+                                                    !editForm.employee_type?.trim()
+                                                        ? 'Employee Type is required'
+                                                        : (!matchesMasterOption(editForm.employee_type, fieldOptions.employee_type)
+                                                            ? `Employee Type '${editForm.employee_type.trim()}' not found in Masters`
+                                                            : '')
+                                                }
                                                 sx={{ '& .MuiFormLabel-asterisk': { color: 'red' } }}
                                             />
                                         )}
@@ -2472,8 +2669,170 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 label="Shift"
                                                 size="small"
                                                 placeholder="Select Shift"
+                                                error={Boolean(editForm.shift?.trim() && !matchesMasterOption(editForm.shift, fieldOptions.shift))}
+                                                helperText={
+                                                    editForm.shift?.trim() && !matchesMasterOption(editForm.shift, fieldOptions.shift)
+                                                        ? `Shift '${editForm.shift.trim()}' not found in Masters`
+                                                        : ''
+                                                }
                                             />
                                         )}
+                                    />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={ALLOWED_PRODUCTION_TYPE_OPTIONS}
+                                        value={editForm.production_type || ''}
+                                        onChange={(_, newValue) => {
+                                            setEditForm((prev: any) => ({ ...prev, production_type: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, production_type: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Production Type"
+                                                size="small"
+                                                placeholder="Select Production Type"
+                                                error={Boolean(editForm.production_type?.trim() && !matchesMasterOption(editForm.production_type, ALLOWED_PRODUCTION_TYPE_OPTIONS))}
+                                                helperText={
+                                                    editForm.production_type?.trim() && !matchesMasterOption(editForm.production_type, ALLOWED_PRODUCTION_TYPE_OPTIONS)
+                                                        ? 'Allowed: Production, Non Production'
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={fieldOptions.line_order}
+                                        value={editForm.line_order || ''}
+                                        onChange={(_, newValue: any) => {
+                                            setEditForm((prev: any) => ({ ...prev, line_order: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, line_order: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Line Order"
+                                                size="small"
+                                                placeholder="Select Line Order"
+                                                error={Boolean(editForm.line_order?.trim() && !matchesMasterOption(editForm.line_order, fieldOptions.line_order))}
+                                                helperText={
+                                                    editForm.line_order?.trim() && !matchesMasterOption(editForm.line_order, fieldOptions.line_order)
+                                                        ? `Line Order '${editForm.line_order.trim()}' not found in Masters`
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={fieldOptions.bus_travel_route}
+                                        value={editForm.bus_travel_route || ''}
+                                        onChange={(_, newValue: any) => {
+                                            setEditForm((prev: any) => ({ ...prev, bus_travel_route: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, bus_travel_route: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Bus - Travel Route"
+                                                size="small"
+                                                placeholder="Select Bus Travel Route"
+                                                error={Boolean(editForm.bus_travel_route?.trim() && !matchesMasterOption(editForm.bus_travel_route, fieldOptions.bus_travel_route))}
+                                                helperText={
+                                                    editForm.bus_travel_route?.trim() && !matchesMasterOption(editForm.bus_travel_route, fieldOptions.bus_travel_route)
+                                                        ? `Bus Travel Route '${editForm.bus_travel_route.trim()}' not found in Masters`
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    {(() => {
+                                        const routeKey = String(editForm.bus_travel_route || '').trim().toLowerCase();
+                                        const pointOptions = routeKey && fieldOptions.bus_route_points_by_route[routeKey]
+                                            ? fieldOptions.bus_route_points_by_route[routeKey]
+                                            : fieldOptions.bus_route_point;
+                                        const pointInvalid = Boolean(editForm.bus_route_point?.trim() && !matchesMasterOption(editForm.bus_route_point, pointOptions));
+                                        return (
+                                            <Autocomplete
+                                                freeSolo
+                                                forcePopupIcon
+                                                size="small"
+                                                options={pointOptions}
+                                                value={editForm.bus_route_point || ''}
+                                                onChange={(_, newValue: any) => {
+                                                    setEditForm((prev: any) => ({ ...prev, bus_route_point: newValue || '' }));
+                                                }}
+                                                onInputChange={(_, newInputValue, reason) => {
+                                                    if (reason === 'input' || reason === 'clear') {
+                                                        setEditForm((prev: any) => ({ ...prev, bus_route_point: newInputValue || '' }));
+                                                    }
+                                                }}
+                                                renderInput={(params) => (
+                                                    <TextField
+                                                        {...params}
+                                                        label="Bus Route Point"
+                                                        size="small"
+                                                        placeholder="Select Bus Route Point"
+                                                        error={pointInvalid}
+                                                        helperText={pointInvalid ? `Bus Route Point '${editForm.bus_route_point.trim()}' not found in Masters` : ''}
+                                                    />
+                                                )}
+                                            />
+                                        );
+                                    })()}
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={fieldOptions.user}
+                                        value={editForm.user || ''}
+                                        onChange={(_, newValue: any) => {
+                                            setEditForm((prev: any) => ({ ...prev, user: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, user: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="User Login Email"
+                                                size="small"
+                                                placeholder="Select User Login Email"
+                                                error={Boolean(editForm.user?.trim() && !matchesMasterOption(editForm.user, fieldOptions.user))}
+                                                helperText={
+                                                    editForm.user?.trim() && !matchesMasterOption(editForm.user, fieldOptions.user)
+                                                        ? `User Login Email '${editForm.user.trim()}' not found in Masters`
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    <TextField
+                                        label="Date of Leaving (YYYY-MM-DD)"
+                                        size="small"
+                                        value={editForm.date_of_leaving || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, date_of_leaving: e.target.value })}
                                     />
                                     <TextField
                                         label="Monthly CTC"
@@ -2482,6 +2841,18 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                         value={editForm.ctc || ''}
                                         onChange={(e) => setEditForm({ ...editForm, ctc: e.target.value })}
                                     />
+                                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                                        <FormControlLabel
+                                            control={
+                                                <Checkbox
+                                                    size="small"
+                                                    checked={['1', 'true', 'yes'].includes(String(editForm.skip_probation || '').trim().toLowerCase())}
+                                                    onChange={(e) => setEditForm({ ...editForm, skip_probation: e.target.checked ? 1 : 0 })}
+                                                />
+                                            }
+                                            label={<Typography variant="body2">Skip Probation</Typography>}
+                                        />
+                                    </Box>
                                 </Box>
                             </Box>
 
@@ -2824,17 +3195,44 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 </DialogContent>
 
                 <DialogActions sx={{ p: 2 }}>
-                    <Button
-                        variant="contained"
-                        onClick={handleSaveEdit}
-                        sx={{
-                            bgcolor: COMMON_COLORS.emerald.main,
-                            color: 'common.white',
-                            '&:hover': { bgcolor: COMMON_COLORS.emerald.dark },
-                        }}
-                    >
-                        Save Changes
-                    </Button>
+                    {(() => {
+                        let hasEditErrors = false;
+                        if (editForm && editingIndex !== null) {
+                            const normalizedEdit = {
+                                ...editForm,
+                                phone: editForm.phone && isDialCodeOnlyPhone(editForm.phone) ? '' : editForm.phone,
+                                office_phone_number:
+                                    editForm.office_phone_number && isDialCodeOnlyPhone(editForm.office_phone_number)
+                                        ? ''
+                                        : editForm.office_phone_number,
+                            };
+                            const candidateRows = previewRows.map((row, idx) =>
+                                idx === editingIndex ? normalizedEdit : row
+                            );
+                            const candidateCounts = collectSheetFieldCounts(candidateRows);
+                            hasEditErrors =
+                                validateImportEmployeeRow(
+                                    normalizedEdit,
+                                    candidateCounts,
+                                    fieldOptions.bank_account,
+                                    fieldOptions
+                                ).length > 0;
+                        }
+                        return (
+                            <Button
+                                variant="contained"
+                                onClick={handleSaveEdit}
+                                disabled={hasEditErrors}
+                                sx={{
+                                    bgcolor: COMMON_COLORS.emerald.main,
+                                    color: 'common.white',
+                                    '&:hover': { bgcolor: COMMON_COLORS.emerald.dark },
+                                }}
+                            >
+                                Save Changes
+                            </Button>
+                        );
+                    })()}
                 </DialogActions>
             </Dialog>
         </>

@@ -143,6 +143,7 @@ export function EmployeeTemplateDialog({ open, onClose }: Props) {
                 earnings: selectedEarnings,
                 deductions: selectedDeductions,
                 includeSampleRow: false,
+                includeDropdowns: false,
             });
 
             enqueueSnackbar('Employee import template downloaded successfully', { variant: 'success' });
