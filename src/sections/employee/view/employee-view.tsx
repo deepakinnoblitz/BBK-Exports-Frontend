@@ -1309,7 +1309,6 @@ export function EmployeeView() {
 
         const requiredFields = [
             { name: 'employee_name', label: 'Employee Name' },
-            { name: 'email', label: 'Email' },
             { name: 'employee_type', label: 'Employee Type' },
             { name: 'date_of_joining', label: 'Joining Date' },
             { name: 'status', label: 'Status' }

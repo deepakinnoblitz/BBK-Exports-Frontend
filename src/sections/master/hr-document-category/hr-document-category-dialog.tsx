@@ -4,6 +4,7 @@ import type {
 import { useState, useEffect } from 'react';
 
 import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Snackbar from '@mui/material/Snackbar';
@@ -113,8 +114,14 @@ export function HRDocumentCategoryDialog({ open, onClose, onSuccess, id }: Props
         } catch (err: any) {
             console.error(err);
             const msg = err.message || 'Failed to save category';
-            setError(msg);
-            setSnackbar({ open: true, message: msg, severity: 'error' });
+            const lowerMsg = msg.toLowerCase();
+            if (lowerMsg.includes('already exists') || lowerMsg.includes('duplicate') || lowerMsg.includes('unique')) {
+                setError('duplicate');
+                setSnackbar({ open: true, message: msg, severity: 'error' });
+            } else {
+                setError(msg);
+                setSnackbar({ open: true, message: msg, severity: 'error' });
+            }
         } finally {
             setLoading(false);
         }
@@ -147,10 +154,18 @@ export function HRDocumentCategoryDialog({ open, onClose, onSuccess, id }: Props
                         value={categoryName}
                         onChange={(e) => {
                             setCategoryName(e.target.value);
-                            if (error === 'required') setError('');
+                            if (error) setError('');
                         }}
-                        error={error === 'required'}
-                        helperText={error === 'required' ? 'Category name is required' : ''}
+                        error={Boolean(error) || categoryName.trim().length > 140}
+                        helperText={
+                            error === 'required'
+                                ? 'Category name is required'
+                                : error === 'duplicate'
+                                ? 'Category name already exists'
+                                : categoryName.trim().length > 140
+                                ? 'Maximum character limit is 140 characters'
+                                : error || ''
+                        }
                         disabled={loading}
                         autoFocus
                         InputLabelProps={{ shrink: true }}
@@ -202,8 +217,12 @@ export function HRDocumentCategoryDialog({ open, onClose, onSuccess, id }: Props
                 open={snackbar.open}
                 autoHideDuration={6000}
                 onClose={() => setSnackbar({ ...snackbar, open: false })}
-                message={snackbar.message}
-            />
+                anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+            >
+                <Alert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: '100%' }}>
+                    {snackbar.message}
+                </Alert>
+            </Snackbar>
         </Dialog>
     );
 }

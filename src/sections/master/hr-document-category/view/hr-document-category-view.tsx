@@ -231,8 +231,19 @@ export function HRDocumentCategoryView() {
 
             <HRDocumentCategoryDialog
                 open={openForm}
-                onClose={() => setOpenForm(false)}
-                onSuccess={refetch}
+                onClose={() => {
+                    setOpenForm(false);
+                    setSelectedId(null);
+                }}
+                onSuccess={() => {
+                    enqueueSnackbar(
+                        selectedId
+                            ? 'HR document category updated successfully'
+                            : 'HR document category created successfully',
+                        { variant: 'success' }
+                    );
+                    refetch();
+                }}
                 id={selectedId}
             />
 
