@@ -10,7 +10,6 @@ import {
     FaGhost,
     FaMedal,
     FaHeart,
-    FaCamera,
     FaIdCard,
     FaWallet,
     FaFileAlt,
@@ -34,15 +33,12 @@ import Card from '@mui/material/Card';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
-import Tooltip from '@mui/material/Tooltip';
 import { alpha } from '@mui/material/styles';
 import Snackbar from '@mui/material/Snackbar';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
 
 import { fDate } from 'src/utils/format-time';
-import { frappeRequest } from 'src/utils/csrf';
 import { fNumber } from 'src/utils/format-number';
 import { stringToColor, stringToDarkColor } from 'src/utils/color-utils';
 
@@ -58,14 +54,10 @@ import { useAuth } from 'src/auth/auth-context';
 // ----------------------------------------------------------------------
 
 export function MyProfileView() {
-    const { user, setUser } = useAuth();
-    const actionPerms = user?.permissions?.actions?.my_profile;
-    const hasCustomPerms = user?.permissions?.custom_permissions_assigned && !!actionPerms;
-    const canEditProfile = hasCustomPerms ? !!actionPerms?.edit : true;
+    const { user } = useAuth();
 
     const [employee, setEmployee] = useState<any>(null);
     const [loading, setLoading] = useState(false);
-    const [uploading, setUploading] = useState(false);
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
         open: false,
         message: '',
@@ -96,53 +88,6 @@ export function MyProfileView() {
     useEffect(() => {
         fetchEmployee();
     }, [fetchEmployee]);
-
-    const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file || !user?.employee) return;
-
-        setUploading(true);
-        const formData = new FormData();
-        formData.append('file', file, file.name);
-        formData.append('is_private', '0');
-        formData.append('doctype', 'Employee');
-        formData.append('docname', user.employee);
-        formData.append('fieldname', 'profile_picture');
-
-        try {
-            const res = await frappeRequest('/api/method/upload_file', {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!res.ok) throw new Error('Upload failed');
-
-            const result = await res.json();
-            const fileUrl = result.message?.file_url || result.file_url;
-
-            if (fileUrl) {
-                // Update employee record
-                await frappeRequest(`/api/resource/Employee/${encodeURIComponent(user.employee)}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ profile_picture: fileUrl }),
-                });
-
-                // Update global user state for header avatar
-                setUser({
-                    ...user,
-                    user_image: fileUrl,
-                });
-
-                setSnackbar({ open: true, message: 'Profile picture updated successfully', severity: 'success' });
-                fetchEmployee();
-            }
-        } catch (error) {
-            console.error('Failed to upload profile picture:', error);
-            setSnackbar({ open: true, message: 'Failed to update profile picture', severity: 'error' });
-        } finally {
-            setUploading(false);
-        }
-    };
 
     const renderStatus = (status: string) => (
         <Label variant="soft" color={status === 'Active' ? 'success' : 'error'}>
@@ -215,54 +160,7 @@ export function MyProfileView() {
                                                 {(employee.employee_name || '?').charAt(0).toUpperCase()}
                                             </Typography>
                                         )}
-
-
-                                        {uploading && (
-                                            <Box
-                                                sx={{
-                                                    position: 'absolute',
-                                                    inset: 0,
-                                                    bgcolor: 'rgba(0,0,0,0.4)',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    zIndex: 1,
-                                                }}
-                                            >
-                                                <Iconify icon={"svg-spinners:12-dots-scale-rotate" as any} width={30} sx={{ color: 'white' }} />
-                                            </Box>
-                                        )}
                                     </Box>
-
-                                    {canEditProfile && (
-                                        <Tooltip title={uploading ? "Uploading..." : "Change Profile Picture"} placement="top">
-                                            <IconButton
-                                                className="edit-icon"
-                                                component="label"
-                                                disabled={uploading}
-                                                sx={{
-                                                    position: 'absolute',
-                                                    bottom: 2,
-                                                    right: 2,
-                                                    bgcolor: 'primary.main',
-                                                    color: 'primary.contrastText',
-                                                    padding: 0.8,
-                                                    opacity: 0.9,
-                                                    transform: 'scale(0.9)',
-                                                    transition: (theme) => theme.transitions.create(['opacity', 'transform']),
-                                                    boxShadow: (theme) => theme.customShadows?.z8,
-                                                    '&:hover': {
-                                                        bgcolor: 'primary.dark',
-                                                        opacity: 1,
-                                                        transform: 'scale(1)',
-                                                    },
-                                                }}
-                                            >
-                                                <ReactIcon icon={FaCamera} size={18} />
-                                                <input type="file" hidden accept="image/*" onChange={handleFileUpload} />
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
                                 </Box>
                                 <Box sx={{ flexGrow: 1, minWidth: 0, width: { xs: '100%', sm: 'auto' } }}>
                                     <Box sx={{
