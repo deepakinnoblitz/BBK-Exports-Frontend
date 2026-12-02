@@ -1,3 +1,5 @@
+import type { ComponentProps, ChangeEventHandler } from 'react';
+
 import dayjs from 'dayjs';
 import { useState, useEffect, startTransition } from 'react';
 import { 
@@ -51,10 +53,10 @@ import Accordion from '@mui/material/Accordion';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import InputLabel from '@mui/material/InputLabel';
+import MuiTextField from '@mui/material/TextField';
 import FormControl from '@mui/material/FormControl';
 import Autocomplete from '@mui/material/Autocomplete';
 import TableContainer from '@mui/material/TableContainer';
@@ -75,6 +77,28 @@ import { CustomSwitch } from 'src/sections/email-settings/view/email-settings-vi
 import { EmployeeSelectorDialog } from 'src/sections/shift-rotation/employee-selector-dialog';
 
 // ----------------------------------------------------------------------
+
+const stripLeadingZeros = (raw: string): string => raw.replace(/^(-?)0+(?=\d)/, '$1');
+
+function TextField(props: ComponentProps<typeof MuiTextField>) {
+  const { type, value, onChange, ...rest } = props;
+  if (type !== 'number') {
+    return <MuiTextField type={type} value={value} onChange={onChange} {...rest} />;
+  }
+
+  const normalizedValue = typeof value === 'string' ? stripLeadingZeros(value) : value;
+
+  const handleChange: ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement> = (e) => {
+    const raw = e.target.value;
+    const cleaned = stripLeadingZeros(raw);
+    if (cleaned !== raw) {
+      e.target.value = cleaned;
+    }
+    onChange?.(e);
+  };
+
+  return <MuiTextField type={type} value={normalizedValue} onChange={handleChange} {...rest} />;
+}
 
 export interface CustomSalaryRule {
   id: string;
