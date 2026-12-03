@@ -122,6 +122,10 @@ export function AttendanceView() {
 
     const [openDetails, setOpenDetails] = useState(false);
     const [detailsId, setDetailsId] = useState<string | null>(null);
+    const [statusChangeConfirm, setStatusChangeConfirm] = useState<{
+        targetStatus: 'Absent' | 'Missing';
+        hasPunches: boolean;
+    } | null>(null);
 
     // Permissions State
     const [permissions, setPermissions] = useState<{ read: boolean; write: boolean; delete: boolean }>({
@@ -428,6 +432,21 @@ export function AttendanceView() {
         const nextEmployee = fieldname === 'employee' ? value : formData.employee;
         const nextDate = fieldname === 'attendance_date' ? value : formData.attendance_date;
 
+        const hasAnyTime = Boolean(formData.in_time || formData.out_time);
+        const hasBothTimes = Boolean(formData.in_time && formData.out_time);
+        const hasPunches = Boolean(formData.attendance_punches && formData.attendance_punches.length > 0);
+
+        if (fieldname === 'status') {
+            if (value === 'Absent' && (hasAnyTime || hasPunches)) {
+                setStatusChangeConfirm({ targetStatus: 'Absent', hasPunches });
+                return;
+            }
+            if (value === 'Missing' && hasBothTimes) {
+                setStatusChangeConfirm({ targetStatus: 'Missing', hasPunches });
+                return;
+            }
+        }
+
         setFormData((prev: Record<string, any>) => {
             const next = { ...prev, [fieldname]: value };
 
@@ -492,6 +511,43 @@ export function AttendanceView() {
         }
     };
 
+    const handleConfirmStatusChange = (action: 'clear_all' | 'keep_in' | 'keep_out') => {
+        if (!statusChangeConfirm) return;
+        setFormData((prev: Record<string, any>) => {
+            if (action === 'clear_all') {
+                return {
+                    ...prev,
+                    status: 'Absent',
+                    in_time: '',
+                    out_time: '',
+                    attendance_punches: [],
+                    working_hours_display: '0:00',
+                    official_overtime: '0:00',
+                    unofficial_overtime: '0:00',
+                };
+            }
+            if (action === 'keep_in') {
+                return {
+                    ...prev,
+                    status: 'Missing',
+                    out_time: '',
+                    working_hours_display: '0:00',
+                    official_overtime: '0:00',
+                    unofficial_overtime: '0:00',
+                };
+            }
+            return {
+                ...prev,
+                status: 'Missing',
+                in_time: '',
+                working_hours_display: '0:00',
+                official_overtime: '0:00',
+                unofficial_overtime: '0:00',
+            };
+        });
+        setStatusChangeConfirm(null);
+    };
+
     const handleCloseSnackbar = () => {
         setSnackbar((prev: any) => ({ ...prev, open: false }));
     };
@@ -519,13 +575,21 @@ export function AttendanceView() {
         if (!formData.attendance_date) return 'Attendance Date is required';
         if (!formData.status) return 'Status is required';
 
-        // Time validation for Present/Half Day/Missing
+        // Time validation for Present / Half Day / Absent / Missing
         if (formData.status === 'Present' || formData.status === 'Half Day') {
             if (!formData.in_time) return 'In Time is required for ' + formData.status;
             if (!formData.out_time) return 'Out Time is required for ' + formData.status;
         }
-        if (formData.status === 'Missing' && !formData.in_time && !formData.out_time) {
-            return 'Please enter either In Time or Out Time for Missing status';
+        if (formData.status === 'Absent' && (formData.in_time || formData.out_time)) {
+            return 'In Time and Out Time must be empty for Absent status';
+        }
+        if (formData.status === 'Missing') {
+            if (!formData.in_time && !formData.out_time) {
+                return 'Please enter either In Time or Out Time for Missing status';
+            }
+            if (formData.in_time && formData.out_time) {
+                return 'Missing status can only have one time (either In Time or Out Time, not both)';
+            }
         }
 
         // Logical time check (allow overnight clock times where out_time < in_time)
@@ -885,6 +949,7 @@ export function AttendanceView() {
             return (
                 <TimePicker
                     label={label}
+                    disabled={Boolean(extraProps.disabled)}
                     value={formData[fieldname] ? dayjs(`2000-01-01 ${formData[fieldname]}`) : null}
                     onChange={(newValue) => handleInputChange(fieldname, newValue?.format('HH:mm:ss') || '')}
                     views={['hours', 'minutes', 'seconds']}
@@ -896,7 +961,7 @@ export function AttendanceView() {
                             required,
                             InputLabelProps: { shrink: true },
                             error: !!errorMsg,
-                            helperText: errorMsg,
+                            helperText: errorMsg || extraProps.helperText,
                             sx: commonProps.sx
                         }
                     }}
@@ -1293,8 +1358,24 @@ export function AttendanceView() {
                             )}
 
                             <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: '1fr 1fr' }} gap={2}>
-                                {renderField('in_time', 'In Time', 'time')}
-                                {renderField('out_time', 'Out Time', 'time')}
+                                {renderField('in_time', 'In Time', 'time', [], {
+                                    disabled: formData.status === 'Absent',
+                                    helperText:
+                                        formData.status === 'Absent'
+                                            ? 'Not applicable for Absent'
+                                            : formData.status === 'Missing' && !formData.in_time && !formData.out_time
+                                            ? 'Enter In Time or Out Time'
+                                            : undefined,
+                                })}
+                                {renderField('out_time', 'Out Time', 'time', [], {
+                                    disabled: formData.status === 'Absent',
+                                    helperText:
+                                        formData.status === 'Absent'
+                                            ? 'Not applicable for Absent'
+                                            : formData.status === 'Missing' && !formData.in_time && !formData.out_time
+                                            ? 'Enter In Time or Out Time'
+                                            : undefined,
+                                })}
                             </Box>
 
                             <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: isSystemManager ? '1fr 1fr 1fr' : '1fr 1fr' }} gap={1.5}>
@@ -1416,7 +1497,7 @@ export function AttendanceView() {
                                     </Box>
                                 ) : (
                                     <BiometricPunchesTable
-                                        editable
+                                        editable={formData.status !== 'Absent'}
                                         punches={formData.attendance_punches || []}
                                         attendanceDate={formData.attendance_date}
                                         onPunchesChange={handlePunchesChange}
@@ -1474,6 +1555,100 @@ export function AttendanceView() {
                 open={openDetails}
                 onClose={handleCloseDetails}
                 attendanceId={detailsId}
+            />
+
+            <ConfirmDialog
+                open={Boolean(statusChangeConfirm)}
+                onClose={() => setStatusChangeConfirm(null)}
+                title={
+                    statusChangeConfirm?.targetStatus === 'Absent'
+                        ? 'Clear Times for Absent Status?'
+                        : 'Select Time to Keep for Missing Status'
+                }
+                content={
+                    statusChangeConfirm?.targetStatus === 'Absent'
+                        ? `Changing status to Absent requires clearing In Time, Out Time${
+                              statusChangeConfirm.hasPunches ? ', and Biometric Punches' : ''
+                          } so the backend does not recalculate it as Present. Continue?`
+                        : 'Missing status allows only one punch time (either In Time or Out Time). Which time do you want to keep?'
+                }
+                action={
+                    statusChangeConfirm?.targetStatus === 'Absent' ? (
+                        <Button
+                            onClick={() => handleConfirmStatusChange('clear_all')}
+                            color="error"
+                            variant="contained"
+                            sx={{ borderRadius: 1.5, minWidth: 100 }}
+                        >
+                            Clear & Set Absent
+                        </Button>
+                    ) : (
+                        <>
+                            <Button
+                                onClick={() => handleConfirmStatusChange('keep_in')}
+                                variant="contained"
+                                sx={{ borderRadius: 1.5, bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}
+                            >
+                                Keep In Time
+                            </Button>
+                            <Button
+                                onClick={() => handleConfirmStatusChange('keep_out')}
+                                color="warning"
+                                variant="contained"
+                                sx={{ borderRadius: 1.5 }}
+                            >
+                                Keep Out Time
+                            </Button>
+                        </>
+                    )
+                }
+            />
+
+            <ConfirmDialog
+                open={Boolean(statusChangeConfirm)}
+                onClose={() => setStatusChangeConfirm(null)}
+                title={
+                    statusChangeConfirm?.targetStatus === 'Absent'
+                        ? 'Clear Times for Absent Status?'
+                        : 'Select Time to Keep for Missing Status'
+                }
+                content={
+                    statusChangeConfirm?.targetStatus === 'Absent'
+                        ? `Changing status to Absent requires clearing In Time, Out Time${
+                              statusChangeConfirm.hasPunches ? ', and Biometric Punches' : ''
+                          } so the backend does not recalculate it as Present. Continue?`
+                        : 'Missing status allows only one punch time (either In Time or Out Time). Which time do you want to keep?'
+                }
+                action={
+                    statusChangeConfirm?.targetStatus === 'Absent' ? (
+                        <Button
+                            onClick={() => handleConfirmStatusChange('clear_all')}
+                            color="error"
+                            variant="contained"
+                            sx={{ borderRadius: 1.5, minWidth: 100 }}
+                        >
+                            Clear & Set Absent
+                        </Button>
+                    ) : (
+                        <>
+                            <Button
+                                onClick={() => handleConfirmStatusChange('keep_in')}
+                                variant="contained"
+                                sx={{ borderRadius: 1.5, bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}
+                            >
+                                Keep In Time
+                            </Button>
+                            <Button
+                                onClick={() => handleConfirmStatusChange('keep_out')}
+                                color="warning"
+                                variant="contained"
+                                sx={{ borderRadius: 1.5 }}
+                            >
+                                Keep Out Time
+                            </Button>
+                        </>
+                    )
+                }
             />
 
             <Snackbar

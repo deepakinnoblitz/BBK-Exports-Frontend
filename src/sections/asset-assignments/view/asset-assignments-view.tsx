@@ -425,7 +425,7 @@ export function AssetAssignmentsView() {
                                 hideCheckbox
                                 showIndex
                                 headLabel={[
-                                    { id: 'asset_name', label: 'Asset' },
+                                    { id: 'asset_name', label: 'Asset Name' },
                                     ...(isHR ? [{ id: 'employee_name', label: 'Employee' }] : []),
                                     { id: 'assigned_on', label: 'Assigned On', sx: { display: { xs: 'none', md: 'table-cell' } } },
                                     { id: 'returned_on', label: 'Returned On', sx: { display: { xs: 'none', md: 'table-cell' } } },

@@ -9,13 +9,18 @@ import { FiCalendar, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
 import Divider from '@mui/material/Divider';
 import { alpha } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import InputAdornment from '@mui/material/InputAdornment';
 import { PickersDay } from '@mui/x-date-pickers/PickersDay';
@@ -44,11 +49,13 @@ const SHIFT_COLORS: Record<string, string> = {
   'Evening Shift': '#F59E0B',
   'Night Shift': '#6366F1',
   Holiday: '#EF4444',
+  'Weekly Off': '#64748B',
   Default: COMMON_COLORS.emerald.main,
 };
 
-const getShiftColor = (shiftName?: string, isHoliday?: boolean) => {
+const getShiftColor = (shiftName?: string, isHoliday?: boolean, isWeeklyOff?: boolean) => {
   if (isHoliday) return SHIFT_COLORS.Holiday;
+  if (isWeeklyOff) return SHIFT_COLORS['Weekly Off'];
   if (!shiftName) return SHIFT_COLORS.Default;
   const match = Object.keys(SHIFT_COLORS).find((k) =>
     shiftName.toLowerCase().includes(k.toLowerCase())
@@ -164,6 +171,7 @@ export function ShiftRosterCalendarView({
   const [openDialog, setOpenDialog] = useState(false);
   const [dialogDate, setDialogDate] = useState<string | undefined>();
   const [dialogEmployee, setDialogEmployee] = useState<string | undefined>();
+  const [selectedEventDetail, setSelectedEventDetail] = useState<any | null>(null);
 
   useEffect(() => {
     loadMasters();
@@ -312,12 +320,20 @@ export function ShiftRosterCalendarView({
   };
 
   const handleEventClick = (info: any) => {
-    if (canEdit) {
-      const event = info.event;
-      setDialogDate(dayjs(event.start).format('YYYY-MM-DD'));
-      setDialogEmployee(event.extendedProps?.employee || event.extendedProps?.employee_name);
-      setOpenDialog(true);
-    }
+    const event = info.event;
+    const ext = event.extendedProps || {};
+    setSelectedEventDetail({
+      title: event.title,
+      date: dayjs(event.start).format('YYYY-MM-DD'),
+      chipColor: ext.chipColor || COMMON_COLORS.emerald.main,
+      isHoliday: Boolean(ext.is_holiday),
+      isWeeklyOff: Boolean(ext.is_weekly_off),
+      employee: ext.employee,
+      employeeName: ext.employee_name,
+      shiftName: ext.shift_name,
+      department: ext.department,
+      source: ext.source,
+    });
   };
 
   // Filter events by search and shift filter
@@ -377,8 +393,9 @@ export function ShiftRosterCalendarView({
     () =>
       filteredEvents.map((evt: any) => {
         const shiftName = evt.extendedProps?.shift_name || evt.shift_name || evt.title;
-        const isHoliday = Boolean(evt.extendedProps?.is_holiday);
-        const chipColor = getShiftColor(shiftName, isHoliday);
+        const isHoliday = Boolean(evt.extendedProps?.is_holiday || evt.is_holiday);
+        const isWeeklyOff = Boolean(evt.extendedProps?.is_weekly_off || evt.is_weekly_off);
+        const chipColor = getShiftColor(shiftName, isHoliday, isWeeklyOff);
 
         return {
           ...evt,
@@ -387,6 +404,8 @@ export function ShiftRosterCalendarView({
           textColor: '#ffffff',
           extendedProps: {
             ...evt.extendedProps,
+            is_holiday: isHoliday,
+            is_weekly_off: isWeeklyOff,
             chipColor,
           },
         };
@@ -396,9 +415,9 @@ export function ShiftRosterCalendarView({
 
   const renderEventContent = (eventInfo: any) => {
     const isHoliday = Boolean(eventInfo.event.extendedProps?.is_holiday);
+    const isWeeklyOff = Boolean(eventInfo.event.extendedProps?.is_weekly_off);
     const chipColor = eventInfo.event.extendedProps?.chipColor || COMMON_COLORS.emerald.main;
     const titleText = eventInfo.event.title;
-    const empName = eventInfo.event.extendedProps?.employee_name;
     const shiftName = eventInfo.event.extendedProps?.shift_name;
 
     return (
@@ -423,7 +442,7 @@ export function ShiftRosterCalendarView({
         }}
       >
         <Iconify
-          icon={isHoliday ? ('solar:calendar-bold' as any) : ('solar:clock-circle-bold' as any)}
+          icon={isHoliday || isWeeklyOff ? ('solar:calendar-bold' as any) : ('solar:clock-circle-bold' as any)}
           width={13}
           sx={{ flexShrink: 0, color: '#ffffff' }}
         />
@@ -437,7 +456,7 @@ export function ShiftRosterCalendarView({
             flex: 1,
           }}
         >
-          {empName ? `${empName} - ${shiftName || titleText}` : titleText}
+          {isHoliday || isWeeklyOff ? titleText : (shiftName || titleText)}
         </span>
       </Box>
     );
@@ -816,7 +835,7 @@ export function ShiftRosterCalendarView({
                 </Typography>
 
                 {(() => {
-                  const shiftsOnDate = selectedDateEvents.filter((e: any) => !e.extendedProps?.is_holiday);
+                  const shiftsOnDate = selectedDateEvents.filter((e: any) => !e.extendedProps?.is_holiday && !e.extendedProps?.is_weekly_off);
                   if (shiftsOnDate.length === 0) {
                     return (
                       <Box
@@ -867,9 +886,9 @@ export function ShiftRosterCalendarView({
                                 fontWeight: 700,
                                 fontSize: '0.8125rem',
                                 color: '#1E293B',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word',
+                                lineHeight: 1.35,
                               }}
                             >
                               {evt.extendedProps?.employee_name || evt.title}
@@ -1057,6 +1076,103 @@ export function ShiftRosterCalendarView({
         hideDateFilters
         isHR={isHRUser}
       />
+
+      {/* Event Detail Dialog */}
+      <Dialog
+        open={Boolean(selectedEventDetail)}
+        onClose={() => setSelectedEventDetail(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        {selectedEventDetail && (
+          <>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                {selectedEventDetail.isHoliday
+                  ? 'Holiday Details'
+                  : selectedEventDetail.isWeeklyOff
+                  ? 'Weekly Off'
+                  : 'Shift Details'}
+              </Typography>
+              <IconButton size="small" onClick={() => setSelectedEventDetail(null)}>
+                <Iconify icon="mingcute:close-line" />
+              </IconButton>
+            </DialogTitle>
+            <DialogContent sx={{ pt: 1 }}>
+              <Box
+                sx={{
+                  p: 2,
+                  mt: 2,
+                  borderRadius: 1.5,
+                  bgcolor: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
+                  borderLeft: `4px solid ${selectedEventDetail.chipColor}`,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                }}
+              >
+                <Typography
+                  variant="subtitle1"
+                  sx={{
+                    fontWeight: 700,
+                    color: '#1E293B',
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                    lineHeight: 1.35,
+                    mb: 0.75,
+                  }}
+                >
+                  {selectedEventDetail.title}
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#64748B', fontWeight: 600, mb: 1.5 }}>
+                  {selectedEventDetail.isHoliday
+                    ? 'Public Holiday'
+                    : selectedEventDetail.isWeeklyOff
+                    ? 'Scheduled Weekly Off'
+                    : `${selectedEventDetail.shiftName || ''} • ${selectedEventDetail.department || 'General'}`}
+                </Typography>
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                  <Chip
+                    size="small"
+                    icon={<Iconify icon="solar:calendar-bold" width={14} />}
+                    label={dayjs(selectedEventDetail.date).format('ddd, DD MMM YYYY')}
+                    sx={{ fontWeight: 600, bgcolor: 'background.neutral' }}
+                  />
+                  {selectedEventDetail.source && !selectedEventDetail.isHoliday && !selectedEventDetail.isWeeklyOff && (
+                    <Chip
+                      size="small"
+                      label={selectedEventDetail.source}
+                      sx={{
+                        fontWeight: 600,
+                        bgcolor: alpha(selectedEventDetail.chipColor, 0.12),
+                        color: selectedEventDetail.chipColor,
+                      }}
+                    />
+                  )}
+                </Stack>
+              </Box>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+              {canEdit && !selectedEventDetail.isHoliday && !selectedEventDetail.isWeeklyOff && (
+                <Button
+                  variant="contained"
+                  size="small"
+                  onClick={() => {
+                    const d = selectedEventDetail.date;
+                    const emp = selectedEventDetail.employee || selectedEventDetail.employeeName;
+                    setSelectedEventDetail(null);
+                    setDialogDate(d);
+                    setDialogEmployee(emp);
+                    setOpenDialog(true);
+                  }}
+                  sx={{ bgcolor: COMMON_COLORS.emerald.main, '&:hover': { bgcolor: COMMON_COLORS.emerald.dark } }}
+                >
+                  Edit Shift
+                </Button>
+              )}
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
 
       {/* Quick Create/Edit Dialog */}
       {openDialog && (
