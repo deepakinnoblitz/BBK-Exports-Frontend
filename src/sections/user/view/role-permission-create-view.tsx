@@ -519,9 +519,9 @@ export const isActionAllowed = (moduleId: string, screenId: string, key: string)
         return key === 'view_permission';
     }
 
-    // 1.5. Profile / My Profile only have View and Edit permission
+    // 1.5. Profile / My Profile only have View permission
     if (scr === 'my profile' || mod === 'profile') {
-        return key === 'view_permission' || key === 'edit_permission';
+        return key === 'view_permission';
     }
 
     // 1.8. My Attendance, My Salary Slip, My Asset List, and Employee Rosters only have View permission

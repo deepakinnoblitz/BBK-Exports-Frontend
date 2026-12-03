@@ -35,12 +35,14 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
 const LEVEL_OPTIONS = ['Junior', 'Mid', 'Senior', 'Lead', 'Manager', 'Director'];
 const STATUS_OPTIONS = ['Active', 'Inactive'];
 
-export function DesignationDialog({ open, onClose, onSuccess, id }: Props) {
+export function DesignationDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [designationName, setDesignationName] = useState('');
     const [designationCode, setDesignationCode] = useState('');
     const [department, setDepartment] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export function DesignationDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setDesignationName('');
+                    setDesignationName(initialName || '');
                     setDesignationCode('');
                     setDepartment(null);
                     setLevel('Junior');
@@ -124,7 +126,7 @@ export function DesignationDialog({ open, onClose, onSuccess, id }: Props) {
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleSubmit = async () => {
         const nameTrimmed = designationName.trim();
@@ -193,7 +195,8 @@ export function DesignationDialog({ open, onClose, onSuccess, id }: Props) {
                     status,
                     description,
                 };
-                await createDesignation(data);
+                const created = await createDesignation(data);
+                onCreated?.(created?.name || nameTrimmed);
             }
 
             onSuccess();

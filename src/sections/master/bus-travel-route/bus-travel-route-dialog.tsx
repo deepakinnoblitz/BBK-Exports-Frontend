@@ -54,6 +54,8 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
 const parseTimeString = (timeStr?: string) => {
@@ -63,7 +65,7 @@ const parseTimeString = (timeStr?: string) => {
     return parsed.isValid() ? parsed : null;
 };
 
-export function BusTravelRouteDialog({ open, onClose, onSuccess, id }: Props) {
+export function BusTravelRouteDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [routeName, setRouteName] = useState('');
     const [busNumber, setBusNumber] = useState('');
     const [driverContact, setDriverContact] = useState('');
@@ -145,7 +147,7 @@ export function BusTravelRouteDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setRouteName('');
+                    setRouteName(initialName || '');
                     setBusNumber('');
                     setDriverContact('');
                     setStatus('Active');
@@ -157,7 +159,7 @@ export function BusTravelRouteDialog({ open, onClose, onSuccess, id }: Props) {
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleAddPoint = () => {
         setPoints((prev) => [...prev, { point_name: '', pickup_time: '', drop_time: '' }]);
@@ -261,7 +263,8 @@ export function BusTravelRouteDialog({ open, onClose, onSuccess, id }: Props) {
             if (currentId) {
                 await updateBusTravelRoute(currentId, data);
             } else {
-                await createBusTravelRoute(data);
+                const created = await createBusTravelRoute(data);
+                onCreated?.(created?.name || trimmedRouteName);
             }
 
             onSuccess();

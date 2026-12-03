@@ -77,23 +77,23 @@ import { useAuth } from 'src/auth/auth-context';
 
 import { TableNoData } from '../../lead/table-no-data';
 import { EmployeeTableRow } from '../employee-table-row';
-import { ShiftCreateDialog } from '../shift-create-dialog';
-import { SkillCreateDialog } from '../skill-create-dialog';
 import { TableEmptyRows } from '../../lead/table-empty-rows';
+import { ShiftDialog } from '../../master/shift/shift-dialog';
+import { SkillDialog } from '../../master/skill/skill-dialog';
 import { EmployeeImportDialog } from '../employee-import-dialog';
-import { BusRouteCreateDialog } from '../bus-route-create-dialog';
-import { LineOrderCreateDialog } from '../line-order-create-dialog';
-import { DepartmentCreateDialog } from '../department-create-dialog';
-import { BloodGroupCreateDialog } from '../blood-group-create-dialog';
-import { DesignationCreateDialog } from '../designation-create-dialog';
 import EmployeeTableFiltersDrawer from '../employee-table-filters-drawer';
-import { EmployeeTypeCreateDialog } from '../employee-type-create-dialog';
 import { QualificationCreateDialog } from '../qualification-create-dialog';
+import { LineOrderDialog } from '../../master/line-order/line-order-dialog';
+import { DepartmentDialog } from '../../master/department/department-dialog';
+import { BloodGroupDialog } from '../../master/blood-group/blood-group-dialog';
+import { DesignationDialog } from '../../master/designation/designation-dialog';
 import { EmployeeFaceEnrollmentDialog } from '../employee-face-enrollment-dialog';
 import { BankAccountDialog } from '../../master/bank-account/bank-account-dialog';
+import { EmployeeTypeDialog } from '../../master/employee-type/employee-type-dialog';
 import { EmployeeLineChangeConfirmDialog } from '../employee-line-change-confirm-dialog';
 import { EmployeeShiftChangeConfirmDialog } from '../employee-shift-change-confirm-dialog';
 import { SalaryComponentFormDialog } from '../../salary-slips/salary-component-form-dialog';
+import { BusTravelRouteDialog } from '../../master/bus-travel-route/bus-travel-route-dialog';
 // ----------------------------------------------------------------------
 
 const filter = createFilterOptions<any>();
@@ -1025,17 +1025,16 @@ export function EmployeeView() {
 
         const fileNameLower = file.name.toLowerCase();
         const fileTypeLower = (file.type || '').toLowerCase();
-        const allowedImageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg'];
+        const allowedImageExts = ['.png', '.jpg', '.jpeg'];
+        const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg'];
         const isImage =
-            !fileTypeLower.startsWith('video/') &&
-            !fileTypeLower.startsWith('audio/') &&
-            (fileTypeLower ? fileTypeLower.startsWith('image/') : allowedImageExts.some((ext) => fileNameLower.endsWith(ext))) &&
-            allowedImageExts.some((ext) => fileNameLower.endsWith(ext));
+            allowedImageExts.some((ext) => fileNameLower.endsWith(ext)) &&
+            (!fileTypeLower || allowedMimeTypes.includes(fileTypeLower));
 
         if (!isImage) {
             setSnackbar({
                 open: true,
-                message: 'Only image files (PNG, JPG, JPEG, WEBP, GIF) are allowed for Profile Picture.',
+                message: 'Only JPG and PNG images (.jpg, .jpeg, .png) are allowed for Profile Picture.',
                 severity: 'error',
             });
             return;
@@ -1634,6 +1633,9 @@ export function EmployeeView() {
                         face_image: dataToSave.face_enrolled_image,
                     }
                     : null;
+                if (typeof dataToSave.face_enrolled_image === 'string' && dataToSave.face_enrolled_image.startsWith('data:image')) {
+                    delete dataToSave.face_enrolled_image;
+                }
                 delete dataToSave._faceBiometricsPendingSave;
                 delete dataToSave._faceBiometricsPendingClear;
                 if (dataToSave.face_descriptor && typeof dataToSave.face_descriptor === 'object') {
@@ -3635,7 +3637,7 @@ export function EmployeeView() {
                             disabled={uploading}
                         >
                             {uploading ? 'Uploading...' : (formData[fieldname] ? 'Change Image' : 'Upload Image')}
-                            <input type="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,image/*" onChange={(e) => handleFileUpload(e, fieldname)} />
+                            <input type="file" hidden accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={(e) => handleFileUpload(e, fieldname)} />
                         </Button>
                     </Stack>
                 </Box>
@@ -4760,14 +4762,12 @@ export function EmployeeView() {
                 shiftOptions={fieldOptions['shift'] || []}
             />
 
-            <DepartmentCreateDialog
+            <DepartmentDialog
                 open={openDepartmentCreate}
                 onClose={() => setOpenDepartmentCreate(false)}
-                onCreate={async (newDepartment) => {
-                    // Update form data
+                onSuccess={() => {}}
+                onCreated={async (newDepartment) => {
                     handleInputChange('department', newDepartment);
-
-                    // Re-fetch Department options from backend filtered by Active status
                     try {
                         const freshOptions = await getDoctypeList('Department', ['name', 'department_name', 'status'], { status: 'Active' });
                         setFieldOptions(prev => ({
@@ -4777,17 +4777,16 @@ export function EmployeeView() {
                     } catch (err) {
                         console.error('Failed to re-fetch department options:', err);
                     }
-
                     setSnackbar({ open: true, message: 'Department created successfully', severity: 'success' });
                 }}
             />
 
-            <BloodGroupCreateDialog
+            <BloodGroupDialog
                 open={openBloodGroupCreate}
                 onClose={() => setOpenBloodGroupCreate(false)}
-                currentBloodGroupName={bloodGroupSearch}
-                onCreate={async (newBloodGroup) => {
-                    // Optimistically add to options and set value
+                initialName={bloodGroupSearch}
+                onSuccess={() => {}}
+                onCreated={async (newBloodGroup) => {
                     setFieldOptions(prev => {
                         const existing = prev['blood_group'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.blood_group || opt.name)) === newBloodGroup);
@@ -4797,11 +4796,7 @@ export function EmployeeView() {
                             blood_group: [...existing, { name: newBloodGroup, blood_group: newBloodGroup }]
                         };
                     });
-
-                    // Update form data with newly created blood group
                     handleInputChange('blood_group', newBloodGroup);
-
-                    // Re-fetch Blood Group options from backend
                     try {
                         const freshOptions = await getDoctypeList('Blood Group', ['name', 'blood_group']);
                         setFieldOptions(prev => ({
@@ -4811,7 +4806,6 @@ export function EmployeeView() {
                     } catch (err) {
                         console.error('Failed to re-fetch blood group options:', err);
                     }
-
                     setSnackbar({ open: true, message: 'Blood Group created successfully', severity: 'success' });
                 }}
             />
@@ -4850,13 +4844,12 @@ export function EmployeeView() {
                 }}
             />
 
-            <DesignationCreateDialog
+            <DesignationDialog
                 open={openDesignationCreate}
                 onClose={() => setOpenDesignationCreate(false)}
-                currentDesignationName={designationSearch}
-                defaultDepartment={formData.department}
-                onCreate={async (newDesignation) => {
-                    // Optimistically add to options and set value
+                initialName={designationSearch}
+                onSuccess={() => {}}
+                onCreated={async (newDesignation) => {
                     setFieldOptions(prev => {
                         const existing = prev['designation'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.designation_name || opt.name)) === newDesignation);
@@ -4866,11 +4859,7 @@ export function EmployeeView() {
                             designation: [...existing, { name: newDesignation, designation_name: newDesignation }]
                         };
                     });
-
-                    // Update form data with newly created designation
                     handleInputChange('designation', newDesignation);
-
-                    // Re-fetch Designation options from backend filtered by Active status
                     try {
                         const freshOptions = await getDoctypeList('Designation', ['name', 'designation_name', 'status'], { status: 'Active' });
                         setFieldOptions(prev => ({
@@ -4880,16 +4869,16 @@ export function EmployeeView() {
                     } catch (err) {
                         console.error('Failed to re-fetch designation options:', err);
                     }
-
                     setSnackbar({ open: true, message: 'Designation created successfully', severity: 'success' });
                 }}
             />
 
-            <LineOrderCreateDialog
+            <LineOrderDialog
                 open={openLineOrderCreate}
                 onClose={() => setOpenLineOrderCreate(false)}
-                currentLineName={lineOrderSearch}
-                onCreate={async (newLineOrder) => {
+                initialName={lineOrderSearch}
+                onSuccess={() => {}}
+                onCreated={async (newLineOrder) => {
                     setFieldOptions(prev => {
                         const existing = prev['line_order'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.line_name || opt.name)) === newLineOrder);
@@ -4913,11 +4902,12 @@ export function EmployeeView() {
                 }}
             />
 
-            <ShiftCreateDialog
+            <ShiftDialog
                 open={openShiftCreate}
                 onClose={() => setOpenShiftCreate(false)}
-                currentShiftName={shiftSearch}
-                onCreate={async (newShift) => {
+                initialName={shiftSearch}
+                onSuccess={() => {}}
+                onCreated={async (newShift) => {
                     setFieldOptions(prev => {
                         const existing = prev['shift'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.shift_name || opt.name)) === newShift);
@@ -4941,11 +4931,12 @@ export function EmployeeView() {
                 }}
             />
 
-            <BusRouteCreateDialog
+            <BusTravelRouteDialog
                 open={openBusRouteCreate}
                 onClose={() => setOpenBusRouteCreate(false)}
-                currentRouteName={busRouteSearch}
-                onCreate={async (newRoute) => {
+                initialName={busRouteSearch}
+                onSuccess={() => {}}
+                onCreated={async (newRoute) => {
                     setFieldOptions(prev => {
                         const existing = prev['bus_travel_route'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.route_name || opt.name)) === newRoute);
@@ -4970,11 +4961,12 @@ export function EmployeeView() {
                 }}
             />
 
-            <EmployeeTypeCreateDialog
+            <EmployeeTypeDialog
                 open={openEmployeeTypeCreate}
                 onClose={() => setOpenEmployeeTypeCreate(false)}
-                currentTypeName={employeeTypeSearch}
-                onCreate={async (newType) => {
+                initialName={employeeTypeSearch}
+                onSuccess={() => {}}
+                onCreated={async (newType) => {
                     setFieldOptions(prev => {
                         const existing = prev['employee_type'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.employee_type || opt.name)) === newType);
@@ -4998,11 +4990,12 @@ export function EmployeeView() {
                 }}
             />
 
-            <SkillCreateDialog
+            <SkillDialog
                 open={openSkillCreate}
                 onClose={() => setOpenSkillCreate(false)}
-                currentSkillName={skillSearch}
-                onCreate={async (newSkill) => {
+                initialName={skillSearch}
+                onSuccess={() => {}}
+                onCreated={async (newSkill) => {
                     setFieldOptions(prev => {
                         const existing = prev['skill'] || [];
                         const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.skill_name || opt.name)) === newSkill);

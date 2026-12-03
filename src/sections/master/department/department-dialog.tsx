@@ -33,9 +33,11 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
-export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
+export function DepartmentDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [departmentName, setDepartmentName] = useState('');
     const [departmentCode, setDepartmentCode] = useState('');
     const [departmentHead, setDepartmentHead] = useState<any>(null);
@@ -94,7 +96,7 @@ export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setDepartmentName('');
+                    setDepartmentName(initialName || '');
                     setDepartmentCode('');
                     setDepartmentHead(null);
                     setStatus('Active');
@@ -110,7 +112,7 @@ export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleSubmit = async () => {
         const nameTrimmed = departmentName.trim();
@@ -170,7 +172,8 @@ export function DepartmentDialog({ open, onClose, onSuccess, id }: Props) {
                     status,
                     description
                 };
-                await createDepartment(data);
+                const created = await createDepartment(data);
+                onCreated?.(created?.name || nameTrimmed);
             }
 
             onSuccess();
