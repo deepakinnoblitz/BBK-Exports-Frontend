@@ -74,7 +74,7 @@ export function WeeklyPresentChart({ title, subheader, data, loading, sx, ...oth
         },
         yaxis: {
             min: 0,
-            max: maxValue + 1, // Ensure headroom for labels
+            max: maxValue + Math.max(1, Math.ceil(maxValue * 0.15)), // Ensure headroom for labels
             title: {
                 text: 'Present Count',
                 offsetX: 10,
@@ -125,7 +125,7 @@ export function WeeklyPresentChart({ title, subheader, data, loading, sx, ...oth
                 },
             },
             padding: {
-                top: 20,
+                top: 24,
                 right: 10,
                 bottom: 0,
                 left: 0,

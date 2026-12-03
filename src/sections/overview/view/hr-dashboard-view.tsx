@@ -360,7 +360,7 @@ export function HRDashboardView() {
                 {/* Weekly Present/Absent Chart */}
                 <Grid size={{ xs: 12 }}>
                     <WeeklyPresentAbsentChart
-                        title="Attendance Summary (Present, Absent & Missing)"
+                        title="Attendance Summary (Present, Half Day, Absent & Missing)"
                         data={data.weekly_present_absent}
                         loading={loading || attendanceLoading}
                         startDate={attendanceStartDate}
@@ -467,7 +467,7 @@ export function HRDashboardView() {
                 </Grid>
 
                 {/* Pending Leave Applications */}
-                <Grid size={{ xs: 12, md: 6 }}>
+                <Grid size={{ xs: 12 }}>
                     <HRDashboardTable
                         title="Pending Leave Applications"
                         tableData={data.pending_leaves_list}
@@ -481,23 +481,6 @@ export function HRDashboardView() {
                             { id: 'total_days', label: 'Days' },
                         ]}
                         emptyMessage="No pending leaves"
-                    />
-                </Grid>
-
-                {/* Pending Request Applications */}
-                <Grid size={{ xs: 12, md: 6 }}>
-                    <HRDashboardTable
-                        title="Pending Request Applications"
-                        tableData={data.pending_requests_list}
-                        totalCount={data.pending_request}
-                        loading={loading}
-                        viewAllPath="/requests"
-                        headLabel={[
-                            { id: 'index', label: 'S.No' },
-                            { id: 'employee_name', label: 'Employee Name' },
-                            { id: 'subject', label: 'Subject' },
-                        ]}
-                        emptyMessage="No pending requests"
                     />
                 </Grid>
 

@@ -23,7 +23,7 @@ import { DateRangeFilterButton } from './date-range-filter-button';
 type Props = CardProps & {
     title?: string;
     subheader?: string;
-    data: Array<{ date: string; day: string; present: number; absent: number; missing?: number }>;
+    data: Array<{ date: string; day: string; present: number; half_day?: number; absent: number; missing?: number }>;
     filter?: string;
     onFilterChange?: (filter: string, from?: string, to?: string) => void;
     startDate?: Dayjs;
@@ -34,8 +34,9 @@ type Props = CardProps & {
     loading?: boolean;
 };
 
-// Vibrant Emerald Green, Cherry Red, and Amber Orange matching Line-Wise Workforce chart
+// Vibrant Emerald Green, Sky Blue, Cherry Red, and Amber Orange matching Line-Wise Workforce chart
 const EMERALD_GREEN = '#10b981';
+const SKY_BLUE = '#3b82f6';
 const CHERRY_RED = '#e11d48';
 const AMBER_ORANGE = '#f59e0b';
 
@@ -89,7 +90,7 @@ function EmptyState() {
 // ----------------------------------------------------------------------
 
 export function WeeklyPresentAbsentChart({
-    title = 'Attendance Summary (Present, Absent & Missing)',
+    title = 'Attendance Summary (Present, Half Day, Absent & Missing)',
     subheader,
     data = [],
     filter,
@@ -145,6 +146,7 @@ export function WeeklyPresentAbsentChart({
 
     // Trend calculations
     const totalPresent = useMemo(() => data.reduce((s, d) => s + (d.present || 0), 0), [data]);
+    const totalHalfDay = useMemo(() => data.reduce((s, d) => s + (d.half_day || 0), 0), [data]);
     const totalAbsent = useMemo(() => data.reduce((s, d) => s + (d.absent || 0), 0), [data]);
     const totalMissing = useMemo(() => data.reduce((s, d) => s + (d.missing || 0), 0), [data]);
 
@@ -168,6 +170,10 @@ export function WeeklyPresentAbsentChart({
                 data: data.map((d) => d.present || 0),
             },
             {
+                name: 'Half Day',
+                data: data.map((d) => d.half_day || 0),
+            },
+            {
                 name: 'Absent',
                 data: data.map((d) => d.absent || 0),
             },
@@ -179,9 +185,17 @@ export function WeeklyPresentAbsentChart({
         [data]
     );
 
+    const maxBarValue = useMemo(
+        () => Math.max(...series.flatMap((s) => s.data), 0),
+        [series]
+    );
+
     const chartOptions: ChartOptions = useChart({
-        colors: [EMERALD_GREEN, CHERRY_RED, AMBER_ORANGE],
+        colors: [EMERALD_GREEN, SKY_BLUE, CHERRY_RED, AMBER_ORANGE],
         stroke: { show: true, width: 2, colors: ['transparent'] },
+        grid: {
+            padding: { top: 20 },
+        },
         xaxis: {
             categories,
             labels: {
@@ -192,6 +206,8 @@ export function WeeklyPresentAbsentChart({
             },
         },
         yaxis: {
+            min: 0,
+            max: maxBarValue + Math.max(1, Math.ceil(maxBarValue * 0.15)),
             labels: {
                 formatter: (val: number) => `${fNumber(val)}`,
             },
@@ -304,6 +320,34 @@ export function WeeklyPresentAbsentChart({
                                     }}
                                 >
                                     {fNumber(totalPresent)}
+                                </Typography>
+                            </Stack>
+
+                            <Stack direction="row" alignItems="center" spacing={0.75}>
+                                <Box
+                                    sx={{
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: '50%',
+                                        bgcolor: SKY_BLUE,
+                                        boxShadow: `0 0 6px ${alpha(SKY_BLUE, 0.6)}`,
+                                    }}
+                                />
+                                <Typography variant="caption" fontWeight={600} color="text.secondary">
+                                    Half Day
+                                </Typography>
+                                <Typography
+                                    variant="caption"
+                                    fontWeight={700}
+                                    color={SKY_BLUE}
+                                    sx={{
+                                        bgcolor: alpha(SKY_BLUE, 0.12),
+                                        px: 0.8,
+                                        py: 0.2,
+                                        borderRadius: '6px',
+                                    }}
+                                >
+                                    {fNumber(totalHalfDay)}
                                 </Typography>
                             </Stack>
 
