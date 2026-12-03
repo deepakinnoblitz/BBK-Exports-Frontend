@@ -21,6 +21,7 @@ type Props = {
         name: string;
         employeeType?: string;
         skill?: string;
+        skillLevel?: string;
         department: string;
         designation: string;
         status: string;
@@ -127,7 +128,7 @@ export function EmployeeTableRow({
                             row.skill.toLowerCase().includes('semi') ? 'warning' : 'default'
                         }
                     >
-                        {row.skill}
+                        {row.skill}{row.skillLevel ? ` (${row.skillLevel})` : ''}
                     </Label>
                 ) : (
                     <Typography variant="body2" sx={{ color: 'text.secondary' }}>-</Typography>

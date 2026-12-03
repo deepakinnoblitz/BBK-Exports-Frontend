@@ -64,8 +64,8 @@ function getSkillColor(skillName: string, index = 0): string {
 }
 
 export function WorkersSkillMatrixChart({
-    title = 'Workers Skill Matrix',
-    subheader = 'Competency levels & manufacturing skill distribution across production lines',
+    title = 'Employee Skill Matrix',
+    subheader = 'Competency levels & skill distribution across production lines',
     totalWorkers = 0,
     overall = [],
     lineMatrix = [],
@@ -163,6 +163,9 @@ export function WorkersSkillMatrixChart({
         },
         colors: chartColors,
         stroke: { show: true, width: 2, colors: [theme.palette.background.paper] },
+        grid: {
+            padding: { top: 12 },
+        },
         xaxis: {
             categories,
             labels: {
@@ -173,6 +176,7 @@ export function WorkersSkillMatrixChart({
             },
         },
         yaxis: {
+            min: 0,
             labels: {
                 formatter: (val: number) => `${fNumber(val)}`,
             },
@@ -287,7 +291,7 @@ export function WorkersSkillMatrixChart({
                             }}
                         >
                             <Typography variant="caption" sx={{ color: '#6366f1', fontWeight: 800, textTransform: 'uppercase', fontSize: 10 }}>
-                                Total Workers
+                                Total Employees
                             </Typography>
                             <Typography variant="h5" fontWeight={800} sx={{ color: '#4338ca', mt: 0.25 }}>
                                 {fNumber(totalWorkers)}
@@ -349,8 +353,30 @@ export function WorkersSkillMatrixChart({
                                             color,
                                         }}
                                     >
-                                        {item.percentage}% of Workers
+                                        {item.percentage}% of Employees
                                     </Label>
+                                    {item.levels && item.levels.length > 0 && (
+                                        <Stack direction="row" flexWrap="wrap" gap={0.5} sx={{ mt: 1 }}>
+                                            {item.levels.map((lvl) => (
+                                                <Box
+                                                    key={lvl.level}
+                                                    sx={{
+                                                        px: 0.75,
+                                                        py: 0.2,
+                                                        borderRadius: 0.75,
+                                                        bgcolor: alpha(color, 0.1),
+                                                        border: `1px solid ${alpha(color, 0.22)}`,
+                                                        fontSize: 10,
+                                                        fontWeight: 700,
+                                                        color,
+                                                        lineHeight: 1.4,
+                                                    }}
+                                                >
+                                                    {lvl.level}: {fNumber(lvl.count)}
+                                                </Box>
+                                            ))}
+                                        </Stack>
+                                    )}
                                 </Box>
                             </Grid>
                         );
@@ -389,7 +415,7 @@ export function WorkersSkillMatrixChart({
                 sx={{ py: 1.5, px: 2.5, bgcolor: (t) => alpha(t.palette.grey[500], 0.02) }}
             >
                 <Typography variant="caption" color="text.secondary">
-                    Active Factory Workers Tracked: <strong>{totalWorkers} employees</strong> across {activeData.length} {isLine ? 'production lines' : 'departments'}
+                    Active Employees Tracked: <strong>{totalWorkers} employees</strong> across {activeData.length} {isLine ? 'production lines' : 'departments'}
                 </Typography>
 
                 <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">

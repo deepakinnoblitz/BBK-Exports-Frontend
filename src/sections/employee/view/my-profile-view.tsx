@@ -230,7 +230,7 @@ export function MyProfileView() {
                                 >
                                     <DetailItem label="Department" value={employee.department} icon={FaBuilding} />
                                     <DetailItem label="Designation" value={employee.designation} icon={FaAward} />
-                                    <DetailItem label="Skill" value={employee.skill} icon={FaMedal} />
+                                    <DetailItem label="Skill" value={employee.skill ? `${employee.skill}${employee.skill_level ? ` (${employee.skill_level})` : ''}` : '-'} icon={FaMedal} />
                                     <DetailItem label="Production Type" value={employee.production_type} icon={FaIndustry} />
                                     <DetailItem label="Joining Date" value={fDate(employee.date_of_joining, 'DD-MM-YYYY')} icon={FaCalendarAlt} />
                                     <DetailItem label="Status" value={employee.status} icon={FaInfoCircle} />

@@ -150,9 +150,17 @@ export function LineWiseChart({
         ? [EMERALD_GREEN]
         : [TOTAL_STAFF_COLOR, EMERALD_GREEN, CHERRY_RED, AMBER_ORANGE];
 
+    const maxBarValue = useMemo(
+        () => Math.max(...countsSeries.flatMap((s) => s.data), 0),
+        [countsSeries]
+    );
+
     const chartOptions: ChartOptions = useChart({
         colors: chartColors,
         stroke: { show: true, width: 2, colors: ['transparent'] },
+        grid: {
+            padding: { top: 20 },
+        },
         xaxis: {
             categories,
             labels: {
@@ -163,10 +171,11 @@ export function LineWiseChart({
             },
         },
         yaxis: {
+            min: 0,
             labels: {
                 formatter: (val: number) => isRate ? `${val}%` : `${fNumber(val)}`,
             },
-            max: isRate ? 100 : undefined,
+            max: isRate ? 100 : maxBarValue + Math.max(1, Math.ceil(maxBarValue * 0.15)),
         },
         tooltip: {
             shared: true,

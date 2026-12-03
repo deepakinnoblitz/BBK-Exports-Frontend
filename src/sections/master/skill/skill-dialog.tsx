@@ -1,15 +1,18 @@
-import type { Skill } from 'src/api/masters';
+import type { Skill, SkillLevelItem } from 'src/api/masters';
 
 import { useState, useEffect } from 'react';
 
+import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Select from '@mui/material/Select';
+import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
+import IconButton from '@mui/material/IconButton';
 import InputLabel from '@mui/material/InputLabel';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -35,9 +38,11 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
   const [skillName, setSkillName] = useState('');
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [description, setDescription] = useState('');
+  const [levels, setLevels] = useState<SkillLevelItem[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [levelError, setLevelError] = useState(false);
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
     open: false,
     message: '',
@@ -45,6 +50,7 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
   });
 
   useEffect(() => {
+    setLevelError(false);
     const fetchData = async () => {
       if (open) {
         if (id) {
@@ -54,6 +60,7 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
             setSkillName(data.skill_name || data.name || '');
             setStatus(data.is_active === 0 ? 'Inactive' : 'Active');
             setDescription(data.description || '');
+            setLevels(Array.isArray(data.levels) ? data.levels.map((l: any) => ({ level_name: l.level_name || '', description: l.description || '' })) : []);
           } catch (err) {
             console.error('Failed to fetch skill details:', err);
             setSnackbar({ open: true, message: 'Failed to fetch details', severity: 'error' });
@@ -64,6 +71,7 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
           setSkillName('');
           setStatus('Active');
           setDescription('');
+          setLevels([]);
         }
         setError('');
       }
@@ -80,9 +88,24 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
       return;
     }
 
+    const hasEmptyLevel = levels.some((l) => !l.level_name.trim());
+    if (hasEmptyLevel) {
+      setLevelError(true);
+      setSnackbar({ open: true, message: 'Level Name is required for all skill levels', severity: 'error' });
+      return;
+    }
+
+    const trimmedLevelNames = levels.map((l) => l.level_name.trim().toLowerCase());
+    if (new Set(trimmedLevelNames).size !== trimmedLevelNames.length) {
+      setLevelError(true);
+      setSnackbar({ open: true, message: 'Duplicate Level Names are not allowed', severity: 'error' });
+      return;
+    }
+
     try {
       setLoading(true);
       setError('');
+      setLevelError(false);
 
       let currentId = id;
 
@@ -91,10 +114,16 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
         currentId = trimmedSkillName;
       }
 
+      const cleanedLevels = levels.map((l) => ({
+        level_name: l.level_name.trim(),
+        description: (l.description || '').trim(),
+      }));
+
       const data: Partial<Skill> = {
         skill_name: trimmedSkillName,
         is_active: status === 'Active' ? 1 : 0,
         description: description.trim(),
+        levels: cleanedLevels,
       };
 
       if (currentId) {
@@ -167,7 +196,7 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
           <TextField
             fullWidth
             multiline
-            rows={3}
+            rows={2}
             label="Description"
             placeholder="Add a brief description (Optional)"
             value={description}
@@ -175,6 +204,80 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
             disabled={loading}
             InputLabelProps={{ shrink: true }}
           />
+
+          <Divider />
+
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Skill Levels (e.g. S1, S2, S3)
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<Iconify icon="mingcute:add-line" />}
+                onClick={() => setLevels((prev) => [...prev, { level_name: '', description: '' }])}
+                disabled={loading}
+              >
+                Add Level
+              </Button>
+            </Box>
+
+            {levels.length === 0 ? (
+              <Typography variant="caption" color="text.secondary">
+                No levels added yet. Click &quot;Add Level&quot; to add S1, S2, S3, etc.
+              </Typography>
+            ) : (
+              <Stack spacing={1.5}>
+                {levels.map((lvl, idx) => (
+                  <Box key={idx} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                    <TextField
+                      required
+                      size="small"
+                      label="Level Name"
+                      placeholder="e.g. S1"
+                      value={lvl.level_name}
+                      onChange={(e) => {
+                        setLevels((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, level_name: e.target.value } : item))
+                        );
+                        if (levelError) setLevelError(false);
+                      }}
+                      error={levelError && !lvl.level_name.trim()}
+                      helperText={levelError && !lvl.level_name.trim() ? 'Level Name is required' : ''}
+                      disabled={loading}
+                      sx={{ flex: 1, '& .MuiFormLabel-asterisk': { color: 'red' } }}
+                    />
+                    <TextField
+                      size="small"
+                      label="Description"
+                      placeholder="Optional"
+                      value={lvl.description || ''}
+                      onChange={(e) =>
+                        setLevels((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item))
+                        )
+                      }
+                      disabled={loading}
+                      sx={{ flex: 1.5 }}
+                    />
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={() => {
+                        setLevels((prev) => prev.filter((_, i) => i !== idx));
+                        if (levelError) setLevelError(false);
+                      }}
+                      disabled={loading}
+                      sx={{ mt: 0.5 }}
+                    >
+                      <Iconify icon="solar:trash-bin-trash-bold" />
+                    </IconButton>
+                  </Box>
+                ))}
+              </Stack>
+            )}
+          </Box>
         </Stack>
       </DialogContent>
 
