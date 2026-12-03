@@ -1,7 +1,7 @@
 import type { ComponentProps, ChangeEventHandler } from 'react';
 
 import dayjs from 'dayjs';
-import { useState, useEffect, startTransition } from 'react';
+import { useRef, useState, useEffect, startTransition } from 'react';
 import { 
   LuCar, 
   LuGift, 
@@ -367,6 +367,7 @@ type Props = {
 };
 
 export function SettingsSalarySlip({ data, onChange }: Props) {
+  const editedFieldsRef = useRef<Set<string>>(new Set());
   const [currentTab, setCurrentTab] = useState('salary_rules');
   const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({
     salary_rules: true,
@@ -450,13 +451,23 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
     ? allMasterComponents
     : ['Basic Pay', 'DA', 'HRA', 'Attendance Bonus', 'Tea Allowance', 'Other Allowances', 'Medical Allowances', 'Conveyance Allowances', 'Earned Leave', 'Bonus', 'Other Allowance', 'Basic Pay + DA'];
 
+  const resolveCatField = (cat: CategoryKey, baseField: string): string => {
+    if (cat === 'general') return baseField;
+    return `${cat}_${baseField}`;
+  };
+
   // Helper to read category-specific value or fallback
   const getFieldVal = (cat: CategoryKey, baseField: string, fallbackDefault: any = '') => {
+    const targetField = resolveCatField(cat, baseField);
+    if (
+      data[targetField] !== undefined &&
+      data[targetField] !== null &&
+      (data[targetField] !== '' || editedFieldsRef.current.has(targetField))
+    ) {
+      return data[targetField];
+    }
+
     if (cat === 'staff_ctc') {
-      const field = `staff_ctc_${baseField}`;
-      if (data[field] !== undefined && data[field] !== null && data[field] !== '') {
-        return data[field];
-      }
       if (baseField === 'apply_pf_ceiling') return 0;
       if (baseField === 'pf_wage_ceiling') return 0;
       if (baseField === 'employee_pf_max_amount') return 0;
@@ -466,34 +477,18 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
       if (baseField === 'pf_admin_edli_basis') return 'Statutory PF Wage (Capped at Ceiling)';
       if (baseField === 'pf_admin_edli_gross_percent') return 100;
     } else if (cat === 'staff_non_ctc') {
-      const field = `staff_non_ctc_${baseField}`;
-      if (data[field] !== undefined && data[field] !== null && data[field] !== '') {
-        return data[field];
-      }
       if (baseField === 'apply_pf_ceiling') return 1;
       if (baseField === 'pf_wage_ceiling') return 15000;
       if (baseField === 'employee_pf_max_amount') return 1800;
       if (baseField === 'pf_admin_edli_basis') return 'Percentage of Gross Salary';
       if (baseField === 'pf_admin_edli_gross_percent') return 90;
     } else if (cat === 'workers') {
-      const wField = `workers_${baseField}`;
-      if (data[wField] !== undefined && data[wField] !== null && data[wField] !== '') {
-        return data[wField];
-      }
       if (baseField === 'pf_admin_edli_basis') return 'Statutory PF Wage (Capped at Ceiling)';
       if (baseField === 'pf_admin_edli_gross_percent') return 100;
     } else if (cat === 'north_indian') {
-      const niField = `north_indian_${baseField}`;
-      if (data[niField] !== undefined && data[niField] !== null && data[niField] !== '') {
-        return data[niField];
-      }
       if (baseField === 'pf_admin_edli_basis') return 'Statutory PF Wage (Capped at Ceiling)';
       if (baseField === 'pf_admin_edli_gross_percent') return 100;
     } else if (cat === 'drivers') {
-      const dField = `drivers_${baseField}`;
-      if (data[dField] !== undefined && data[dField] !== null && data[dField] !== '') {
-        return data[dField];
-      }
       if (baseField === 'fixed_working_days') return 26;
       if (baseField === 'salary_working_days_basis') return 'Fixed Working Days (e.g. 26)';
       if (baseField === 'ot_rate_multiplier') return 2.0;
@@ -508,19 +503,9 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
 
   // Helper to update category-specific field
   const setFieldVal = (cat: CategoryKey, baseField: string, value: any) => {
-    if (cat === 'staff_ctc') {
-      onChange(`staff_ctc_${baseField}`, value);
-    } else if (cat === 'staff_non_ctc') {
-      onChange(`staff_non_ctc_${baseField}`, value);
-    } else if (cat === 'workers') {
-      onChange(`workers_${baseField}`, value);
-    } else if (cat === 'north_indian') {
-      onChange(`north_indian_${baseField}`, value);
-    } else if (cat === 'drivers') {
-      onChange(`drivers_${baseField}`, value);
-    } else {
-      onChange(baseField, value);
-    }
+    const targetField = resolveCatField(cat, baseField);
+    editedFieldsRef.current.add(targetField);
+    onChange(targetField, value);
   };
 
   const isCheckEnabled = (val: any) => val === 1 || val === true || val === '1';
@@ -547,7 +532,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         if (field === 'to_amount') {
           parsedVal = val === '' || val === null || val === undefined ? null : Number(val);
         } else {
-          parsedVal = val === '' ? 0 : Number(val);
+          parsedVal = val === '' ? '' : Number(val);
         }
         return {
           ...item,
@@ -845,7 +830,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         if (field === 'to_amount') {
           parsedVal = val === '' || val === null || val === undefined ? null : Number(val);
         } else {
-          parsedVal = Number(val) || 0;
+          parsedVal = val === '' ? '' : Number(val);
         }
         return { ...item, [field]: parsedVal };
       }
@@ -1151,7 +1136,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         if (field === 'to_amount') {
           parsedVal = val === '' || val === null || val === undefined ? null : Number(val);
         } else {
-          parsedVal = val === '' ? 0 : Number(val);
+          parsedVal = val === '' ? '' : Number(val);
         }
         return { ...item, [field]: parsedVal };
       }
@@ -1214,7 +1199,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         if (field === 'to_amount') {
           parsedVal = val === '' || val === null || val === undefined ? null : Number(val);
         } else {
-          parsedVal = val === '' ? 0 : Number(val);
+          parsedVal = val === '' ? '' : Number(val);
         }
         return { ...item, [field]: parsedVal };
       }
