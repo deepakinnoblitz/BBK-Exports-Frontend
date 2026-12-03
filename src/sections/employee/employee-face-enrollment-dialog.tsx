@@ -271,8 +271,17 @@ export function EmployeeFaceEnrollmentDialog({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setStatusMsg({ severity: 'error', text: 'Please select a valid image file (JPG or PNG).' });
+    const fileNameLower = file.name.toLowerCase();
+    const fileTypeLower = (file.type || '').toLowerCase();
+    const allowedExts = ['.jpg', '.jpeg', '.png'];
+    const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png'];
+    const isValidImage =
+      allowedExts.some((ext) => fileNameLower.endsWith(ext)) &&
+      (!fileTypeLower || allowedMimes.includes(fileTypeLower));
+
+    if (!isValidImage) {
+      setStatusMsg({ severity: 'error', text: 'Only JPG and PNG images (.jpg, .jpeg, .png) are allowed.' });
+      e.target.value = '';
       return;
     }
 
@@ -1048,7 +1057,7 @@ export function EmployeeFaceEnrollmentDialog({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                   style={{ display: 'none' }}
                   onChange={handleFileUpload}
                 />

@@ -1025,17 +1025,16 @@ export function EmployeeView() {
 
         const fileNameLower = file.name.toLowerCase();
         const fileTypeLower = (file.type || '').toLowerCase();
-        const allowedImageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg'];
+        const allowedImageExts = ['.png', '.jpg', '.jpeg'];
+        const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg'];
         const isImage =
-            !fileTypeLower.startsWith('video/') &&
-            !fileTypeLower.startsWith('audio/') &&
-            (fileTypeLower ? fileTypeLower.startsWith('image/') : allowedImageExts.some((ext) => fileNameLower.endsWith(ext))) &&
-            allowedImageExts.some((ext) => fileNameLower.endsWith(ext));
+            allowedImageExts.some((ext) => fileNameLower.endsWith(ext)) &&
+            (!fileTypeLower || allowedMimeTypes.includes(fileTypeLower));
 
         if (!isImage) {
             setSnackbar({
                 open: true,
-                message: 'Only image files (PNG, JPG, JPEG, WEBP, GIF) are allowed for Profile Picture.',
+                message: 'Only JPG and PNG images (.jpg, .jpeg, .png) are allowed for Profile Picture.',
                 severity: 'error',
             });
             return;
@@ -1634,6 +1633,9 @@ export function EmployeeView() {
                         face_image: dataToSave.face_enrolled_image,
                     }
                     : null;
+                if (typeof dataToSave.face_enrolled_image === 'string' && dataToSave.face_enrolled_image.startsWith('data:image')) {
+                    delete dataToSave.face_enrolled_image;
+                }
                 delete dataToSave._faceBiometricsPendingSave;
                 delete dataToSave._faceBiometricsPendingClear;
                 if (dataToSave.face_descriptor && typeof dataToSave.face_descriptor === 'object') {
@@ -3635,7 +3637,7 @@ export function EmployeeView() {
                             disabled={uploading}
                         >
                             {uploading ? 'Uploading...' : (formData[fieldname] ? 'Change Image' : 'Upload Image')}
-                            <input type="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,image/*" onChange={(e) => handleFileUpload(e, fieldname)} />
+                            <input type="file" hidden accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={(e) => handleFileUpload(e, fieldname)} />
                         </Button>
                     </Stack>
                 </Box>
