@@ -361,6 +361,7 @@ export function EmployeeView() {
         designation: 'all',
         skill: 'all',
         line: 'all',
+        shift: 'all',
         status: 'all',
         country: '',
         state: '',
@@ -504,7 +505,8 @@ export function EmployeeView() {
         filters.employee_type,
         filters.production_type,
         filters.skill,
-        filters.line
+        filters.line,
+        filters.shift
     );
 
     const notFound = !data.length && !!filterName;
@@ -1167,6 +1169,7 @@ export function EmployeeView() {
             designation: 'all',
             skill: 'all',
             line: 'all',
+            shift: 'all',
             status: 'all',
             country: '',
             state: '',
@@ -1183,12 +1186,13 @@ export function EmployeeView() {
         (filters.designation !== 'all' ? 1 : 0) +
         (filters.skill !== 'all' ? 1 : 0) +
         (filters.line !== 'all' ? 1 : 0) +
+        (filters.shift !== 'all' ? 1 : 0) +
         (filters.status !== 'all' ? 1 : 0) +
         (filters.country !== '' ? 1 : 0) +
         (filters.state !== '' ? 1 : 0) +
         (filters.city !== '' ? 1 : 0);
 
-    const canReset = !!filterName || filters.department !== 'all' || filters.employee_type !== 'all' || filters.production_type !== 'all' || filters.designation !== 'all' || filters.skill !== 'all' || filters.line !== 'all' || filters.status !== 'all' || filters.country !== '' || filters.state !== '' || filters.city !== '';
+    const canReset = !!filterName || filters.department !== 'all' || filters.employee_type !== 'all' || filters.production_type !== 'all' || filters.designation !== 'all' || filters.skill !== 'all' || filters.line !== 'all' || filters.shift !== 'all' || filters.status !== 'all' || filters.country !== '' || filters.state !== '' || filters.city !== '';
 
     const handleBulkDelete = async () => {
         try {
@@ -4633,6 +4637,7 @@ export function EmployeeView() {
                 employeeTypeOptions={fieldOptions['employee_type'] || []}
                 skillOptions={fieldOptions['skill'] || []}
                 lineOptions={fieldOptions['line_order'] || []}
+                shiftOptions={fieldOptions['shift'] || []}
             />
 
             <DepartmentCreateDialog
