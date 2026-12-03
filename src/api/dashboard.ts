@@ -164,7 +164,7 @@ export interface HRDashboardData {
     today_absent?: number;
     today_missing?: number;
     missing_attendance: number;
-    weekly_present_absent?: Array<{ date: string; day: string; present: number; absent: number; missing?: number }>;
+    weekly_present_absent?: Array<{ date: string; day: string; present: number; half_day?: number; absent: number; missing?: number }>;
     todays_leaves: Array<{ employee_name: string; employee: string }>;
     todays_birthdays: Array<{ employee_name: string; employee: string }>;
     holidays: Array<{ date: string; description: string }>;
@@ -459,7 +459,7 @@ export async function fetchWeeklyPresentAbsentChartData(params?: {
     filter_type?: string;
     from_date?: string;
     to_date?: string;
-}): Promise<Array<{ date: string; day: string; present: number; absent: number; missing?: number }>> {
+}): Promise<Array<{ date: string; day: string; present: number; half_day?: number; absent: number; missing?: number }>> {
     let url = '/api/method/company.company.frontend_api.get_weekly_present_absent_data';
 
     if (params) {
@@ -717,6 +717,7 @@ export interface SkillDistributionItem {
     skill: string;
     count: number;
     percentage: number;
+    levels?: Array<{ level: string; count: number }>;
 }
 
 export interface SkillMatrixGroupItem {

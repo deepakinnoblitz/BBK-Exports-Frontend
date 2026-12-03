@@ -28,6 +28,8 @@ export function MissingAttendanceChart({ title, subheader, data, loading, sx, ..
 
     const series = data.map((item) => item.count || 0);
 
+    const maxValue = Math.max(...series, 0);
+
     const chartOptions = useChart({
         chart: {
             type: 'bar',
@@ -75,6 +77,8 @@ export function MissingAttendanceChart({ title, subheader, data, loading, sx, ..
             },
         },
         yaxis: {
+            min: 0,
+            max: maxValue + Math.max(1, Math.ceil(maxValue * 0.15)),
             title: {
                 text: 'Missing Count',
                 style: {
@@ -124,7 +128,7 @@ export function MissingAttendanceChart({ title, subheader, data, loading, sx, ..
                 },
             },
             padding: {
-                top: 10,
+                top: 24,
                 right: 10,
                 bottom: 0,
                 left: 10,

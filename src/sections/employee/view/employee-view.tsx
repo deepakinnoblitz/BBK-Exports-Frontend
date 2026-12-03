@@ -61,7 +61,7 @@ import { getDoctypeList } from 'src/api/leads';
 import { uploadFile } from 'src/api/data-import';
 import { getStates, getCities } from 'src/api/location';
 import { DashboardContent } from 'src/layouts/dashboard';
-import { getBusTravelRoute, fetchBankAccounts } from 'src/api/masters';
+import { getSkill, getBusTravelRoute, fetchBankAccounts } from 'src/api/masters';
 import { getHRSettings, fetchFrappeList, getHRPermissions, getDocTypeMetadata, fetchSalaryComponents } from 'src/api/hr-management';
 import { saveEmployeeFaceEmbedding, createLineRosterAssignment, clearEmployeeFaceEmbedding, fetchEffectiveLineForEmployee, deleteOrCancelLineRosterAssignment } from 'src/api/line-roster';
 import { fetchEffectiveShiftForEmployee, createRosterAssignment as createShiftRosterAssignment, deleteOrCancelRosterAssignment as deleteOrCancelShiftRosterAssignment } from 'src/api/shift-roster';
@@ -389,6 +389,26 @@ export function EmployeeView() {
 
     const [busRoutePoints, setBusRoutePoints] = useState<any[]>([]);
     const [loadingRoutePoints, setLoadingRoutePoints] = useState(false);
+
+    const [skillLevels, setSkillLevels] = useState<any[]>([]);
+    const [loadingSkillLevels, setLoadingSkillLevels] = useState(false);
+
+    const loadSkillLevels = useCallback(async (skillName: string) => {
+        if (!skillName) {
+            setSkillLevels([]);
+            return;
+        }
+        try {
+            setLoadingSkillLevels(true);
+            const skillDoc = await getSkill(skillName);
+            setSkillLevels(skillDoc?.levels || []);
+        } catch (err) {
+            console.error('Failed to load skill levels:', err);
+            setSkillLevels([]);
+        } finally {
+            setLoadingSkillLevels(false);
+        }
+    }, []);
 
     const loadBusRoutePoints = useCallback(async (routeName: string) => {
         if (!routeName) {
@@ -766,6 +786,20 @@ export function EmployeeView() {
                 loadBusRoutePoints(finalValue);
             } else {
                 setBusRoutePoints([]);
+            }
+            return;
+        }
+
+        if (fieldname === 'skill') {
+            setFormData(prev => ({
+                ...prev,
+                skill: finalValue,
+                skill_level: ''
+            }));
+            if (finalValue) {
+                loadSkillLevels(finalValue);
+            } else {
+                setSkillLevels([]);
             }
             return;
         }
@@ -2005,6 +2039,12 @@ export function EmployeeView() {
                     setBusRoutePoints([]);
                 }
 
+                if (cleanedRow.skill) {
+                    loadSkillLevels(cleanedRow.skill);
+                } else {
+                    setSkillLevels([]);
+                }
+
                 if (cleanedRow.bank_account) {
                     loadBankAccounts('', cleanedRow.bank_account);
                 } else {
@@ -2301,6 +2341,78 @@ export function EmployeeView() {
                             }}
                         />
                     )}
+                />
+            );
+        }
+
+        if (fieldname === 'skill_level') {
+            const selectedLevel = skillLevels.find((l: any) => {
+                const lName = typeof l === 'string' ? l : l?.level_name;
+                const lId = typeof l === 'object' ? l?.name : '';
+                return lName === formData[fieldname] || lId === formData[fieldname];
+            });
+
+            return (
+                <Autocomplete
+                    fullWidth
+                    forcePopupIcon
+                    openOnFocus
+                    noOptionsText="No Skill Level"
+                    options={skillLevels}
+                    value={selectedLevel || (formData[fieldname] ? { level_name: formData[fieldname] } : null)}
+                    disabled={!formData.skill || loadingSkillLevels}
+                    onChange={(event, newValue: any) => {
+                        const val = typeof newValue === 'object' && newValue ? (newValue.level_name || newValue.name || '') : (newValue || '');
+                        handleInputChange(fieldname, val);
+                    }}
+                    onInputChange={(_, newInputValue, reason) => {
+                        if (reason === 'input' || reason === 'clear') {
+                            handleInputChange(fieldname, newInputValue || '');
+                        }
+                    }}
+                    getOptionLabel={(option: any) => {
+                        if (typeof option === 'string') return option;
+                        if (option?.level_name) return option.level_name;
+                        return option?.name || '';
+                    }}
+                    isOptionEqualToValue={(option: any, value: any) => {
+                        const optVal = typeof option === 'string' ? option : (option?.level_name || option?.name);
+                        const currentVal = typeof value === 'string' ? value : (value?.level_name || value?.name);
+                        return optVal === currentVal;
+                    }}
+                    renderInput={(params) => (
+                        <TextField
+                            {...params}
+                            label={label}
+                            placeholder={!formData.skill ? 'Select Skill first' : (loadingSkillLevels ? 'Loading levels...' : `Select ${label}`)}
+                            required={required}
+                            error={!!formErrors[fieldname]}
+                            helperText={formErrors[fieldname]}
+                            InputLabelProps={{ shrink: true }}
+                            sx={{
+                                '& .MuiFormLabel-asterisk': { color: 'red' },
+                                ...extraProps.sx
+                            }}
+                        />
+                    )}
+                    renderOption={(props, option: any) => {
+                        const name = typeof option === 'string' ? option : (option?.level_name || option?.name || '');
+                        const desc = typeof option === 'object' ? option?.description : '';
+                        return (
+                            <Box component="li" {...props} key={option?.name || name}>
+                                <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', py: 0.25 }}>
+                                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                        {name}
+                                    </Typography>
+                                    {desc && (
+                                        <Typography variant="caption" color="text.secondary">
+                                            {desc}
+                                        </Typography>
+                                    )}
+                                </Box>
+                            </Box>
+                        );
+                    }}
                 />
             );
         }
@@ -4001,6 +4113,7 @@ export function EmployeeView() {
                                                     name: row.employee_name,
                                                     employeeType: row.employee_type,
                                                     skill: row.skill,
+                                                    skillLevel: row.skill_level,
                                                     department: row.department,
                                                     designation: row.designation,
                                                     status: row.status,
@@ -4189,7 +4302,14 @@ export function EmployeeView() {
                                             {renderField('designation', 'Designation', 'link', fieldOptions['designation'] || [])}
                                             {renderField('employee_type', 'Employee Type', 'link', fieldOptions['employee_type'] || [], {}, true)}
                                             {(String(formData.employee_type || '').toLowerCase().includes('security') || String(formData.department || '').toLowerCase().includes('security')) && renderField('weekly_off', 'Weekly Off', 'select', ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])}
-                                            {renderField('skill', 'Skill', 'link', fieldOptions['skill'] || [])}
+                                            <Box
+                                                display="grid"
+                                                gridTemplateColumns={formData.skill ? '1fr 1fr' : '1fr'}
+                                                gap={1.5}
+                                            >
+                                                {renderField('skill', 'Skill', 'link', fieldOptions['skill'] || [])}
+                                                {formData.skill && renderField('skill_level', 'Skill Level', 'autocomplete', skillLevels)}
+                                            </Box>
                                             {renderField('production_type', 'Production Type', 'select', ['Production', 'Non Production'])}
                                             {renderField('line_order', 'Line Order', 'link', fieldOptions['line_order'] || [])}
                                             {renderField('shift', 'Shift', 'link', fieldOptions['shift'] || [])}

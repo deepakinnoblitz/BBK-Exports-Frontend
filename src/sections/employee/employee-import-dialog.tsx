@@ -211,6 +211,9 @@ const validateImportEmployeeRow = (
         bus_travel_route?: string[];
         bus_route_point?: string[];
         bus_route_points_by_route?: Record<string, string[]>;
+        skill?: string[];
+        skill_level?: string[];
+        skill_levels_by_skill?: Record<string, string[]>;
         qualification?: string[];
         user?: string[];
     }
@@ -241,6 +244,7 @@ const validateImportEmployeeRow = (
             { key: 'line_order', label: 'Line Order', options: masterFieldOptions.line_order },
             { key: 'shift', label: 'Shift', options: masterFieldOptions.shift },
             { key: 'bus_travel_route', label: 'Bus Travel Route', options: masterFieldOptions.bus_travel_route },
+            { key: 'skill', label: 'Skill', options: masterFieldOptions.skill },
             { key: 'qualification', label: 'Qualification', options: masterFieldOptions.qualification },
             { key: 'user', label: 'User Login Email', options: masterFieldOptions.user },
         ];
@@ -261,6 +265,18 @@ const validateImportEmployeeRow = (
                 : masterFieldOptions.bus_route_point;
             if (Array.isArray(routePoints) && !matchesMasterOption(pointVal, routePoints)) {
                 errors.push(`Bus Route Point '${pointVal}' not found in Masters`);
+            }
+        }
+
+        const skillVal = String(empRecord.skill || '').trim();
+        const skillLevelVal = String(empRecord.skill_level || '').trim();
+        if (skillLevelVal) {
+            const skillKey = skillVal.toLowerCase();
+            const skillLevelOpts = skillKey && masterFieldOptions.skill_levels_by_skill?.[skillKey]
+                ? masterFieldOptions.skill_levels_by_skill[skillKey]
+                : masterFieldOptions.skill_level;
+            if (Array.isArray(skillLevelOpts) && !matchesMasterOption(skillLevelVal, skillLevelOpts)) {
+                errors.push(`Skill Level '${skillLevelVal}' not found in Masters`);
             }
         }
 
@@ -414,6 +430,8 @@ const STANDARD_TARGET_FIELDS = [
     { value: 'department', label: 'Department' },
     { value: 'designation', label: 'Designation' },
     { value: 'employee_type', label: 'Employee Type *', reqd: true },
+    { value: 'skill', label: 'Skill' },
+    { value: 'skill_level', label: 'Skill Level' },
     { value: 'production_type', label: 'Production Type' },
     { value: 'line_order', label: 'Line Order' },
     { value: 'shift', label: 'Shift' },
@@ -511,6 +529,9 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
         bus_travel_route: string[];
         bus_route_point: string[];
         bus_route_points_by_route: Record<string, string[]>;
+        skill: string[];
+        skill_level: string[];
+        skill_levels_by_skill: Record<string, string[]>;
         qualification: string[];
         user: string[];
         bank_account: any[];
@@ -525,6 +546,9 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
         bus_travel_route: [],
         bus_route_point: [],
         bus_route_points_by_route: {},
+        skill: [],
+        skill_level: [],
+        skill_levels_by_skill: {},
         qualification: [],
         user: [],
         bank_account: [],
@@ -548,7 +572,9 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 getDoctypeList('Bus Travel Route', ['name', 'route_name']),
                 getDoctypeList('Bus Route Point', ['point_name', 'parent']),
                 getDoctypeList('User', ['name', 'email']),
-            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes, lineRes, routeRes, pointRes, userRes]) => {
+                getDoctypeList('Skill', ['name', 'skill_name']),
+                getDoctypeList('Skill Level', ['level_name', 'parent']),
+            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes, lineRes, routeRes, pointRes, userRes, skillRes, skillLevelRes]) => {
                 const depts = deptRes.status === 'fulfilled' && Array.isArray(deptRes.value)
                     ? deptRes.value.map((d: any) => d.name).filter(Boolean)
                     : [];
@@ -595,6 +621,24 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 const users = userRes.status === 'fulfilled' && Array.isArray(userRes.value)
                     ? userRes.value.flatMap((u: any) => [u.name, u.email]).filter(Boolean)
                     : [];
+                const skills = skillRes.status === 'fulfilled' && Array.isArray(skillRes.value)
+                    ? skillRes.value.flatMap((s: any) => [s.name, s.skill_name]).filter(Boolean)
+                    : [];
+                const allSkillLevels: string[] = [];
+                const skillLevelsBySkill: Record<string, string[]> = {};
+                if (skillLevelRes.status === 'fulfilled' && Array.isArray(skillLevelRes.value)) {
+                    skillLevelRes.value.forEach((sl: any) => {
+                        const lvl = String(sl?.level_name || sl?.name || '').trim();
+                        const parent = String(sl?.parent || '').trim().toLowerCase();
+                        if (lvl) {
+                            allSkillLevels.push(lvl);
+                            if (parent) {
+                                if (!skillLevelsBySkill[parent]) skillLevelsBySkill[parent] = [];
+                                skillLevelsBySkill[parent].push(lvl);
+                            }
+                        }
+                    });
+                }
 
                 setFieldOptions({
                     blood_group: bgs,
@@ -607,6 +651,9 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                     bus_travel_route: Array.from(new Set(routes)),
                     bus_route_point: Array.from(new Set(allPoints)),
                     bus_route_points_by_route: pointsByRoute,
+                    skill: Array.from(new Set(skills)),
+                    skill_level: Array.from(new Set(allSkillLevels)),
+                    skill_levels_by_skill: skillLevelsBySkill,
                     qualification: Array.from(new Set(quals)),
                     user: Array.from(new Set(users)),
                     bank_account: banks,
@@ -2639,6 +2686,69 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                             />
                                         )}
                                     />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={fieldOptions.skill}
+                                        value={editForm.skill || ''}
+                                        onChange={(_, newValue: any) => {
+                                            setEditForm((prev: any) => ({ ...prev, skill: newValue || '', skill_level: '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, skill: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Skill"
+                                                size="small"
+                                                placeholder="Select Skill"
+                                                error={Boolean(editForm.skill?.trim() && !matchesMasterOption(editForm.skill, fieldOptions.skill))}
+                                                helperText={
+                                                    editForm.skill?.trim() && !matchesMasterOption(editForm.skill, fieldOptions.skill)
+                                                        ? `Skill '${editForm.skill.trim()}' not found in Masters`
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    {(() => {
+                                        const skillKey = String(editForm.skill || '').trim().toLowerCase();
+                                        const levelOptions = skillKey && fieldOptions.skill_levels_by_skill[skillKey]
+                                            ? fieldOptions.skill_levels_by_skill[skillKey]
+                                            : fieldOptions.skill_level;
+                                        const levelInvalid = Boolean(editForm.skill_level?.trim() && !matchesMasterOption(editForm.skill_level, levelOptions));
+                                        return (
+                                            <Autocomplete
+                                                freeSolo
+                                                forcePopupIcon
+                                                size="small"
+                                                options={levelOptions}
+                                                value={editForm.skill_level || ''}
+                                                onChange={(_, newValue: any) => {
+                                                    setEditForm((prev: any) => ({ ...prev, skill_level: newValue || '' }));
+                                                }}
+                                                onInputChange={(_, newInputValue, reason) => {
+                                                    if (reason === 'input' || reason === 'clear') {
+                                                        setEditForm((prev: any) => ({ ...prev, skill_level: newInputValue || '' }));
+                                                    }
+                                                }}
+                                                renderInput={(params) => (
+                                                    <TextField
+                                                        {...params}
+                                                        label="Skill Level"
+                                                        size="small"
+                                                        placeholder="Select Skill Level"
+                                                        error={levelInvalid}
+                                                        helperText={levelInvalid ? `Skill Level '${editForm.skill_level.trim()}' not found in Masters` : ''}
+                                                    />
+                                                )}
+                                            />
+                                        );
+                                    })()}
                                     <Autocomplete
                                         freeSolo
                                         forcePopupIcon
