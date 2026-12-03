@@ -193,24 +193,31 @@ export function AttendanceReportView() {
     // Selection
     const [selected, setSelected] = useState<string[]>([]);
 
-    const visibleReportData = reportData.filter((row) => row.status !== 'Missing');
-
-    const totalOvertimeMinutes = useMemo(
-        () =>
-            reportData.reduce((acc, row) => {
-                const ot = row.official_overtime;
-                if (!ot || ot === '---' || ot === '0:00' || ot === '-') return acc;
-                if (typeof ot === 'string' && ot.includes(':')) {
-                    const parts = ot.split(':').map((p: string) => Number(p));
-                    const h = parts[0] || 0;
-                    const m = parts[1] || 0;
-                    return acc + (isNaN(h) ? 0 : h * 60) + (isNaN(m) ? 0 : m);
-                }
-                const num = Number(ot);
-                return acc + (isNaN(num) ? 0 : Math.round(num * 60));
-            }, 0),
-        [reportData]
+    const isSystemManager = Boolean(
+        user?.roles?.some((role: string) => ['System Manager', 'Administrator'].includes(role))
     );
+
+    const visibleReportData = reportData;
+
+    const sumOvertimeMinutes = (field: 'official_overtime' | 'unofficial_overtime') =>
+        reportData.reduce((acc, row) => {
+            const ot = row[field];
+            if (!ot || ot === '---' || ot === '0:00' || ot === '-') return acc;
+            if (typeof ot === 'string' && ot.includes(':')) {
+                const parts = ot.split(':').map((p: string) => Number(p));
+                const h = parts[0] || 0;
+                const m = parts[1] || 0;
+                return acc + (Number.isNaN(h) ? 0 : h * 60) + (Number.isNaN(m) ? 0 : m);
+            }
+            const num = Number(ot);
+            return acc + (Number.isNaN(num) ? 0 : Math.round(num * 60));
+        }, 0);
+
+    const totalOvertimeMinutes = useMemo(() => sumOvertimeMinutes('official_overtime'), [reportData]);
+    const totalExtraOvertimeMinutes = useMemo(() => sumOvertimeMinutes('unofficial_overtime'), [reportData]);
+    const extraOtHours = Math.floor(totalExtraOvertimeMinutes / 60);
+    const extraOtMins = totalExtraOvertimeMinutes % 60;
+    const extraOvertimeDisplay = `${extraOtHours}:${String(extraOtMins).padStart(2, '0')}`;
 
     const totalOtHours = Math.floor(totalOvertimeMinutes / 60);
     const remainingOtMins = totalOvertimeMinutes % 60;
@@ -287,21 +294,15 @@ export function AttendanceReportView() {
         return dateArray;
     }, [fromDate, toDate, reportData]);
 
-    const uniqueEmployees = useMemo(() => {
-        const activeEmployees = new Set(
-            reportData
-                .filter((row) => row.status !== 'Missing')
-                .map((row) => row.employee)
-        );
-
-        return Array.from(
-            new Map(
-                reportData
-                    .filter((row) => activeEmployees.has(row.employee))
-                    .map((row) => [row.employee, { id: row.employee, name: row.employee_name }])
-            ).values()
-        );
-    }, [reportData]);
+    const uniqueEmployees = useMemo(
+        () =>
+            Array.from(
+                new Map(
+                    reportData.map((row) => [row.employee, { id: row.employee, name: row.employee_name }])
+                ).values()
+            ),
+        [reportData]
+    );
 
     const paginatedEmployees = useMemo(() => uniqueEmployees.slice(
         musterPage * musterRowsPerPage,
@@ -347,12 +348,13 @@ export function AttendanceReportView() {
         }) || null;
     }, [leaveApplications]);
 
-    const isLeaveStatus = useCallback((val: string) => !['P', 'A', 'HD', 'H', ''].includes(val), []);
+    const isLeaveStatus = useCallback((val: string) => !['P', 'A', 'HD', 'H', 'M', 'CO', 'WO', ''].includes(val), []);
 
     const getAttendanceStatus = useCallback((employeeId: string, date: dayjs.Dayjs) => {
         const record = getAttendanceRecord(employeeId, date);
         if (!record) return '';
-        if (record.status === 'Missing') return '';
+        if (record.status === 'Missing') return 'M';
+        if (record.status === 'Weekly Off') return 'WO';
         if (record.status === 'Present') return 'P';
         if (record.status === 'Half Day') return 'HD';
         if (record.status === 'Holiday') return 'H';
@@ -393,11 +395,21 @@ export function AttendanceReportView() {
         return holidayDatesSet.has(dateStr);
     }, [holidayDatesSet]);
 
+    const formatReportTime = (val?: string | null) => {
+        if (!val) return '-';
+        const str = String(val).trim();
+        if (!str) return '-';
+        const parsed = dayjs(str.includes(':') && !str.includes('-') ? `2000-01-01 ${str}` : str);
+        return parsed.isValid() ? parsed.format('hh:mm A') : str;
+    };
+
     const getStatusStyles = (cellStatus: string) => {
         if (cellStatus === 'P') return { bgcolor: 'rgba(34, 197, 94, 0.14)', color: '#166534', fontWeight: 'bold' };
         if (cellStatus === 'A') return { bgcolor: 'rgba(239, 68, 68, 0.14)', color: '#991b1b', fontWeight: 'bold' };
         if (cellStatus === 'HD') return { bgcolor: 'rgba(254, 240, 138, 0.5)', color: '#854d0e', fontWeight: 'bold' };
         if (cellStatus === 'H') return { bgcolor: 'rgba(244, 63, 94, 0.14)', color: '#9f1239', fontWeight: 'bold' };
+        if (cellStatus === 'M') return { bgcolor: 'rgba(249, 115, 22, 0.14)', color: '#c2410c', fontWeight: 'bold' };
+        if (cellStatus === 'WO') return { bgcolor: 'rgba(100, 116, 139, 0.14)', color: '#475569', fontWeight: 'bold' };
         const s = cellStatus.toLowerCase();
         if (s.includes('unpaid') || s.includes('paid') || s.includes('permission') || s.includes('leave')) {
             return { bgcolor: '#EEEDFE', color: '#26215C', fontWeight: 'bold' };
@@ -1204,28 +1216,10 @@ export function AttendanceReportView() {
                                         <Typography variant="body2" sx={{ fontWeight: 600, color: '#dc2626' }}>Absent</Typography>
                                     </Stack>
                                 </MenuItem>
-                                <MenuItem value="On Leave">
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#8b5cf6' }} />
-                                        <Typography variant="body2" sx={{ fontWeight: 600, color: '#7c3aed' }}>On Leave</Typography>
-                                    </Stack>
-                                </MenuItem>
                                 <MenuItem value="Half Day">
                                     <Stack direction="row" spacing={1} alignItems="center">
                                         <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f59e0b' }} />
                                         <Typography variant="body2" sx={{ fontWeight: 600, color: '#d97706' }}>Half Day</Typography>
-                                    </Stack>
-                                </MenuItem>
-                                <MenuItem value="Holiday">
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#0284c7' }} />
-                                        <Typography variant="body2" sx={{ fontWeight: 600, color: '#0369a1' }}>Holiday</Typography>
-                                    </Stack>
-                                </MenuItem>
-                                <MenuItem value="Compensatory Off">
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#ec4899' }} />
-                                        <Typography variant="body2" sx={{ fontWeight: 600, color: '#db2777' }}>Compensatory Off</Typography>
                                     </Stack>
                                 </MenuItem>
                                 <MenuItem value="Missing">
@@ -1290,26 +1284,44 @@ export function AttendanceReportView() {
                     </Box>
                 </Card>
 
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gap: 2,
-                        gridTemplateColumns: {
-                            xs: 'repeat(1, 1fr)',
-                            sm: 'repeat(2, 1fr)',
-                            md: 'repeat(4, 1fr)',
-                            lg: 'repeat(7, 1fr)',
-                        },
-                    }}
-                >
-                    <SummaryCard item={{ label: 'Total Entries', value: reportData.length, indicator: 'blue' }} />
-                    <SummaryCard item={{ label: 'Present', value: reportData.filter(d => d.status === 'Present').length, indicator: 'green' }} />
-                    <SummaryCard item={{ label: 'Absent', value: reportData.filter(d => d.status === 'Absent').length, indicator: 'red' }} />
-                    <SummaryCard item={{ label: 'Half Day', value: reportData.filter(d => d.status === 'Half Day').length, indicator: 'orange' }} />
-                    <SummaryCard item={{ label: 'Missing', value: reportData.filter(d => d.status === 'Missing').length, indicator: 'orange' }} />
-                    <SummaryCard item={{ label: 'Holiday', value: reportData.filter(d => d.status === 'Holiday').length, indicator: 'blue' }} />
-                    <SummaryCard item={{ label: 'Overtime', value: overtimeDisplay, suffix: 'hrs', indicator: 'purple' }} />
-                </Box>
+                <Stack spacing={2}>
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gap: 2,
+                            gridTemplateColumns: {
+                                xs: 'repeat(1, 1fr)',
+                                sm: 'repeat(2, 1fr)',
+                                md: 'repeat(5, 1fr)',
+                            },
+                        }}
+                    >
+                        <SummaryCard item={{ label: 'Total Entries', value: reportData.length, indicator: 'blue' }} />
+                        <SummaryCard item={{ label: 'Present', value: reportData.filter(d => d.status === 'Present').length, indicator: 'green' }} />
+                        <SummaryCard item={{ label: 'Absent', value: reportData.filter(d => d.status === 'Absent').length, indicator: 'red' }} />
+                        <SummaryCard item={{ label: 'Half Day', value: reportData.filter(d => d.status === 'Half Day').length, indicator: 'orange' }} />
+                        <SummaryCard item={{ label: 'Missing', value: reportData.filter(d => d.status === 'Missing').length, indicator: 'orange' }} />
+                    </Box>
+
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gap: 2,
+                            gridTemplateColumns: {
+                                xs: 'repeat(1, 1fr)',
+                                sm: 'repeat(2, 1fr)',
+                                md: isSystemManager ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)',
+                            },
+                        }}
+                    >
+                        <SummaryCard item={{ label: 'Holiday', value: reportData.filter(d => d.status === 'Holiday').length, indicator: 'blue' }} />
+                        <SummaryCard item={{ label: 'Weekly Off', value: reportData.filter(d => d.status === 'Weekly Off').length, indicator: 'blue' }} />
+                        <SummaryCard item={{ label: 'Overtime', value: overtimeDisplay, suffix: 'hrs', indicator: 'purple' }} />
+                        {isSystemManager && (
+                            <SummaryCard item={{ label: 'Extra Overtime', value: extraOvertimeDisplay, suffix: 'hrs', indicator: 'orange' }} />
+                        )}
+                    </Box>
+                </Stack>
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
                     <Box
@@ -1400,13 +1412,16 @@ export function AttendanceReportView() {
                                                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Out Time</TableCell>
                                                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Working Hours</TableCell>
                                                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Overtime</TableCell>
+                                                    {isSystemManager && (
+                                                        <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Extra Overtime</TableCell>
+                                                    )}
                                                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }} />
                                                 </TableRow>
                                             </TableHead>
                                             <TableBody>
                                                 {loading ? (
                                                     <TableRow>
-                                                        <TableCell colSpan={9} align="center" sx={{ py: 10 }}>
+                                                        <TableCell colSpan={isSystemManager ? 10 : 9} align="center" sx={{ py: 10 }}>
                                                             <CircularProgress sx={{ color: '#059669' }} />
                                                         </TableCell>
                                                     </TableRow>
@@ -1418,7 +1433,7 @@ export function AttendanceReportView() {
                                                                 const isSelected = selected.indexOf(row.name) !== -1;
                                                                 return (
                                                                     <TableRow
-                                                                        key={row.name}
+                                                                        key={`${row.name || 'missing'}_${row.employee}_${row.attendance_date}`}
                                                                         hover
                                                                         selected={isSelected}
                                                                         sx={{ '&:hover': { bgcolor: 'action.hover' } }}
@@ -1488,6 +1503,7 @@ export function AttendanceReportView() {
                                                                                             (row.status === 'Present' && 'success') ||
                                                                                             (row.status === 'Absent' && 'error') ||
                                                                                             (row.status === 'Half Day' && 'warning') ||
+                                                                                            (row.status === 'Missing' && 'warning') ||
                                                                                             (row.status === 'On Leave' && 'info') ||
                                                                                             (row.status === 'Holiday' && 'secondary') ||
                                                                                             (row.status === 'Compensatory Off' && 'secondary') ||
@@ -1499,9 +1515,21 @@ export function AttendanceReportView() {
                                                                                 );
                                                                             })()}
                                                                         </TableCell>
-                                                                        <TableCell sx={{ fontWeight: 600 }}>{row.in_time || '---'}</TableCell>
-                                                                        <TableCell sx={{ fontWeight: 600 }}>{row.out_time || '---'}</TableCell>
-                                                                        <TableCell sx={{ fontWeight: 600 }}>{row.working_hours_display || '---'}</TableCell>
+                                                                        <TableCell>
+                                                                            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                                                                                {formatReportTime(row.in_time)}
+                                                                            </Typography>
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                                                                                {formatReportTime(row.out_time)}
+                                                                            </Typography>
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                                                                                {row.working_hours_display || '-'}
+                                                                            </Typography>
+                                                                        </TableCell>
                                                                         <TableCell>
                                                                             <Typography
                                                                                 variant="body2"
@@ -1511,20 +1539,36 @@ export function AttendanceReportView() {
                                                                                     fontWeight: row.official_overtime && row.official_overtime !== '0:00' && row.official_overtime !== '-' ? 600 : 400
                                                                                 }}
                                                                             >
-                                                                                {row.official_overtime && row.official_overtime !== '0:00' ? row.official_overtime : '---'}
+                                                                                {row.official_overtime && row.official_overtime !== '0:00' ? row.official_overtime : '-'}
                                                                             </Typography>
                                                                         </TableCell>
+                                                                        {isSystemManager && (
+                                                                            <TableCell>
+                                                                                <Typography
+                                                                                    variant="body2"
+                                                                                    noWrap
+                                                                                    sx={{
+                                                                                        color: row.unofficial_overtime && row.unofficial_overtime !== '0:00' && row.unofficial_overtime !== '-' ? 'warning.main' : 'text.secondary',
+                                                                                        fontWeight: row.unofficial_overtime && row.unofficial_overtime !== '0:00' && row.unofficial_overtime !== '-' ? 600 : 400
+                                                                                    }}
+                                                                                >
+                                                                                    {row.unofficial_overtime && row.unofficial_overtime !== '0:00' ? row.unofficial_overtime : '-'}
+                                                                                </Typography>
+                                                                            </TableCell>
+                                                                        )}
                                                                         <TableCell align="right">
-                                                                            <IconButton onClick={() => handleViewDetails(row.name)} sx={{ color: 'info.main' }}>
-                                                                                <Iconify icon={"solar:eye-bold" as any} />
-                                                                            </IconButton>
+                                                                            {row.name && (
+                                                                                <IconButton onClick={() => handleViewDetails(row.name)} sx={{ color: 'info.main' }}>
+                                                                                    <Iconify icon={"solar:eye-bold" as any} />
+                                                                                </IconButton>
+                                                                            )}
                                                                         </TableCell>
                                                                     </TableRow>
                                                                 );
                                                             })}
                                                         {visibleReportData.length === 0 && (
                                                             <TableRow>
-                                                                <TableCell colSpan={9} align="center" sx={{ py: 10 }}>
+                                                                <TableCell colSpan={isSystemManager ? 10 : 9} align="center" sx={{ py: 10 }}>
                                                                     {!isFilterApplied ? (
                                                                         <Stack spacing={1} alignItems="center">
                                                                             <Iconify icon={"solar:calendar-date-bold-duotone" as any} width={48} sx={{ color: 'text.disabled' }} />
@@ -1578,6 +1622,8 @@ export function AttendanceReportView() {
                                         { label: 'Present', value: 'P', hideValue: true, color: 'rgba(34, 197, 94, 0.14)', textColor: '#166534' },
                                         { label: 'Absent', value: 'A', color: 'rgba(239, 68, 68, 0.14)', textColor: '#991b1b' },
                                         { label: 'Half Day', value: 'HD', color: 'rgba(254, 240, 138, 0.5)', textColor: '#854d0e' },
+                                        { label: 'Missing', value: 'M', color: 'rgba(249, 115, 22, 0.14)', textColor: '#c2410c' },
+                                        { label: 'Weekly Off', value: 'WO', color: 'rgba(100, 116, 139, 0.14)', textColor: '#475569' },
                                         { label: 'Compensatory Off', value: 'CO', color: 'rgba(139, 92, 246, 0.14)', textColor: '#6d28d9' },
                                         { label: 'Leave Applied', value: '', hideValue: true, color: '#bbb7f7ff', textColor: '#26215C' },
                                     ].map((item) => (
