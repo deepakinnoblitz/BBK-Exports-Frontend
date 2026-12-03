@@ -251,7 +251,7 @@ export function EmployeeDetailsView() {
                                                     employee.skill.toLowerCase().includes('semi') ? 'warning' : 'default'
                                         }
                                     >
-                                        {employee.skill}
+                                        {employee.skill}{employee.skill_level ? ` (${employee.skill_level})` : ''}
                                     </Label>
                                 )}
                                 {renderStatus(employee.status)}
@@ -309,6 +309,7 @@ export function EmployeeDetailsView() {
                                             <DetailItem label="Designation" value={employee.designation} icon="solar:medal-star-bold" />
                                             <DetailItem label="Employee Type" value={employee.employee_type} icon="solar:user-id-bold" />
                                             <DetailItem label="Skill" value={employee.skill} icon="solar:star-fall-bold" />
+                                            <DetailItem label="Skill Level" value={employee.skill_level} icon="solar:star-fall-bold" />
                                             <DetailItem label="Production Type" value={employee.production_type} icon="solar:box-bold" />
                                             <DetailItem label="Joining Date" value={employee.date_of_joining ? fDate(employee.date_of_joining, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
                                             {(employee.status === 'Inactive' || employee.date_of_leaving) && (
@@ -583,7 +584,9 @@ export function EmployeeDetailsView() {
                                                                 <TableCell>
                                                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                                                         <Label variant="soft" color="default" sx={{ fontWeight: 600 }}>
-                                                                            {h.from_skill || 'Not Assigned'}
+                                                                            {h.from_skill
+                                                                                ? `${h.from_skill}${h.from_skill_level ? ` (${h.from_skill_level})` : ''}`
+                                                                                : (h.from_skill_level || 'Not Assigned')}
                                                                         </Label>
                                                                         <Iconify icon={"solar:arrow-right-outline" as any} width={16} sx={{ color: 'text.disabled' }} />
                                                                         <Label variant="soft" color={
@@ -591,7 +594,9 @@ export function EmployeeDetailsView() {
                                                                                 (h.to_skill || '').toLowerCase().includes('skilled') && !(h.to_skill || '').toLowerCase().includes('semi') && !(h.to_skill || '').toLowerCase().includes('un') ? 'info' :
                                                                                     (h.to_skill || '').toLowerCase().includes('semi') ? 'warning' : 'default'
                                                                         } sx={{ fontWeight: 700 }}>
-                                                                            {h.to_skill}
+                                                                            {h.to_skill
+                                                                                ? `${h.to_skill}${h.to_skill_level ? ` (${h.to_skill_level})` : ''}`
+                                                                                : (h.to_skill_level || 'Cleared')}
                                                                         </Label>
                                                                     </Box>
                                                                 </TableCell>

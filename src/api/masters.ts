@@ -2592,11 +2592,18 @@ export async function getEmployeeType(name: string) {
 // Skill Master APIs
 // ----------------------------------------------------------------------
 
+export interface SkillLevelItem {
+    name?: string;
+    level_name: string;
+    description?: string;
+}
+
 export interface Skill {
     name: string;
     skill_name: string;
     description?: string;
     is_active?: number;
+    levels?: SkillLevelItem[];
     creation?: string;
     modified?: string;
 }
@@ -2658,14 +2665,14 @@ export async function createSkill(data: Partial<Skill>) {
 
 export async function updateSkill(name: string, data: Partial<Skill>) {
     const headers = await getAuthHeaders();
-    const res = await frappeRequest("/api/method/frappe.client.set_value", {
-        method: "POST",
+    const res = await frappeRequest(`/api/resource/Skill/${encodeURIComponent(name)}`, {
+        method: "PUT",
         headers,
-        body: JSON.stringify({ doctype: "Skill", name, fieldname: data })
+        body: JSON.stringify(data)
     });
     const json = await res.json();
     if (!res.ok) throw new Error(handleFrappeError(json, "Failed to update skill"));
-    return json.message;
+    return json.data || json.message;
 }
 
 export async function deleteSkill(name: string) {
@@ -2708,7 +2715,7 @@ export async function fetchEmployeeSkillHistory(employeeId: string) {
         `/api/method/frappe.client.get_list?doctype=Employee Skill History&filters=${encodeURIComponent(
             JSON.stringify([['employee', '=', employeeId]])
         )}&fields=${encodeURIComponent(
-            JSON.stringify(['name', 'employee', 'employee_name', 'from_skill', 'to_skill', 'changed_by', 'changed_by_name', 'changed_at', 'reason'])
+            JSON.stringify(['name', 'employee', 'employee_name', 'from_skill', 'from_skill_level', 'to_skill', 'to_skill_level', 'changed_by', 'changed_by_name', 'changed_at', 'reason'])
         )}&order_by=changed_at desc&limit_page_length=100`
     );
     if (!res.ok) return [];

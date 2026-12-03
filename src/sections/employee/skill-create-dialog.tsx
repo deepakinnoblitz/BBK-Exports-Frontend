@@ -1,9 +1,14 @@
+import type { SkillLevelItem } from 'src/api/masters';
+
 import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
+import Divider from '@mui/material/Divider';
 import TextField from '@mui/material/TextField';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -27,14 +32,20 @@ type Props = {
 export function SkillCreateDialog({ open, onClose, onCreate, currentSkillName = '' }: Props) {
     const [skillName, setSkillName] = useState(currentSkillName);
     const [description, setDescription] = useState('');
+    const [levels, setLevels] = useState<SkillLevelItem[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [levelError, setLevelError] = useState(false);
+    const [levelErrorMessage, setLevelErrorMessage] = useState('');
 
     useEffect(() => {
         if (open) {
             setSkillName(currentSkillName);
             setDescription('');
+            setLevels([]);
             setError('');
+            setLevelError(false);
+            setLevelErrorMessage('');
         }
     }, [open, currentSkillName]);
 
@@ -44,13 +55,34 @@ export function SkillCreateDialog({ open, onClose, onCreate, currentSkillName = 
             return;
         }
 
+        const hasEmptyLevel = levels.some((l) => !l.level_name.trim());
+        if (hasEmptyLevel) {
+            setLevelError(true);
+            setLevelErrorMessage('Level Name is required for all skill levels');
+            return;
+        }
+
+        const trimmedLevelNames = levels.map((l) => l.level_name.trim().toLowerCase());
+        if (new Set(trimmedLevelNames).size !== trimmedLevelNames.length) {
+            setLevelError(true);
+            setLevelErrorMessage('Duplicate Level Names are not allowed');
+            return;
+        }
+
         try {
             setLoading(true);
             setError('');
+            setLevelError(false);
+            setLevelErrorMessage('');
+            const cleanedLevels = levels.map((l) => ({
+                level_name: l.level_name.trim(),
+                description: (l.description || '').trim(),
+            }));
             const res = await createSkill({
                 skill_name: skillName.trim(),
                 description: description.trim() || undefined,
                 is_active: 1,
+                levels: cleanedLevels,
             });
             const createdName = res?.name || skillName.trim();
             onCreate(createdName);
@@ -98,7 +130,7 @@ export function SkillCreateDialog({ open, onClose, onCreate, currentSkillName = 
                     <TextField
                         fullWidth
                         multiline
-                        rows={3}
+                        rows={2}
                         label="Description"
                         placeholder="Optional description of skill or qualifications..."
                         value={description}
@@ -106,6 +138,91 @@ export function SkillCreateDialog({ open, onClose, onCreate, currentSkillName = 
                         disabled={loading}
                         InputLabelProps={{ shrink: true }}
                     />
+
+                    <Divider />
+
+                    <Box>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                Skill Levels (e.g. S1, S2, S3)
+                            </Typography>
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                startIcon={<Iconify icon="mingcute:add-line" />}
+                                onClick={() => setLevels((prev) => [...prev, { level_name: '', description: '' }])}
+                                disabled={loading}
+                            >
+                                Add Level
+                            </Button>
+                        </Box>
+
+                        {levels.length === 0 ? (
+                            <Typography variant="caption" color="text.secondary">
+                                No levels added yet. Click &quot;Add Level&quot; to add S1, S2, S3, etc.
+                            </Typography>
+                        ) : (
+                            <Stack spacing={1.5}>
+                                {levelError && levelErrorMessage && (
+                                    <Typography variant="caption" color="error">
+                                        {levelErrorMessage}
+                                    </Typography>
+                                )}
+                                {levels.map((lvl, idx) => (
+                                    <Box key={idx} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                                        <TextField
+                                            required
+                                            size="small"
+                                            label="Level Name"
+                                            placeholder="e.g. S1"
+                                            value={lvl.level_name}
+                                            onChange={(e) => {
+                                                setLevels((prev) =>
+                                                    prev.map((item, i) => (i === idx ? { ...item, level_name: e.target.value } : item))
+                                                );
+                                                if (levelError) {
+                                                    setLevelError(false);
+                                                    setLevelErrorMessage('');
+                                                }
+                                            }}
+                                            error={levelError && !lvl.level_name.trim()}
+                                            helperText={levelError && !lvl.level_name.trim() ? 'Level Name is required' : ''}
+                                            disabled={loading}
+                                            sx={{ flex: 1, '& .MuiFormLabel-asterisk': { color: 'red' } }}
+                                        />
+                                        <TextField
+                                            size="small"
+                                            label="Description"
+                                            placeholder="Optional"
+                                            value={lvl.description || ''}
+                                            onChange={(e) =>
+                                                setLevels((prev) =>
+                                                    prev.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item))
+                                                )
+                                            }
+                                            disabled={loading}
+                                            sx={{ flex: 1.5 }}
+                                        />
+                                        <IconButton
+                                            size="small"
+                                            color="error"
+                                            onClick={() => {
+                                                setLevels((prev) => prev.filter((_, i) => i !== idx));
+                                                if (levelError) {
+                                                    setLevelError(false);
+                                                    setLevelErrorMessage('');
+                                                }
+                                            }}
+                                            disabled={loading}
+                                            sx={{ mt: 0.5 }}
+                                        >
+                                            <Iconify icon="solar:trash-bin-trash-bold" />
+                                        </IconButton>
+                                    </Box>
+                                ))}
+                            </Stack>
+                        )}
+                    </Box>
                 </Box>
             </DialogContent>
 
