@@ -1412,8 +1412,8 @@ export function AttendanceView() {
                                             px: 1.75,
                                             py: 1.25,
                                             borderRadius: 1.5,
-                                            bgcolor: 'background.neutral',
-                                            border: (theme) => `1px solid ${alpha(theme.palette.grey[500], 0.16)}`,
+                                            bgcolor: (theme) => alpha(theme.palette[metric.colorKey].main, 0.08),
+                                            border: (theme) => `1px solid ${alpha(theme.palette[metric.colorKey].main, 0.24)}`,
                                         }}
                                     >
                                         <Box

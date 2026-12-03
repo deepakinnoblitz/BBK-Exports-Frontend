@@ -37,6 +37,7 @@ type Props = {
         production_type: string;
         skill: string;
         line: string;
+        shift?: string;
     };
     onFilters: (update: any) => void;
     canReset: boolean;
@@ -46,6 +47,7 @@ type Props = {
     employeeTypeOptions?: any[];
     skillOptions?: any[];
     lineOptions?: any[];
+    shiftOptions?: any[];
 };
 
 export default function EmployeeTableFiltersDrawer({
@@ -61,6 +63,7 @@ export default function EmployeeTableFiltersDrawer({
     employeeTypeOptions = [],
     skillOptions = [],
     lineOptions = [],
+    shiftOptions = [],
 }: Props) {
     const [countryOptions, setCountryOptions] = useState<string[]>([]);
     const [stateOptions, setStateOptions] = useState<string[]>([]);
@@ -119,6 +122,10 @@ export default function EmployeeTableFiltersDrawer({
 
     const handleFilterLine = (event: any, value: string | null) => {
         onFilters({ line: value || 'all' });
+    };
+
+    const handleFilterShift = (event: any, value: string | null) => {
+        onFilters({ shift: value || 'all' });
     };
 
     const handleFilterDesignation = (event: any, value: string | null) => {
@@ -373,6 +380,36 @@ export default function EmployeeTableFiltersDrawer({
                                 <TextField
                                     {...params}
                                     placeholder="Select line..."
+                                    size="small"
+                                    sx={{
+                                        '& .MuiOutlinedInput-root': {
+                                             borderRadius: 1.5,
+                                             bgcolor: 'background.neutral',
+                                             '&:hover': {
+                                                 bgcolor: 'action.hover',
+                                             },
+                                         },
+                                     }}
+                                 />
+                             )}
+                         />
+                    </Stack>
+
+                    <Stack spacing={1.5}>
+                        <Typography variant="subtitle2" sx={{ color: 'text.primary', fontWeight: 600 }}>
+                            Shift
+                        </Typography>
+                        <Autocomplete
+                            fullWidth
+                            options={['All Shifts', ...shiftOptions.map((s: any) => (typeof s === 'string' ? s : s.name || s.shift_name))]}
+                            value={!filters.shift || filters.shift === 'all' ? 'All Shifts' : filters.shift}
+                            onChange={(event, newValue) => {
+                                handleFilterShift(event, newValue === 'All Shifts' ? 'all' : newValue);
+                            }}
+                            renderInput={(params) => (
+                                <TextField
+                                    {...params}
+                                    placeholder="Select shift..."
                                     size="small"
                                     sx={{
                                         '& .MuiOutlinedInput-root': {
