@@ -1,5 +1,5 @@
-import dayjs from 'dayjs';
-import { useRef, useState, useEffect, useCallback } from 'react';
+import dayjs, { type Dayjs } from 'dayjs';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
 import Tab from '@mui/material/Tab';
@@ -7,13 +7,16 @@ import Tabs from '@mui/material/Tabs';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
+import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Avatar from '@mui/material/Avatar';
 import Divider from '@mui/material/Divider';
+import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -21,7 +24,10 @@ import { alpha, useTheme } from '@mui/material/styles';
 import DialogContent from '@mui/material/DialogContent';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import CircularProgress from '@mui/material/CircularProgress';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { fDate } from 'src/utils/format-time';
 import { frappeRequest } from 'src/utils/csrf';
@@ -29,11 +35,13 @@ import { fNumber } from 'src/utils/format-number';
 
 import { runReport } from 'src/api/reports';
 import { getEmployee } from 'src/api/employees';
-import { fetchDetailedSessions } from 'src/api/presence-log';
-import { getHRSettings, fetchFrappeList } from 'src/api/hr-management';
+import { getHRDoc, getHRSettings, fetchFrappeList } from 'src/api/hr-management';
+import { fetchEmployeeSkillHistory, fetchEmployeeSalaryHistory } from 'src/api/masters';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
+
+import { useAuth } from 'src/auth/auth-context';
 
 // ----------------------------------------------------------------------
 
@@ -45,24 +53,32 @@ type Props = {
 
 export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props) {
   const theme = useTheme();
+  const { user } = useAuth();
+  const isSystemManager = user?.roles?.includes('System Manager');
+
   const [currentTab, setCurrentTab] = useState<string>('details');
 
   const [loading, setLoading] = useState(false);
+  const [attLoading, setAttLoading] = useState(false);
   const [employee, setEmployee] = useState<any>(null);
+  const [bankDetails, setBankDetails] = useState<any>(null);
+  const [skillHistory, setSkillHistory] = useState<any[]>([]);
+  const [salaryHistory, setSalaryHistory] = useState<any[]>([]);
+
+  const [attFromDate, setAttFromDate] = useState<Dayjs | null>(() => dayjs().startOf('month'));
+  const [attToDate, setAttToDate] = useState<Dayjs | null>(() => dayjs().endOf('month'));
+  const [attStatusFilter, setAttStatusFilter] = useState<string>('All');
+
   const [records, setRecords] = useState<{
-    timesheets: any[];
     leaves: any[];
     assets: any[];
     attendance: any[];
     salaries: any[];
-    dailylogs: any[];
   }>({
-    timesheets: [],
     leaves: [],
     assets: [],
     attendance: [],
     salaries: [],
-    dailylogs: [],
   });
 
   const [hrSettings, setHRSettings] = useState<any>({
@@ -72,20 +88,19 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
   });
 
   const [stats, setStats] = useState({
-    attendance: { total: 0, present: 0, absent: 0, leaves: 0, workingHours: 0 },
-    timesheets: { total: 0, hours: 0, projects: 0, activities: 0 },
     leaves: { total: 0, approved: 0, pending: 0, rejected: 0 },
     assets: { total: 0, active: 0, returned: 0 },
     salaries: { total: 0, totalNet: 0 },
-    dailylogs: { total: 0, totalHours: 0 }
   });
 
   const [pgAttendance, setPgAttendance] = useState({ page: 0, rowsPerPage: 10 });
-  const [pgDailyLogs, setPgDailyLogs] = useState({ page: 0, rowsPerPage: 10 });
-  const [pgTimesheets, setPgTimesheets] = useState({ page: 0, rowsPerPage: 10 });
   const [pgLeaves, setPgLeaves] = useState({ page: 0, rowsPerPage: 10 });
   const [pgAssets, setPgAssets] = useState({ page: 0, rowsPerPage: 10 });
   const [pgSalaries, setPgSalaries] = useState({ page: 0, rowsPerPage: 10 });
+  const [skillPage, setSkillPage] = useState(0);
+  const [skillRowsPerPage, setSkillRowsPerPage] = useState(5);
+  const [salaryPage, setSalaryPage] = useState(0);
+  const [salaryRowsPerPage, setSalaryRowsPerPage] = useState(5);
 
   const isMounted = useRef(false);
 
@@ -94,74 +109,56 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
     return () => {
       isMounted.current = false;
     };
-  }, []); const [leaveMeta, setLeaveMeta] = useState<any[]>([]);
-  const [attMeta, setAttMeta] = useState<any[]>([]);
+  }, []);
 
-  useEffect(() => {
-    import('src/api/hr-management').then(m => {
-      // Fetch Leave Metadata
-      m.getDocTypeMetadata('Leave Application').then(meta => {
-        if (isMounted.current) {
-          setLeaveMeta(meta.fields || []);
-          console.log('Leave Application Metadata Fields:', (meta.fields || []).map((f: any) => f.fieldname));
-        }
-      }).catch(console.error);
-
-      // Fetch Attendance Metadata
-      m.getDocTypeMetadata('Attendance').then(meta => {
-        if (isMounted.current) {
-          setAttMeta(meta.fields || []);
-          console.log('Attendance Metadata Fields:', (meta.fields || []).map((f: any) => f.fieldname));
-        }
-      }).catch(console.error);
-    });
+  const fetchAttendanceReport = useCallback(async (empFilterId: string, fromDt: Dayjs | null, toDt: Dayjs | null) => {
+    if (!empFilterId || !fromDt || !toDt) return;
+    if (toDt.isBefore(fromDt, 'day')) return;
+    setAttLoading(true);
+    try {
+      const filters = {
+        employee: empFilterId,
+        from_date: fromDt.format('YYYY-MM-DD'),
+        to_date: toDt.format('YYYY-MM-DD'),
+      };
+      const result = await runReport('Attendance Report', filters);
+      const rows = (result?.result || []).filter((r: any) => r && r.attendance_date);
+      if (isMounted.current) {
+        setRecords((prev) => ({ ...prev, attendance: rows }));
+      }
+    } catch (error) {
+      console.error('Failed to fetch attendance report:', error);
+    } finally {
+      if (isMounted.current) setAttLoading(false);
+    }
   }, []);
 
   const fetchData = useCallback(async () => {
-    console.log('>>> [FETCH_DATA_START] Component State:', { employeeId, open });
-    if (!employeeId) {
-      console.warn('>>> [FETCH_DATA_ABORT] No Employee ID provided');
-      return;
-    }
+    if (!employeeId) return;
 
     if (isMounted.current) setLoading(true);
 
-    console.log('--- STARTING COMPREHENSIVE DATA FETCH ---');
-    console.log('Employee ID (Prop):', employeeId);
-
     try {
-      // Tab 1: Details
       const empData = await getEmployee(employeeId);
-      console.log('Employee Object:', empData);
       if (isMounted.current) setEmployee(empData);
 
-      // Try to determine the best ID to use for filters
       const filterId = empData?.name || employeeId;
-      console.log('Using Filter ID:', filterId);
-
-      // Construct Leave fields dynamically
       const leaveFields = ['name', 'employee', 'leave_type', 'from_date', 'to_date', 'total_days', 'docstatus', 'workflow_state'];
 
-      // Construct Attendance fields dynamically
-      const attFields = ['name', 'employee', 'attendance_date'];
-      if (attMeta.length > 0) {
-        const fieldnames = attMeta.map(f => f.fieldname);
-        if (fieldnames.includes('status')) attFields.push('status');
-        if (fieldnames.includes('working_hours_display')) attFields.push('working_hours_display');
-        if (fieldnames.includes('in_time')) attFields.push('in_time');
-        if (fieldnames.includes('out_time')) attFields.push('out_time');
+      const defaultFrom = dayjs().startOf('month');
+      const defaultTo = dayjs().endOf('month');
+      if (isMounted.current) {
+        setAttFromDate(defaultFrom);
+        setAttToDate(defaultTo);
+        setAttStatusFilter('All');
       }
 
-      // Parallel Fetch for all modules
-      console.log('Executing Parallel Requests...');
-      const [attendanceData, timesheetReport, leaves, assets, salariesData, dailylogsData] = await Promise.all([
-        fetchFrappeList('Attendance', {
-          page: 1,
-          page_size: 1000,
-          filters: [['employee', '=', filterId]],
-          fields: attFields,
+      const [attendanceRes, leaves, assets, salariesData, skHistory, salHistory, bankDoc] = await Promise.all([
+        runReport('Attendance Report', {
+          employee: filterId,
+          from_date: defaultFrom.format('YYYY-MM-DD'),
+          to_date: defaultTo.format('YYYY-MM-DD'),
         }),
-        runReport('Timesheet Report', { employee: filterId }),
         fetchFrappeList('Leave Application', {
           page: 1,
           page_size: 1000,
@@ -180,37 +177,26 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
           filters: [['employee', '=', filterId]],
           fields: ['name', 'pay_period_start', 'pay_period_end', 'grand_gross_pay', 'grand_net_pay', 'docstatus'],
         }),
-        fetchDetailedSessions(0, 1000, '', 'all', 'login_date_desc', filterId),
+        fetchEmployeeSkillHistory(filterId).catch(() => []),
+        fetchEmployeeSalaryHistory(filterId).catch(() => []),
+        empData?.bank_account ? getHRDoc('Bank Account', empData.bank_account).catch(() => null) : Promise.resolve(null),
       ]);
 
-      console.log('--- API RESPONSES ---');
-      console.log('Attendance Records Count:', attendanceData.data.length);
-      console.log('Timesheet Records Count (Result):', timesheetReport?.result?.length || 0);
-      console.log('Leave Records Count (Initial):', leaves.data.length);
-      console.log('Asset Records Count:', assets.data.length);
-
-      // Deep fetch for Leave Applications to get restricted 'reason' fields
       let enrichedLeaves = leaves.data;
       if (leaves.data.length > 0) {
-        console.log('--- STARTING DEEP FETCH FOR LEAVES ---', leaves.data.length, 'records');
         enrichedLeaves = await Promise.all(
           leaves.data.map(async (l: any) => {
-            console.log('FETCHING FULL LEAVE:', l.name);
             try {
               const url = `/api/method/frappe.client.get?doctype=Leave Application&name=${encodeURIComponent(l.name)}`;
-              console.log('Deep Fetch URL:', url);
               const res = await frappeRequest(url);
               if (res.ok) {
                 const doc = (await res.json()).message;
-                console.log('FULL LEAVE DOC:', doc);
                 return {
                   ...l,
                   ...doc,
-                  mappedStatus: doc.workflow_state || l.workflow_state || "-",
-                  mappedReason: doc.reson || l.reason || "-"
+                  mappedStatus: doc.workflow_state || l.workflow_state || '-',
+                  mappedReason: doc.reson || l.reason || '-'
                 };
-              } else {
-                console.error('Deep Fetch Failed for:', l.name, 'Status:', res.status);
               }
             } catch (e) {
               console.error('Deep Fetch Error for:', l.name, e);
@@ -218,45 +204,20 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
             return l;
           })
         );
-        console.log('Leave Records After Deep Fetch:', enrichedLeaves.length);
       }
 
-      const tsData = (timesheetReport?.result || [])
-        .filter((t: any) => t.timesheet_date && t.timesheet_date !== 'TOTAL')
-        .sort((a: any, b: any) => (b.timesheet_date || '').localeCompare(a.timesheet_date || ''));
-
       if (isMounted.current) {
-        const enrichedAttendance = attendanceData.data.map((att: any) => ({
-          ...att,
-          in_time: att.in_time || '-',
-          out_time: att.out_time || '-',
-          working_hours_display: att.working_hours_display || '-',
-        }));
+        setBankDetails(bankDoc || null);
+        setSkillHistory(skHistory || []);
+        setSalaryHistory(salHistory || []);
 
+        const attRows = (attendanceRes?.result || []).filter((r: any) => r && r.attendance_date);
         setRecords({
-          timesheets: tsData,
           leaves: enrichedLeaves,
           assets: assets.data,
-          attendance: enrichedAttendance,
+          attendance: attRows,
           salaries: salariesData.data,
-          dailylogs: dailylogsData.data || [],
         });
-
-        // Calculate Stats
-        const attStats = {
-          total: attendanceData.data.length,
-          present: attendanceData.data.filter((a: any) => a.status === 'Present').length,
-          absent: attendanceData.data.filter((a: any) => a.status === 'Absent').length,
-          leaves: attendanceData.data.filter((a: any) => ['On Leave', 'Half Day'].includes(a.status)).length,
-          workingHours: attendanceData.data.reduce((acc: number, cur: any) => acc + (parseFloat(cur.working_hours_display?.split(':')[0] || '0') + (parseFloat(cur.working_hours_display?.split(':')[1] || '0') / 60)), 0)
-        };
-
-        const tsStats = {
-          total: tsData.length,
-          hours: tsData.reduce((acc: number, cur: any) => acc + (parseFloat(cur.hours) || 0), 0),
-          projects: new Set(tsData.map((t: any) => t.project).filter(Boolean)).size,
-          activities: tsData.length
-        };
 
         const leaveStats = {
           total: enrichedLeaves.length,
@@ -276,29 +237,18 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
           totalNet: salariesData.data.reduce((acc: number, cur: any) => acc + (parseFloat(cur.grand_net_pay) || 0), 0)
         };
 
-        const dailyLogStats = {
-          total: (dailylogsData.data || []).length,
-          totalHours: (dailylogsData.data || []).reduce((acc: number, cur: any) => acc + (parseFloat(cur.total_work_hours) || 0), 0)
-        };
-
         setStats({
-          attendance: attStats,
-          timesheets: tsStats,
           leaves: leaveStats,
           assets: assetStats,
           salaries: salaryStats,
-          dailylogs: dailyLogStats
         });
-
-        console.log('--- STATS SUMMARY ---', { attendance: attStats, timesheets: tsStats, leaves: leaveStats, assets: assetStats });
       }
-
     } catch (error) {
       console.error('Failed to fetch employee report details:', error);
     } finally {
       if (isMounted.current) setLoading(false);
     }
-  }, [employeeId, attMeta, leaveMeta]);
+  }, [employeeId]);
 
   useEffect(() => {
     getHRSettings().then(res => {
@@ -310,11 +260,11 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
     const resetPagination = () => {
       const defaultState = { page: 0, rowsPerPage: 10 };
       setPgAttendance(defaultState);
-      setPgDailyLogs(defaultState);
-      setPgTimesheets(defaultState);
       setPgLeaves(defaultState);
       setPgAssets(defaultState);
       setPgSalaries(defaultState);
+      setSkillPage(0);
+      setSalaryPage(0);
     };
 
     if (open && employeeId) {
@@ -323,11 +273,56 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
     } else {
       if (isMounted.current) {
         setEmployee(null);
+        setBankDetails(null);
+        setSkillHistory([]);
+        setSalaryHistory([]);
         setCurrentTab('details');
         resetPagination();
       }
     }
   }, [open, employeeId, fetchData]);
+
+  const handleAttDateRangeChange = (newFrom: Dayjs | null, newTo: Dayjs | null) => {
+    setAttFromDate(newFrom);
+    setAttToDate(newTo);
+    setPgAttendance((prev) => ({ ...prev, page: 0 }));
+    const filterId = employee?.name || employeeId;
+    if (filterId && newFrom && newTo && !newTo.isBefore(newFrom, 'day')) {
+      fetchAttendanceReport(filterId, newFrom, newTo);
+    }
+  };
+
+  const filteredAttendance = useMemo(() => {
+    if (attStatusFilter === 'All') return records.attendance;
+    return records.attendance.filter((r: any) => r.status === attStatusFilter);
+  }, [records.attendance, attStatusFilter]);
+
+  const sumOvertimeMinutes = useCallback((rows: any[], field: 'official_overtime' | 'unofficial_overtime') =>
+    rows.reduce((acc, row) => {
+      const ot = row[field];
+      if (!ot || ot === '---' || ot === '0:00' || ot === '-') return acc;
+      if (typeof ot === 'string' && ot.includes(':')) {
+        const parts = ot.split(':').map((p: string) => Number(p));
+        const h = parts[0] || 0;
+        const m = parts[1] || 0;
+        return acc + (Number.isNaN(h) ? 0 : h * 60) + (Number.isNaN(m) ? 0 : m);
+      }
+      const num = Number(ot);
+      return acc + (Number.isNaN(num) ? 0 : Math.round(num * 60));
+    }, 0), []);
+
+  const totalOtMinutes = useMemo(() => sumOvertimeMinutes(records.attendance, 'official_overtime'), [records.attendance, sumOvertimeMinutes]);
+  const totalExtraOtMinutes = useMemo(() => sumOvertimeMinutes(records.attendance, 'unofficial_overtime'), [records.attendance, sumOvertimeMinutes]);
+  const overtimeDisplay = `${Math.floor(totalOtMinutes / 60)}:${String(totalOtMinutes % 60).padStart(2, '0')}`;
+  const extraOvertimeDisplay = `${Math.floor(totalExtraOtMinutes / 60)}:${String(totalExtraOtMinutes % 60).padStart(2, '0')}`;
+
+  const formatReportTime = (val?: string | null) => {
+    if (!val || val === '---') return '-';
+    const str = String(val).trim();
+    if (!str) return '-';
+    const parsed = dayjs(str.includes(':') && !str.includes('-') ? `2000-01-01 ${str}` : str);
+    return parsed.isValid() ? parsed.format('hh:mm A') : str;
+  };
 
   const handleChangeTab = (event: React.SyntheticEvent, newValue: string) => {
     setCurrentTab(newValue);
@@ -350,7 +345,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
       }}
     >
       <DialogTitle component="div" sx={{ m: 0, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: (t) => `1px solid ${t.palette.divider}` }}>
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>Employee Overall Report - {employee?.employee_name || 'Loading...'}</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 700 }}>Employee Overall Report - {employee?.employee_name || employee?.name}</Typography>
         <IconButton onClick={onClose} sx={{ color: 'text.disabled' }}>
           <Iconify icon="mingcute:close-line" width={20} />
         </IconButton>
@@ -367,8 +362,6 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
       >
         <Tab label="Employee Details" value="details" />
         <Tab label="Attendance" value="attendance" />
-        <Tab label="Daily Log" value="dailylog" />
-        <Tab label="Timesheets" value="timesheets" />
         <Tab label="Leave Applications" value="leaves" />
         <Tab label="Assigned Assets" value="assets" />
         <Tab label="Salary Slips" value="salaries" />
@@ -457,10 +450,45 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
                     <ProfileDetailItem label="Department" value={employee.department} icon="solar:buildings-bold" />
                     <ProfileDetailItem label="Designation" value={employee.designation} icon="solar:medal-star-bold" />
-                    <ProfileDetailItem label="Joining Date" value={fDate(employee.date_of_joining, 'DD-MM-YYYY')} icon="solar:calendar-bold" />
+                    <ProfileDetailItem label="Employee Type" value={employee.employee_type || employee.employment_type} icon="solar:user-id-bold" />
+                    <ProfileDetailItem label="Skill" value={employee.skill} icon="solar:star-fall-bold" />
+                    <ProfileDetailItem label="Skill Level" value={employee.skill_level} icon="solar:star-fall-bold" />
+                    <ProfileDetailItem label="Production Type" value={employee.production_type} icon="solar:box-bold" />
+                    <ProfileDetailItem label="Joining Date" value={employee.date_of_joining ? fDate(employee.date_of_joining, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
+                    {(employee.status === 'Inactive' || employee.date_of_leaving) && (
+                      <ProfileDetailItem label="Date of Leaving (DOL)" value={employee.date_of_leaving ? fDate(employee.date_of_leaving, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
+                    )}
+                    <ProfileDetailItem label="Line Order" value={employee.line_order} icon="solar:settings-minimalistic-bold" />
+                    <ProfileDetailItem label="Shift" value={employee.shift} icon="solar:clock-circle-bold" />
+                    {(String(employee.employee_type || '').toLowerCase().includes('security') ||
+                      String(employee.designation || '').toLowerCase().includes('security') ||
+                      String(employee.department || '').toLowerCase().includes('security')) && (
+                      <ProfileDetailItem label="Weekly Off" value={employee.weekly_off || 'Sunday'} icon="solar:calendar-bold" />
+                    )}
+                    <ProfileDetailItem label="Bus - Travel Route" value={employee.bus_travel_route} icon="solar:bus-bold" />
+                    {employee.bus_route_point && (
+                      <ProfileDetailItem label="Bus Route Point" value={employee.bus_route_point} icon="solar:map-point-bold" />
+                    )}
                     <ProfileDetailItem label="Status" value={employee.status} icon="solar:info-circle-bold" />
-                    <ProfileDetailItem label="Date of Birth" value={fDate(employee.dob, 'DD-MM-YYYY')} icon="solar:calendar-bold" />
-                    <ProfileDetailItem label="Employment Type" value={employee.employment_type} icon="solar:case-bold" />
+                    {employee.salary_paid_type && (
+                      <ProfileDetailItem label="Salary Paid Type" value={employee.salary_paid_type} icon="solar:wallet-money-bold" />
+                    )}
+                  </Box>
+                </Box>
+
+                <Divider sx={{ borderStyle: 'dashed' }} />
+
+                {/* Personal Details */}
+                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                  <SectionHeader title="Personal Details" icon="solar:user-id-bold" />
+                  <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
+                    <ProfileDetailItem label="Date of Birth" value={employee.dob ? fDate(employee.dob, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
+                    <ProfileDetailItem label="Gender" value={employee.sex} icon="solar:user-bold" />
+                    <ProfileDetailItem label="Blood Group" value={employee.blood_group} icon="solar:drop-bold" />
+                    <ProfileDetailItem label="Marital Status" value={employee.marital_status} icon="solar:heart-bold" />
+                    <ProfileDetailItem label="Father/Husband Name" value={employee.father_husband_name} icon="solar:user-bold" />
+                    <ProfileDetailItem label="Qualification" value={employee.qualification} icon="solar:diploma-bold" />
+                    <ProfileDetailItem label="Aadhar Number" value={employee.aadhar_number} icon="solar:card-bold" />
                   </Box>
                 </Box>
 
@@ -473,6 +501,11 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                     <ProfileDetailItem label="Country" value={employee.country} icon="solar:earth-bold" />
                     <ProfileDetailItem label="State" value={employee.state} icon="solar:map-point-bold" />
                     <ProfileDetailItem label="City" value={employee.city} icon="solar:map-point-bold" />
+                    {employee.full_address && (
+                      <Box sx={{ gridColumn: { xs: 'span 1', sm: 'span 2', md: 'span 3' } }}>
+                        <ProfileDetailItem label="Full Address" value={employee.full_address} icon="solar:map-point-wave-bold" />
+                      </Box>
+                    )}
                     <ProfileDetailItem label="Permanent Address" value={employee.permanent_address} icon="solar:home-bold" />
                     <ProfileDetailItem label="Current Address" value={employee.current_address} icon="solar:home-bold" />
                   </Box>
@@ -484,10 +517,15 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                 <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
                   <SectionHeader title="Bank & Identification" icon="solar:card-bold" />
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
-                    <ProfileDetailItem label="Bank Name" value={employee.bank_name} icon="solar:buildings-bold" />
-                    <ProfileDetailItem label="Bank Account" value={employee.bank_account} icon="solar:card-bold" />
+                    <ProfileDetailItem
+                      label="Bank Account"
+                      value={bankDetails ? `A/C Number: ${bankDetails.account_number} | Bank: ${bankDetails.bank_name}` : (employee.bank_account || employee.bank_name)}
+                      icon="solar:card-bold"
+                    />
                     <ProfileDetailItem label="PF Number" value={employee.pf_number} icon="solar:document-bold" />
+                    <ProfileDetailItem label="UAN Number" value={employee.uan_number} icon="solar:card-2-bold" />
                     <ProfileDetailItem label="ESI No" value={employee.esi_no} icon="solar:health-bold" />
+                    <ProfileDetailItem label="PAN Number" value={employee.pan_number} icon="solar:card-outline" />
                   </Box>
                 </Box>
 
@@ -575,123 +613,323 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                     </Stack>
                   </Box>
                 </Box>
+
+                <Divider sx={{ borderStyle: 'dashed' }} />
+
+                {/* Documents */}
+                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                  <SectionHeader title="Documents" icon="solar:document-bold" />
+                  <Box display="grid" gap={2}>
+                    {(employee.documents || []).length > 0 ? (
+                      employee.documents.map((doc: any, idx: number) => (
+                        <Box
+                          key={idx}
+                          sx={{
+                            p: 2,
+                            borderRadius: 1.5,
+                            border: (t: any) => `1px solid ${t.palette.divider}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            '&:hover': { bgcolor: 'background.neutral' }
+                          }}
+                        >
+                          <Stack direction="row" spacing={2} alignItems="center">
+                            <Iconify icon={"solar:file-text-bold" as any} width={24} sx={{ color: 'primary.main' }} />
+                            <Box>
+                              <Typography variant="subtitle2">{doc.title}</Typography>
+                              <Typography variant="caption" sx={{ color: 'text.secondary' }}>{doc.description || 'No description'}</Typography>
+                            </Box>
+                          </Stack>
+                          <IconButton
+                            color="primary"
+                            onClick={() => doc.attachment && window.open(doc.attachment)}
+                            disabled={!doc.attachment}
+                          >
+                            <Iconify icon={"solar:download-bold" as any} />
+                          </IconButton>
+                        </Box>
+                      ))
+                    ) : (
+                      <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>No documents available</Typography>
+                    )}
+                  </Box>
+                </Box>
+
+                <Divider sx={{ borderStyle: 'dashed' }} />
+
+                {/* Skill Progression History */}
+                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                  <SectionHeader title="Skill Progression History" icon="solar:star-fall-bold" />
+                  {skillHistory.length > 0 ? (
+                    <TableContainer sx={{ borderRadius: 1.5, border: (t: any) => `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
+                      <Table size="small">
+                        <TableHead sx={{ bgcolor: (t: any) => alpha(t.palette.primary.main, 0.04) }}>
+                          <TableRow>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Date & Time</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Skill Transition</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Changed By</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Reason / Remarks</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {skillHistory.slice(skillPage * skillRowsPerPage, skillPage * skillRowsPerPage + skillRowsPerPage).map((h: any) => (
+                            <TableRow key={h.name} hover>
+                              <TableCell sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                                {h.changed_at ? fDate(h.changed_at, 'DD-MM-YYYY hh:mm A') : '-'}
+                              </TableCell>
+                              <TableCell>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                  <Label variant="soft" color="default" sx={{ fontWeight: 600 }}>
+                                    {h.from_skill
+                                      ? `${h.from_skill}${h.from_skill_level ? ` (${h.from_skill_level})` : ''}`
+                                      : (h.from_skill_level || 'Not Assigned')}
+                                  </Label>
+                                  <Iconify icon={"solar:arrow-right-outline" as any} width={16} sx={{ color: 'text.disabled' }} />
+                                  <Label variant="soft" color="info" sx={{ fontWeight: 700 }}>
+                                    {h.to_skill
+                                      ? `${h.to_skill}${h.to_skill_level ? ` (${h.to_skill_level})` : ''}`
+                                      : (h.to_skill_level || 'Cleared')}
+                                  </Label>
+                                </Box>
+                              </TableCell>
+                              <TableCell sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                                {h.changed_by_name || h.changed_by || '-'}
+                              </TableCell>
+                              <TableCell sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+                                {h.reason || '-'}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <TablePagination
+                        component="div"
+                        count={skillHistory.length}
+                        page={skillPage}
+                        onPageChange={(_, newPage) => setSkillPage(newPage)}
+                        rowsPerPage={skillRowsPerPage}
+                        onRowsPerPageChange={(e) => { setSkillRowsPerPage(parseInt(e.target.value, 10)); setSkillPage(0); }}
+                        rowsPerPageOptions={[5, 10]}
+                      />
+                    </TableContainer>
+                  ) : (
+                    <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>No skill progression history recorded yet.</Typography>
+                  )}
+                </Box>
+
+                <Divider sx={{ borderStyle: 'dashed' }} />
+
+                {/* Salary Revision History */}
+                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                  <SectionHeader title="Salary Revision History" icon="solar:wallet-money-bold" />
+                  {salaryHistory.length > 0 ? (
+                    <TableContainer sx={{ borderRadius: 1.5, border: (t: any) => `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
+                      <Table size="small">
+                        <TableHead sx={{ bgcolor: (t: any) => alpha(t.palette.primary.main, 0.04) }}>
+                          <TableRow>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Effective Date</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>CTC Revision</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Net Salary Revision</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Changed By</TableCell>
+                            <TableCell sx={{ fontWeight: 700, fontSize: '0.8rem', textTransform: 'uppercase', color: 'text.secondary' }}>Reason / Remarks</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {salaryHistory.slice(salaryPage * salaryRowsPerPage, salaryPage * salaryRowsPerPage + salaryRowsPerPage).map((s: any) => (
+                            <TableRow key={s.name} hover>
+                              <TableCell sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                                {s.changed_at ? fDate(s.changed_at, 'DD-MM-YYYY hh:mm A') : '-'}
+                              </TableCell>
+                              <TableCell sx={{ fontWeight: 700 }}>
+                                {hrSettings.currency_symbol}{fNumber(s.previous_ctc || 0, { locale: hrSettings.default_locale })} → {hrSettings.currency_symbol}{fNumber(s.new_ctc || 0, { locale: hrSettings.default_locale })}
+                              </TableCell>
+                              <TableCell sx={{ fontWeight: 700 }}>
+                                {hrSettings.currency_symbol}{fNumber(s.previous_net_salary || 0, { locale: hrSettings.default_locale })} → {hrSettings.currency_symbol}{fNumber(s.new_net_salary || 0, { locale: hrSettings.default_locale })}
+                              </TableCell>
+                              <TableCell sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                                {s.changed_by_name || s.changed_by || '-'}
+                              </TableCell>
+                              <TableCell sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+                                {s.reason || '-'}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <TablePagination
+                        component="div"
+                        count={salaryHistory.length}
+                        page={salaryPage}
+                        onPageChange={(_, newPage) => setSalaryPage(newPage)}
+                        rowsPerPage={salaryRowsPerPage}
+                        onRowsPerPageChange={(e) => { setSalaryRowsPerPage(parseInt(e.target.value, 10)); setSalaryPage(0); }}
+                        rowsPerPageOptions={[5, 10]}
+                      />
+                    </TableContainer>
+                  ) : (
+                    <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>No salary revision history recorded yet.</Typography>
+                  )}
+                </Box>
               </Box>
             )}
 
             {currentTab === 'attendance' && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' } }}>
-                  <SummaryCard label="Total Days" value={stats.attendance.total} icon="solar:calendar-bold" color="info" />
-                  <SummaryCard label="Present" value={stats.attendance.present} icon="solar:check-circle-bold" color="success" />
-                  <SummaryCard label="Absent" value={stats.attendance.absent} icon="solar:close-circle-bold" color="error" />
-                  <SummaryCard label="Working Hours" value={`${stats.attendance.workingHours.toFixed(1)}h`} icon="solar:stopwatch-bold" color="secondary" />
-                </Box>
+              <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {/* Attendance Report Filters */}
+                  <Card sx={{ p: 2, border: (t: any) => `1px solid ${t.palette.divider}`, boxShadow: 'none' }}>
+                    <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} justifyContent="space-between" flexWrap="wrap">
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                        {[
+                          { key: 'today', label: 'Today', from: dayjs(), to: dayjs() },
+                          { key: 'yesterday', label: 'Yesterday', from: dayjs().subtract(1, 'day'), to: dayjs().subtract(1, 'day') },
+                          { key: 'last7', label: 'Last 7 Days', from: dayjs().subtract(6, 'day'), to: dayjs() },
+                          { key: 'thisMonth', label: 'This Month', from: dayjs().startOf('month'), to: dayjs().endOf('month') },
+                          { key: 'lastMonth', label: 'Last Month', from: dayjs().subtract(1, 'month').startOf('month'), to: dayjs().subtract(1, 'month').endOf('month') },
+                        ].map((p) => {
+                          const isActive = Boolean(attFromDate && attToDate && attFromDate.isSame(p.from, 'day') && attToDate.isSame(p.to, 'day'));
+                          return (
+                            <Button
+                              key={p.key}
+                              size="small"
+                              variant={isActive ? 'contained' : 'outlined'}
+                              onClick={() => handleAttDateRangeChange(p.from, p.to)}
+                            >
+                              {p.label}
+                            </Button>
+                          );
+                        })}
+                      </Stack>
 
-                <Card sx={{ border: (t: any) => `1px solid ${t.palette.divider}`, boxShadow: 'none' }}>
-                  <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
-                    <Table size="medium" stickyHeader sx={{ borderCollapse: 'collapse' }}>
-                      <TableHead>
-                        <TableRow sx={{ bgcolor: '#f4f6f8' }}>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Date</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Status</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>In Time</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Out Time</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Working Hours</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {records.attendance.length > 0 ? (
-                          records.attendance
-                            .slice(pgAttendance.page * pgAttendance.rowsPerPage, pgAttendance.page * pgAttendance.rowsPerPage + pgAttendance.rowsPerPage)
-                            .map((att: any) => (
-                              <TableRow key={att.name}>
-                                <TableCell>{fDate(att.attendance_date)}</TableCell>
-                                <TableCell>
-                                  <Label color={(att.status === 'Present' && 'success') || (att.status === 'Absent' && 'error') || 'warning'}>
-                                    {att.status}
-                                  </Label>
-                                </TableCell>
-                                <TableCell>{att.in_time || '-'}</TableCell>
-                                <TableCell>{att.out_time || '-'}</TableCell>
-                                <TableCell>{att.working_hours_display || '-'}</TableCell>
-                              </TableRow>
-                            ))
-                        ) : (
-                          <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}>No attendance records found</TableCell></TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                  <TablePagination
-                    rowsPerPageOptions={[5, 10, 25]}
-                    component="div"
-                    count={records.attendance.length}
-                    rowsPerPage={pgAttendance.rowsPerPage}
-                    page={pgAttendance.page}
-                    onPageChange={(e, newPage) => setPgAttendance({ ...pgAttendance, page: newPage })}
-                    onRowsPerPageChange={(e) => setPgAttendance({ page: 0, rowsPerPage: parseInt(e.target.value, 10) })}
-                  />
-                </Card>
-              </Box>
-            )}
+                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems="center">
+                        <DatePicker
+                          label="From Date"
+                          value={attFromDate}
+                          onChange={(val) => handleAttDateRangeChange(val, attToDate)}
+                          format="DD-MM-YYYY"
+                          slotProps={{ textField: { size: 'small', sx: { width: 155 } } }}
+                        />
+                        <DatePicker
+                          label="To Date"
+                          value={attToDate}
+                          onChange={(val) => handleAttDateRangeChange(attFromDate, val)}
+                          format="DD-MM-YYYY"
+                          slotProps={{ textField: { size: 'small', sx: { width: 155 } } }}
+                        />
+                        <TextField
+                          select
+                          size="small"
+                          label="Status"
+                          value={attStatusFilter}
+                          onChange={(e) => { setAttStatusFilter(e.target.value); setPgAttendance((prev) => ({ ...prev, page: 0 })); }}
+                          sx={{ width: 150 }}
+                        >
+                          {['All', 'Present', 'Absent', 'Half Day', 'Missing', 'Holiday', 'Weekly Off'].map((st) => (
+                            <MenuItem key={st} value={st}>{st}</MenuItem>
+                          ))}
+                        </TextField>
+                      </Stack>
+                    </Stack>
+                  </Card>
 
-            {currentTab === 'timesheets' && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' } }}>
-                  <SummaryCard label="Total Entries" value={stats.timesheets.total} icon="solar:notes-bold" color="info" />
-                  <SummaryCard label="Total Hours" value={`${stats.timesheets.hours.toFixed(1)}h`} icon="solar:clock-circle-bold" color="success" />
-                  <SummaryCard label="Projects" value={stats.timesheets.projects} icon="solar:case-bold" color="warning" />
-                  <SummaryCard label="Activities" value={stats.timesheets.activities} icon="solar:running-bold" color="secondary" />
-                </Box>
+                  {/* Attendance Report Summary Cards */}
+                  <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' } }}>
+                    <SummaryCard label="Total Entries" value={records.attendance.length} icon="solar:calendar-bold" color="info" />
+                    <SummaryCard label="Present" value={records.attendance.filter((d: any) => d.status === 'Present').length} icon="solar:check-circle-bold" color="success" />
+                    <SummaryCard label="Absent" value={records.attendance.filter((d: any) => d.status === 'Absent').length} icon="solar:close-circle-bold" color="error" />
+                    <SummaryCard label="Half Day" value={records.attendance.filter((d: any) => d.status === 'Half Day').length} icon="solar:clock-circle-bold" color="warning" />
+                    <SummaryCard label="Missing" value={records.attendance.filter((d: any) => d.status === 'Missing').length} icon="solar:danger-circle-bold" color="warning" />
+                  </Box>
 
-                <Card sx={{ border: (t: any) => `1px solid ${t.palette.divider}`, boxShadow: 'none' }}>
-                  <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
-                    <Table size="medium" stickyHeader sx={{ borderCollapse: 'collapse' }}>
-                      <TableHead>
-                        <TableRow sx={{ bgcolor: '#f4f6f8' }}>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Date</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Project</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Activity Type</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Hours</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Description</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {records.timesheets.length > 0 ? (
-                          records.timesheets
-                            .slice(pgTimesheets.page * pgTimesheets.rowsPerPage, pgTimesheets.page * pgTimesheets.rowsPerPage + pgTimesheets.rowsPerPage)
-                            .map((ts: any, index: number) => {
-                              const globalIndex = pgTimesheets.page * pgTimesheets.rowsPerPage + index;
-                              const showDate = index === 0 || fDate(ts.timesheet_date) !== fDate(records.timesheets[globalIndex - 1].timesheet_date);
-                              return (
-                                <TableRow key={index}>
-                                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                    {showDate ? fDate(ts.timesheet_date) : ''}
+                  <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: isSystemManager ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)' } }}>
+                    <SummaryCard label="Holiday" value={records.attendance.filter((d: any) => d.status === 'Holiday').length} icon="solar:cup-star-bold" color="info" />
+                    <SummaryCard label="Weekly Off" value={records.attendance.filter((d: any) => d.status === 'Weekly Off').length} icon="solar:calendar-mark-bold" color="info" />
+                    <SummaryCard label="Overtime" value={`${overtimeDisplay} hrs`} icon="solar:stopwatch-bold" color="secondary" />
+                    {isSystemManager && (
+                      <SummaryCard label="Extra Overtime" value={`${extraOvertimeDisplay} hrs`} icon="solar:stopwatch-bold" color="warning" />
+                    )}
+                  </Box>
+
+                  <Card sx={{ border: (t: any) => `1px solid ${t.palette.divider}`, boxShadow: 'none' }}>
+                    <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
+                      <Table size="medium" stickyHeader sx={{ borderCollapse: 'collapse' }}>
+                        <TableHead>
+                          <TableRow sx={{ bgcolor: '#f4f6f8' }}>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Date</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Day</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Shift</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Status</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>In Time</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Out Time</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Working Hours</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Overtime</TableCell>
+                            {isSystemManager && (
+                              <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Extra Overtime</TableCell>
+                            )}
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {attLoading ? (
+                            <TableRow>
+                              <TableCell colSpan={isSystemManager ? 9 : 8} align="center" sx={{ py: 4 }}>
+                                <CircularProgress size={28} />
+                              </TableCell>
+                            </TableRow>
+                          ) : filteredAttendance.length > 0 ? (
+                            filteredAttendance
+                              .slice(pgAttendance.page * pgAttendance.rowsPerPage, pgAttendance.page * pgAttendance.rowsPerPage + pgAttendance.rowsPerPage)
+                              .map((att: any, idx: number) => (
+                                <TableRow key={att.name || `${att.attendance_date}-${idx}`} hover>
+                                  <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                    {att.attendance_date ? fDate(att.attendance_date, 'DD-MM-YYYY') : '-'}
                                   </TableCell>
-                                  <TableCell sx={{ fontWeight: 600 }}>{ts.project || '-'}</TableCell>
-                                  <TableCell>{ts.activity_type || '-'}</TableCell>
-                                  <TableCell sx={{ fontWeight: 800, color: 'primary.main' }}>{ts.hours} hrs</TableCell>
-                                  <TableCell sx={{ maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ts.description || '-'}</TableCell>
+                                  <TableCell>{att.attendance_date ? dayjs(att.attendance_date).format('ddd') : '-'}</TableCell>
+                                  <TableCell>{att.shift || '-'}</TableCell>
+                                  <TableCell>
+                                    <Label
+                                      variant="soft"
+                                      color={
+                                        (att.status === 'Present' && 'success') ||
+                                        (att.status === 'Absent' && 'error') ||
+                                        ((att.status === 'Holiday' || att.status === 'Weekly Off') && 'info') ||
+                                        'warning'
+                                      }
+                                    >
+                                      {att.status || '-'}
+                                    </Label>
+                                  </TableCell>
+                                  <TableCell>{formatReportTime(att.in_time)}</TableCell>
+                                  <TableCell>{formatReportTime(att.out_time)}</TableCell>
+                                  <TableCell>{att.working_hours_display || '-'}</TableCell>
+                                  <TableCell>{att.official_overtime && att.official_overtime !== '0:00' ? att.official_overtime : '-'}</TableCell>
+                                  {isSystemManager && (
+                                    <TableCell>{att.unofficial_overtime && att.unofficial_overtime !== '0:00' ? att.unofficial_overtime : '-'}</TableCell>
+                                  )}
                                 </TableRow>
-                              );
-                            })
-                        ) : (
-                          <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}>No timesheets found</TableCell></TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                  <TablePagination
-                    rowsPerPageOptions={[5, 10, 25]}
-                    component="div"
-                    count={records.timesheets.length}
-                    rowsPerPage={pgTimesheets.rowsPerPage}
-                    page={pgTimesheets.page}
-                    onPageChange={(e, newPage) => setPgTimesheets({ ...pgTimesheets, page: newPage })}
-                    onRowsPerPageChange={(e) => setPgTimesheets({ page: 0, rowsPerPage: parseInt(e.target.value, 10) })}
-                  />
-                </Card>
-              </Box>
+                              ))
+                          ) : (
+                            <TableRow>
+                              <TableCell colSpan={isSystemManager ? 9 : 8} align="center" sx={{ py: 3 }}>
+                                No attendance records found
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                    <TablePagination
+                      rowsPerPageOptions={[5, 10, 25]}
+                      component="div"
+                      count={filteredAttendance.length}
+                      rowsPerPage={pgAttendance.rowsPerPage}
+                      page={pgAttendance.page}
+                      onPageChange={(e, newPage) => setPgAttendance({ ...pgAttendance, page: newPage })}
+                      onRowsPerPageChange={(e) => setPgAttendance({ page: 0, rowsPerPage: parseInt(e.target.value, 10) })}
+                    />
+                  </Card>
+                </Box>
+              </LocalizationProvider>
             )}
 
             {currentTab === 'leaves' && (
@@ -871,63 +1109,6 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                     page={pgSalaries.page}
                     onPageChange={(e, newPage) => setPgSalaries({ ...pgSalaries, page: newPage })}
                     onRowsPerPageChange={(e) => setPgSalaries({ page: 0, rowsPerPage: parseInt(e.target.value, 10) })}
-                  />
-                </Card>
-              </Box>
-            )}
-
-            {currentTab === 'dailylog' && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(2, 1fr)' } }}>
-                  <SummaryCard label="Total Logs" value={stats.dailylogs.total} icon="solar:history-bold" color="info" />
-                  <SummaryCard label="Total Work Hours" value={`${stats.dailylogs.totalHours.toFixed(1)}h`} icon="solar:clock-circle-bold" color="warning" />
-                </Box>
-
-                <Card sx={{ border: (t: any) => `1px solid ${t.palette.divider}`, boxShadow: 'none' }}>
-                  <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
-                    <Table size="medium" stickyHeader sx={{ borderCollapse: 'collapse' }}>
-                      <TableHead>
-                        <TableRow sx={{ bgcolor: '#f4f6f8' }}>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Date</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Login</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Logout</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Work Hours</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Break Hours</TableCell>
-                          <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Status</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {records.dailylogs.length > 0 ? (
-                          records.dailylogs
-                            .slice(pgDailyLogs.page * pgDailyLogs.rowsPerPage, pgDailyLogs.page * pgDailyLogs.rowsPerPage + pgDailyLogs.rowsPerPage)
-                            .map((log: any) => (
-                              <TableRow key={log.name}>
-                                <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fDate(log.login_date)}</TableCell>
-                                <TableCell>{log.login_time ? dayjs(log.login_time).format('HH:mm:ss') : '--:--'}</TableCell>
-                                <TableCell>{log.logout_time ? dayjs(log.logout_time).format('HH:mm:ss') : '--:--'}</TableCell>
-                                <TableCell sx={{ fontWeight: 700, color: 'primary.main' }}>{log.total_work_hours?.toFixed(2) || '0.00'}h</TableCell>
-                                <TableCell>{log.total_break_hours?.toFixed(2) || '0.00'}h</TableCell>
-                                <TableCell>
-                                  <Label color={log.status === 'Active' ? 'success' : 'error'} variant="soft">
-                                    {log.status}
-                                  </Label>
-                                </TableCell>
-                              </TableRow>
-                            ))
-                        ) : (
-                          <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}>No daily logs found</TableCell></TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                  <TablePagination
-                    rowsPerPageOptions={[5, 10, 25]}
-                    component="div"
-                    count={records.dailylogs.length}
-                    rowsPerPage={pgDailyLogs.rowsPerPage}
-                    page={pgDailyLogs.page}
-                    onPageChange={(e, newPage) => setPgDailyLogs({ ...pgDailyLogs, page: newPage })}
-                    onRowsPerPageChange={(e) => setPgDailyLogs({ page: 0, rowsPerPage: parseInt(e.target.value, 10) })}
                   />
                 </Card>
               </Box>

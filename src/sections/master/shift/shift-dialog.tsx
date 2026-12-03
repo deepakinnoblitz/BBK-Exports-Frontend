@@ -36,9 +36,11 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
-export function ShiftDialog({ open, onClose, onSuccess, id }: Props) {
+export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [shiftName, setShiftName] = useState('');
     const [startTime, setStartTime] = useState<Dayjs | null>(null);
     const [endTime, setEndTime] = useState<Dayjs | null>(null);
@@ -89,7 +91,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setShiftName('');
+                    setShiftName(initialName || '');
                     setStartTime(null);
                     setEndTime(null);
                     setLunchHours(null);
@@ -105,7 +107,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id }: Props) {
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleSubmit = async () => {
         const trimmedName = shiftName.trim();
@@ -154,7 +156,8 @@ export function ShiftDialog({ open, onClose, onSuccess, id }: Props) {
                     description: description.trim(),
                 };
 
-                await createShift(data);
+                const created = await createShift(data);
+                onCreated?.(created?.name || trimmedName);
             }
 
             onSuccess();

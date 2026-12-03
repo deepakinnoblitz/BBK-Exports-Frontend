@@ -29,9 +29,11 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
-export function LineOrderDialog({ open, onClose, onSuccess, id }: Props) {
+export function LineOrderDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [lineName, setLineName] = useState('');
     const [status, setStatus] = useState('Active');
     const [description, setDescription] = useState('');
@@ -61,7 +63,7 @@ export function LineOrderDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setLineName('');
+                    setLineName(initialName || '');
                     setStatus('Active');
                     setDescription('');
                 }
@@ -70,7 +72,7 @@ export function LineOrderDialog({ open, onClose, onSuccess, id }: Props) {
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleSubmit = async () => {
         if (!lineName.trim()) {
@@ -100,7 +102,8 @@ export function LineOrderDialog({ open, onClose, onSuccess, id }: Props) {
             if (currentId) {
                 await updateLineOrder(currentId, data);
             } else {
-                await createLineOrder(data);
+                const created = await createLineOrder(data);
+                onCreated?.(created?.name || trimmedLineName);
             }
 
             onSuccess();

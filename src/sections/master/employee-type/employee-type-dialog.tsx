@@ -33,6 +33,8 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
 export const EMPLOYEE_TYPE_OPTIONS = [
@@ -51,7 +53,7 @@ export const STAFF_CATEGORY_OPTIONS = [
     'Non CTC',
 ];
 
-export function EmployeeTypeDialog({ open, onClose, onSuccess, id }: Props) {
+export function EmployeeTypeDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [employeeType, setEmployeeType] = useState('Staff');
     const [categoryType, setCategoryType] = useState('CTC');
     const [description, setDescription] = useState('');
@@ -108,8 +110,11 @@ export function EmployeeTypeDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setEmployeeType('Staff');
-                    setCategoryType('CTC');
+                    const matchedOpt = initialName
+                        ? EMPLOYEE_TYPE_OPTIONS.find((opt) => opt.toLowerCase() === initialName.trim().toLowerCase())
+                        : undefined;
+                    setEmployeeType(matchedOpt || 'Staff');
+                    setCategoryType(!matchedOpt || matchedOpt === 'Staff' ? 'CTC' : 'General');
                     setDescription('');
                 }
                 setError('');
@@ -117,7 +122,7 @@ export function EmployeeTypeDialog({ open, onClose, onSuccess, id }: Props) {
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleEmployeeTypeChange = (newType: string) => {
         setEmployeeType(newType);
@@ -170,7 +175,8 @@ export function EmployeeTypeDialog({ open, onClose, onSuccess, id }: Props) {
                     category_type: isStaff ? categoryType : 'General',
                     description: description.trim(),
                 };
-                await createEmployeeType(data);
+                const created = await createEmployeeType(data);
+                onCreated?.(created?.name || finalName);
             }
 
             onSuccess();

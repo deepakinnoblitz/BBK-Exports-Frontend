@@ -32,9 +32,11 @@ type Props = {
   onClose: () => void;
   onSuccess: () => void;
   id?: string | null;
+  initialName?: string;
+  onCreated?: (createdName: string) => void;
 };
 
-export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
+export function SkillDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
   const [skillName, setSkillName] = useState('');
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [description, setDescription] = useState('');
@@ -68,7 +70,7 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
             setLoading(false);
           }
         } else {
-          setSkillName('');
+          setSkillName(initialName || '');
           setStatus('Active');
           setDescription('');
           setLevels([]);
@@ -78,7 +80,7 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
     };
 
     fetchData();
-  }, [open, id]);
+  }, [open, id, initialName]);
 
   const handleSubmit = async () => {
     const trimmedSkillName = skillName.trim();
@@ -129,7 +131,8 @@ export function SkillDialog({ open, onClose, onSuccess, id }: Props) {
       if (currentId) {
         await updateSkill(currentId, data);
       } else {
-        await createSkill(data);
+        const created = await createSkill(data);
+        onCreated?.(created?.name || trimmedSkillName);
       }
 
       onSuccess();
