@@ -119,7 +119,8 @@ export function AssetAssignmentImportDialog({ open, onClose, onRefresh }: Props)
                     return (
                         label === header ||
                         fieldname === header ||
-                        fieldnameSpaced === header
+                        fieldnameSpaced === header ||
+                        (fieldname === 'asset' && header === 'asset id')
                     );
                 });
                 initialMapping[index] = field ? field.fieldname : "Don't Import";
