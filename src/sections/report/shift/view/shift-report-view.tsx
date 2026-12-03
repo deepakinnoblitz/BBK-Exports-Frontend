@@ -68,7 +68,14 @@ const SHIFT_PALETTE: Record<string, { bg: string; color: string; dot: string }> 
   'General Shift': { bg: 'rgba(14, 165, 233, 0.12)', color: '#0369a1', dot: '#0ea5e9' },
 };
 
-function getShiftColors(shiftName: string) {
+function getShiftColors(shiftName: string, status?: string) {
+  const s = (status || '').toLowerCase();
+  if (s === 'holiday') {
+    return { bg: 'rgba(244, 63, 94, 0.12)', color: '#be123c', dot: '#f43f5e' };
+  }
+  if (s === 'weekly off') {
+    return { bg: 'rgba(139, 92, 246, 0.12)', color: '#6d28d9', dot: '#8b5cf6' };
+  }
   const match = Object.keys(SHIFT_PALETTE).find((k) =>
     (shiftName || '').toLowerCase().includes(k.toLowerCase().replace(' shift', ''))
   );
@@ -587,7 +594,12 @@ export function ShiftReportView() {
           };
           dates.forEach((d) => {
             const rec = getShiftRecord(emp.id, d);
-            rowValues[d.format('YYYY-MM-DD')] = rec?.shift_name || rec?.status || '---';
+            rowValues[d.format('YYYY-MM-DD')] =
+              rec?.status === 'Holiday'
+                ? 'Holiday'
+                : rec?.status === 'Weekly Off'
+                ? 'Weekly Off'
+                : rec?.shift_name || rec?.status || '---';
           });
           sheet.addRow(rowValues);
         });
@@ -731,17 +743,18 @@ export function ShiftReportView() {
     }
   };
 
-  // Stat summary items based on changed shift assignments
+  // Stat summary items based on the active view's dataset
   const summaryCounts = useMemo(() => {
-    const total = listViewData.length;
-    const active = listViewData.filter((r) => r.status === 'Active').length;
-    const off = listViewData.filter((r) => r.status === 'Weekly Off').length;
-    const holiday = listViewData.filter((r) => r.status === 'Holiday').length;
-    const rotations = listViewData.filter((r) => r.source === 'ROTATION').length;
-    const overrides = listViewData.filter((r) => r.source === 'ROSTER').length;
+    const sourceData = currentView === 'list' ? listViewData : reportData;
+    const total = sourceData.length;
+    const active = sourceData.filter((r) => r.status === 'Active').length;
+    const off = sourceData.filter((r) => r.status === 'Weekly Off').length;
+    const holiday = sourceData.filter((r) => r.status === 'Holiday').length;
+    const rotations = sourceData.filter((r) => r.source === 'ROTATION').length;
+    const overrides = sourceData.filter((r) => r.source === 'ROSTER').length;
 
     return { total, active, off, holiday, rotations, overrides };
-  }, [listViewData]);
+  }, [currentView, listViewData, reportData]);
 
   return (
     <DashboardContent maxWidth={false} sx={{ mt: 2 }}>
@@ -1496,8 +1509,15 @@ export function ShiftReportView() {
 
                             {dates.map((d) => {
                               const rec = getShiftRecord(emp.id, d);
+                              const isHoliday = rec?.status === 'Holiday';
+                              const isWeeklyOff = rec?.status === 'Weekly Off';
                               const shiftName = rec?.shift_name || rec?.shift || '';
-                              const colors = getShiftColors(shiftName);
+                              const displayTitle = isHoliday
+                                ? 'Holiday'
+                                : isWeeklyOff
+                                ? 'Weekly Off'
+                                : shiftName;
+                              const colors = getShiftColors(shiftName, rec?.status);
                               const isSun = d.day() === 0;
 
                               return (
@@ -1521,11 +1541,13 @@ export function ShiftReportView() {
                                       title={
                                         <Box sx={{ p: 0.5 }}>
                                           <Typography variant="caption" sx={{ fontWeight: 800, display: 'block' }}>
-                                            {shiftName}
+                                            {displayTitle}
                                           </Typography>
-                                          <Typography variant="caption" sx={{ display: 'block' }}>
-                                            {rec.shift_timing}
-                                          </Typography>
+                                          {!isHoliday && !isWeeklyOff && rec.shift_timing && (
+                                            <Typography variant="caption" sx={{ display: 'block' }}>
+                                              {rec.shift_timing}
+                                            </Typography>
+                                          )}
                                           <Typography variant="caption" sx={{ color: 'primary.light' }}>
                                             Source: {rec.source}
                                           </Typography>
@@ -1550,7 +1572,11 @@ export function ShiftReportView() {
                                           margin: '0 auto',
                                         }}
                                       >
-                                        {shiftName.replace(' Shift', '') || rec.status}
+                                        {isHoliday
+                                          ? 'Holiday'
+                                          : isWeeklyOff
+                                          ? 'Weekly Off'
+                                          : shiftName.replace(' Shift', '') || rec.status}
                                       </Box>
                                     </Tooltip>
                                   ) : (

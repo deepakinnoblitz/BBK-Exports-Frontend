@@ -164,8 +164,8 @@ export function ShiftRosterCalendarView({
 
   // Calendar dates
   const [currentDate, setCurrentDate] = useState<dayjs.Dayjs>(dayjs());
-  const startDate = currentDate.startOf('month').subtract(14, 'day').format('YYYY-MM-DD');
-  const endDate = currentDate.endOf('month').add(14, 'day').format('YYYY-MM-DD');
+  const startDate = currentDate.startOf('month').format('YYYY-MM-DD');
+  const endDate = currentDate.endOf('month').format('YYYY-MM-DD');
 
   // Quick dialog state
   const [openDialog, setOpenDialog] = useState(false);
@@ -1044,6 +1044,7 @@ export function ShiftRosterCalendarView({
               ref={calendarRef}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
               initialView={activeView}
+              showNonCurrentDates={false}
               headerToolbar={false}
               selectable={canCreate}
               selectMirror

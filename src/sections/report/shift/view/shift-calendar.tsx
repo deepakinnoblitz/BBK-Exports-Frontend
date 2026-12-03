@@ -98,7 +98,13 @@ export function ShiftCalendar({ reportData, employee, fromDate, toDate, onEventC
   const calendarEvents = reportData.map((row, index) => {
     const start = row.shift_date ? dayjs(row.shift_date).toDate() : new Date();
     const end = row.shift_date ? dayjs(row.shift_date).toDate() : new Date();
-    const shiftDisplayName = row.shift_name || row.shift || (row.status === 'Weekly Off' ? 'Weekly Off' : 'Shift');
+    const isHoliday = row.status === 'Holiday';
+    const isWeeklyOff = row.status === 'Weekly Off';
+    const shiftDisplayName = isHoliday
+      ? 'Holiday'
+      : isWeeklyOff
+      ? 'Weekly Off'
+      : row.shift_name || row.shift || 'Shift';
 
     return {
       id: row.name || `shift_${index}`,
@@ -107,8 +113,8 @@ export function ShiftCalendar({ reportData, employee, fromDate, toDate, onEventC
       end,
       allDay: true,
       extendedProps: {
-        shiftName: row.shift_name || row.shift,
-        timing: row.shift_timing || '',
+        shiftName: shiftDisplayName,
+        timing: isHoliday || isWeeklyOff ? '' : (row.shift_timing || ''),
         status: row.status,
         source: row.source,
         assignmentType: row.assignment_type,
