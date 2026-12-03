@@ -25,9 +25,11 @@ type Props = {
     onClose: () => void;
     onSuccess: () => void | Promise<void>;
     id?: string | null;
+    initialName?: string;
+    onCreated?: (createdName: string) => void;
 };
 
-export function BloodGroupDialog({ open, onClose, onSuccess, id }: Props) {
+export function BloodGroupDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
     const [bloodGroup, setBloodGroup] = useState('');
 
     const [loading, setLoading] = useState(false);
@@ -53,14 +55,14 @@ export function BloodGroupDialog({ open, onClose, onSuccess, id }: Props) {
                         setLoading(false);
                     }
                 } else {
-                    setBloodGroup('');
+                    setBloodGroup(initialName || '');
                 }
                 setError('');
             }
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, initialName]);
 
     const handleSubmit = async () => {
         if (!bloodGroup.trim()) {
@@ -80,7 +82,8 @@ export function BloodGroupDialog({ open, onClose, onSuccess, id }: Props) {
             if (id) {
                 await updateBloodGroup(id, data);
             } else {
-                await createBloodGroup(data);
+                const created = await createBloodGroup(data);
+                onCreated?.(created?.name || bloodGroup.trim());
             }
 
             await onSuccess();
