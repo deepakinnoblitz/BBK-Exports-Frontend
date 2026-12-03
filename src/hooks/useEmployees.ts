@@ -20,7 +20,8 @@ export function useEmployees(
     filterEmployeeType?: string,
     filterProductionType?: string,
     filterSkill?: string,
-    filterLine?: string
+    filterLine?: string,
+    filterShift?: string
 ) {
     const [data, setData] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
@@ -111,6 +112,11 @@ export function useEmployees(
                 filters.push(['Employee', 'line_order', '=', filterLine]);
             }
 
+            // Add shift filter
+            if (filterShift && filterShift !== 'all') {
+                filters.push(['Employee', 'shift', '=', filterShift]);
+            }
+
             const result = await fetchEmployees({
                 page,
                 page_size: pageSize,
@@ -127,7 +133,7 @@ export function useEmployees(
         } finally {
             setLoading(false);
         }
-    }, [page, pageSize, search, orderBy, order, filterDepartment, filterDesignation, filterStatus, filterCountry, filterState, filterCity, joiningDateFrom, joiningDateTo, filterEmployee, filterEmployeeType, filterProductionType, filterSkill, filterLine]);
+    }, [page, pageSize, search, orderBy, order, filterDepartment, filterDesignation, filterStatus, filterCountry, filterState, filterCity, joiningDateFrom, joiningDateTo, filterEmployee, filterEmployeeType, filterProductionType, filterSkill, filterLine, filterShift]);
 
     useEffect(() => {
         refetch();
