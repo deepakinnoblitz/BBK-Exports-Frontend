@@ -452,6 +452,7 @@ export const UserView = forwardRef(
               setOpenDelete(false);
             }
           }}
+          isLoading={isDeleting}
           title="Delete User"
           content="Are you sure you want to delete this user?"
           action={

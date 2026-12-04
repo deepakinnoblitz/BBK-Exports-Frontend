@@ -16,6 +16,7 @@ import TableBody from '@mui/material/TableBody';
 import TextField from '@mui/material/TextField';
 import TableCell from '@mui/material/TableCell';
 import Typography from '@mui/material/Typography';
+import LoadingButton from '@mui/lab/LoadingButton';
 import DialogTitle from '@mui/material/DialogTitle';
 import Autocomplete from '@mui/material/Autocomplete';
 import DialogContent from '@mui/material/DialogContent';
@@ -107,6 +108,7 @@ export function AttendanceView() {
 
     // Alert & Dialog State
     const [confirmDelete, setConfirmDelete] = useState<{ open: boolean, id: string | null }>({ open: false, id: null });
+    const [deleting, setDeleting] = useState(false);
     const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
     const [bulkDeleting, setBulkDeleting] = useState(false);
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' | 'warning' }>({
@@ -558,15 +560,18 @@ export function AttendanceView() {
 
     const handleConfirmDelete = async () => {
         if (!confirmDelete.id) return;
+        setDeleting(true);
         try {
             await deleteAttendance(confirmDelete.id);
             setSnackbar({ open: true, message: 'Attendance record deleted successfully', severity: 'success' });
             await refetch();
+            setConfirmDelete({ open: false, id: null });
         } catch (e: any) {
             console.error(e);
             setSnackbar({ open: true, message: e.message || 'Failed to delete record', severity: 'error' });
-        } finally {
             setConfirmDelete({ open: false, id: null });
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -1517,26 +1522,39 @@ export function AttendanceView() {
 
             <ConfirmDialog
                 open={confirmDelete.open}
-                onClose={() => setConfirmDelete({ open: false, id: null })}
+                onClose={() => { if (!deleting) setConfirmDelete({ open: false, id: null }); }}
+                isLoading={deleting}
                 title="Confirm Delete"
                 content="Are you sure you want to delete this attendance record?"
                 action={
-                    <Button onClick={handleConfirmDelete} color="error" variant="contained" sx={{ borderRadius: 1.5, minWidth: 100 }}>
+                    <LoadingButton
+                        onClick={handleConfirmDelete}
+                        loading={deleting}
+                        color="error"
+                        variant="contained"
+                        sx={{ borderRadius: 1.5, minWidth: 100 }}
+                    >
                         Delete
-                    </Button>
+                    </LoadingButton>
                 }
             />
 
             <ConfirmDialog
                 open={confirmBulkDelete}
-                onClose={() => setConfirmBulkDelete(false)}
+                onClose={() => { if (!bulkDeleting) setConfirmBulkDelete(false); }}
                 title="Confirm Bulk Delete"
                 content={`Are you sure you want to delete ${selected.length} selected attendance record(s)?`}
                 isLoading={bulkDeleting}
                 action={
-                    <Button onClick={handleBulkDelete} color="error" variant="contained" disabled={bulkDeleting} sx={{ borderRadius: 1.5, minWidth: 100 }}>
-                        {bulkDeleting ? 'Deleting...' : 'Delete'}
-                    </Button>
+                    <LoadingButton
+                        onClick={handleBulkDelete}
+                        loading={bulkDeleting}
+                        color="error"
+                        variant="contained"
+                        sx={{ borderRadius: 1.5, minWidth: 100 }}
+                    >
+                        Delete
+                    </LoadingButton>
                 }
             />
 

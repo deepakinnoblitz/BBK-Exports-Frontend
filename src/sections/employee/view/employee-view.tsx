@@ -283,7 +283,8 @@ export function EmployeeView() {
     const { user } = useAuth();
     const hasCustomPerms = user?.permissions?.custom_permissions_assigned && user?.permissions?.actions?.employee;
     const canCreateEmployee = hasCustomPerms && user?.permissions?.actions?.employee ? !!user?.permissions?.actions?.employee?.create : true;
-    const canImportEmployee = hasCustomPerms && user?.permissions?.actions?.employee ? !!user?.permissions?.actions?.employee?.import : true;
+    const empActionPerms = user?.permissions?.actions?.employee_list || user?.permissions?.actions?.employee;
+    const canImportEmployee = hasCustomPerms && empActionPerms ? !!empActionPerms.import : true;
     const [openImport, setOpenImport] = useState(false);
 
     // Department Create Dialog State
