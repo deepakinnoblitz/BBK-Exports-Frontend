@@ -34,7 +34,7 @@ import { fNumber } from 'src/utils/format-number';
 import { DashboardContent } from 'src/layouts/dashboard';
 import { COMMON_COLORS, COMMON_BUTTON_STYLES } from 'src/theme';
 import { getHRSettings, fetchSalaryComponents } from 'src/api/hr-management';
-import { saveSalarySlip, getSalarySlipWithDetails } from 'src/api/salary-slips';
+import { saveSalarySlip, getSalarySlipWithDetails, recalculateSalarySlipEdit } from 'src/api/salary-slips';
 
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -58,6 +58,7 @@ export function SalarySlipEditView({ id: propId }: Props) {
 
     const [loading, setLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [isRecalculating, setIsRecalculating] = useState(false);
     const [formData, setFormData] = useState<any>(null);
 
     const [hrSettings, setHRSettings] = useState<any>({
@@ -462,6 +463,15 @@ export function SalarySlipEditView({ id: propId }: Props) {
         const totalDeductions = round(deductionsTotal);
         const netPay = round(finalGrossPay - totalDeductions);
 
+        const empPf = getNum(data.employer_pf);
+        const pfAdmin = getNum(data.pf_admin_charges);
+        const edli = getNum(data.edli_charges);
+        const empEsi = getNum(data.employer_esi);
+        const empLwf = getNum(data.employer_lwf);
+        const totalEmployerContrib = empPf + pfAdmin + edli + empEsi + empLwf;
+        const earnedCtc = finalGrossPay + totalEmployerContrib;
+        const totalMonthlyCtc = earnedCtc + getNum(data.tea_expenses) + getNum(data.lunch_expenses) + getNum(data.bonus_provision) + getNum(data.el_provision);
+
         return {
             ...data,
             earnings: finalEarnings,
@@ -475,8 +485,97 @@ export function SalarySlipEditView({ id: propId }: Props) {
             ot_amount: otAmount.toFixed(2),
             attendance_bonus: attendanceBonus.toFixed(2),
             pt_amount: ptAmount.toFixed(2),
+            total_employer_contribution: totalEmployerContrib,
+            earned_ctc: earnedCtc,
+            total_monthly_ctc: totalMonthlyCtc,
+            total_ctc: totalMonthlyCtc,
             isManualLop,
         };
+    }
+
+    async function handleRecalculateEdit() {
+        if (!formData.employee || !formData.pay_period_start || !formData.pay_period_end) {
+            setSnackbar({ open: true, message: 'Missing employee or pay period dates for recalculation.', severity: 'error' });
+            return;
+        }
+        try {
+            setIsRecalculating(true);
+            const res = await recalculateSalarySlipEdit({
+                employee: formData.employee,
+                start_date: formData.pay_period_start,
+                end_date: formData.pay_period_end,
+                earnings: formData.earnings || [],
+                deductions: formData.deductions || [],
+                attendance_overrides: {
+                    total_working_days: Number(formData.total_working_days) || 0,
+                    no_of_days_worked: Number(formData.holiday_working_days) || 0,
+                    no_of_present_days: Number(formData.actual_present_days) || 0,
+                    physical_attendance_days: Number(formData.physical_attendance_days) || 0,
+                    no_of_absent: Number(formData.no_of_absent) || 0,
+                    no_of_half_day: Number(formData.half_day_count) || 0,
+                    no_of_unpaid_leave: Number(formData.unpaid_leave_days) || 0,
+                    no_of_paid_leave: Number(formData.no_of_paid_leave) || 0,
+                    lop_days: Number(formData.lop_days) || 0,
+                    total_overtime_hours: Number(formData.ot_hours ?? formData.total_overtime_hours) || 0,
+                },
+            });
+            if (res) {
+                const newEarnings = (res.earnings || []).map((e: any) => ({
+                    ...e,
+                    amount: parseFloat(e.amount || 0).toFixed(2),
+                    standard_amount: parseFloat(e.standard_amount ?? 0).toFixed(2),
+                    isManual: false,
+                }));
+                const newDeductions = (res.deductions || []).map((d: any) => ({
+                    ...d,
+                    amount: parseFloat(d.amount || 0).toFixed(2),
+                    standard_amount: parseFloat(d.standard_amount ?? 0).toFixed(2),
+                    isManual: false,
+                }));
+                setFormData((prev: any) => ({
+                    ...prev,
+                    earnings: newEarnings,
+                    deductions: newDeductions,
+                    gross_pay: parseFloat(res.gross_pay || 0).toFixed(2),
+                    grand_gross_pay: parseFloat(res.grand_gross_pay || res.gross_pay || 0).toFixed(2),
+                    lop: parseFloat(res.lop_amount || 0).toFixed(2),
+                    total_deduction: parseFloat(res.total_deductions || 0).toFixed(2),
+                    net_pay: parseFloat(res.grand_net_pay || 0).toFixed(2),
+                    grand_net_pay: parseFloat(res.grand_net_pay || 0).toFixed(2),
+                    ot_amount: parseFloat(res.ot_amount || 0).toFixed(2),
+                    pt_amount: parseFloat(res.pt_amount || 0).toFixed(2),
+                    employer_pf: res.employer_pf ?? 0,
+                    pf_admin_charges: res.pf_admin_charges ?? 0,
+                    edli_charges: res.edli_charges ?? 0,
+                    employer_esi: res.employer_esi ?? 0,
+                    employer_lwf: res.employer_lwf ?? 0,
+                    total_employer_contribution: res.total_employer_contribution ?? 0,
+                    bonus_provision: res.bonus_provision ?? 0,
+                    el_provision: res.el_provision ?? 0,
+                    tea_expenses: res.tea_expenses ?? 0,
+                    lunch_expenses: res.lunch_expenses ?? 0,
+                    lunch_rate: res.lunch_rate ?? prev.lunch_rate,
+                    lunch_count: res.lunch_count ?? prev.lunch_count,
+                    canteen_meals_count: res.canteen_meals_count ?? prev.canteen_meals_count,
+                    earned_ctc: res.earned_ctc ?? 0,
+                    total_monthly_ctc: res.total_monthly_ctc ?? 0,
+                    total_ctc: res.total_ctc ?? res.total_monthly_ctc ?? 0,
+                    employer_pf_rate: res.employer_pf_rate ?? prev.employer_pf_rate,
+                    pf_admin_rate: res.pf_admin_rate ?? prev.pf_admin_rate,
+                    edli_rate: res.edli_rate ?? prev.edli_rate,
+                    employer_esi_rate: res.employer_esi_rate ?? prev.employer_esi_rate,
+                    bonus_provision_rate: res.bonus_provision_rate ?? prev.bonus_provision_rate,
+                    el_provision_days_per_year: res.el_provision_days_per_year ?? prev.el_provision_days_per_year,
+                    isManualLop: false,
+                }));
+                setSnackbar({ open: true, message: 'Recalculated Standard Components, Deductions, CTC, Gross & Net Pay.', severity: 'success' });
+            }
+        } catch (error: any) {
+            console.error('Failed to recalculate salary slip:', error);
+            setSnackbar({ open: true, message: error.message || 'Failed to recalculate salary slip', severity: 'error' });
+        } finally {
+            setIsRecalculating(false);
+        }
     }
 
     function handleInputChange(field: string, value: any) {
@@ -485,18 +584,24 @@ export function SalarySlipEditView({ id: propId }: Props) {
 
             const getNum = (v: any) => parseFloat(v) || 0;
             const numValue = getNum(value);
-            const totalPeriod = getNum(updated.total_days_in_period);
+            const fallbackDaysWorked = Math.max(0, (getNum(updated.total_days_in_period) || 30) - getNum(updated.holiday_count));
+            const daysWorked = updated.holiday_working_days !== undefined && updated.holiday_working_days !== null && updated.holiday_working_days !== ''
+                ? getNum(updated.holiday_working_days)
+                : (fallbackDaysWorked > 0 ? fallbackDaysWorked : getNum(updated.total_working_days));
 
             // Smart linking logic
             if (field === 'actual_present_days') {
-                updated.lop_days = Math.max(0, totalPeriod - numValue);
+                updated.lop_days = Math.max(0, daysWorked - numValue);
                 updated.half_day_count = numValue % 1 === 0.5 ? 1 : 0;
                 updated.isManualLop = false;
             } else if (field === 'lop_days') {
-                updated.actual_present_days = Math.max(0, totalPeriod - numValue);
+                updated.actual_present_days = Math.max(0, daysWorked - numValue);
+                updated.isManualLop = false;
+            } else if (field === 'holiday_working_days') {
+                updated.actual_present_days = Math.max(0, numValue - getNum(updated.lop_days));
                 updated.isManualLop = false;
             } else if (field === 'total_days_in_period') {
-                updated.lop_days = Math.max(0, numValue - getNum(updated.actual_present_days));
+                updated.lop_days = Math.max(0, daysWorked - getNum(updated.actual_present_days));
                 updated.isManualLop = false;
             } else if (field === 'lop') {
                 updated.isManualLop = true;
@@ -735,7 +840,7 @@ export function SalarySlipEditView({ id: propId }: Props) {
     async function handleSave() {
         try {
             setIsSaving(true);
-            await saveSalarySlip(formData);
+            await saveSalarySlip({ ...formData, is_edited: 1 });
             setSnackbar({ open: true, message: 'Salary Slip updated successfully', severity: 'success' });
             setTimeout(() => {
                 router.push(`/salary-slips/${id}`);
@@ -835,6 +940,7 @@ export function SalarySlipEditView({ id: propId }: Props) {
                 <InfoRow label="Father / Husband Name" value={formData.father_husband_name || '-'} />
 
                 <SubHeader title="Job Details" />
+                <InfoRow label="Employee Type" value={formData.employee_type || '-'} />
                 <InfoRow label="Department" value={formData.department || '-'} />
                 <InfoRow label="Designation" value={formData.designation || '-'} />
                 <InfoRow label="Date of Joining" value={formatDate(formData.date_of_joining)} />
@@ -857,7 +963,20 @@ export function SalarySlipEditView({ id: propId }: Props) {
     // ── Attendance Summary (Exact Dialog UI) ──────────────────────────────────
     const renderAttendanceSummary = (
         <Box sx={{ mb: 4 }}>
-            <SectionHeader title="Attendance Summary" icon={'solar:calendar-date-bold' as any} color="warning.main" />
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+                <SectionHeader title="Attendance & Overtime Summary" icon={'solar:calendar-date-bold' as any} color="warning.main" />
+                <LoadingButton
+                    variant="contained"
+                    color="primary"
+                    size="small"
+                    loading={isRecalculating}
+                    onClick={handleRecalculateEdit}
+                    startIcon={<Iconify icon={"solar:refresh-circle-bold" as any} width={18} />}
+                    sx={{ borderRadius: 1.5, fontWeight: 700 }}
+                >
+                    Recalculate
+                </LoadingButton>
+            </Box>
             <Box
                 sx={{
                     p: 2.5,
@@ -879,12 +998,36 @@ export function SalarySlipEditView({ id: propId }: Props) {
                         label="Working Days"
                         value={formData.total_working_days}
                         onChange={(val) => handleInputChange('total_working_days', val)}
+                        readOnly
                     />
                     <SleekEditRow
                         label="Days Worked"
                         value={formData.holiday_working_days ?? ((formData.total_days_in_period || 30) - (formData.holiday_count || 0))}
                         onChange={(val) => handleInputChange('holiday_working_days', val)}
                     />
+                    <SleekEditRow
+                        label="Holiday"
+                        value={formData.holiday_count}
+                        onChange={(val) => handleInputChange('holiday_count', val)}
+                        action={renderInfoAction('holiday')}
+                    />
+                    <SleekEditRow
+                        label="Overtime (OT) Hours"
+                        value={formData.ot_hours || 0}
+                        onChange={(val) => handleInputChange('ot_hours', val)}
+                    />
+                </Box>
+
+                <Divider sx={{ my: 2, borderStyle: 'dashed' }} />
+
+                <Box
+                    sx={{
+                        display: 'grid',
+                        columnGap: 4,
+                        rowGap: 1.5,
+                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                    }}
+                >
                     <SleekEditRow
                         label="No of Present Days"
                         value={formData.actual_present_days}
@@ -910,14 +1053,8 @@ export function SalarySlipEditView({ id: propId }: Props) {
                         action={renderInfoAction('half_day')}
                     />
                     <SleekEditRow
-                        label="Holiday"
-                        value={formData.holiday_count}
-                        onChange={(val) => handleInputChange('holiday_count', val)}
-                        action={renderInfoAction('holiday')}
-                    />
-                    <SleekEditRow
                         label="No of Unpaid Leave"
-                        value={formData.no_of_leave || 0}
+                        value={formData.unpaid_leave_days !== undefined && formData.unpaid_leave_days !== null ? formData.unpaid_leave_days : (formData.no_of_leave || 0)}
                         onChange={(val) => handleInputChange('no_of_leave', val)}
                         action={renderInfoAction('unpaid_leave')}
                     />
@@ -933,13 +1070,447 @@ export function SalarySlipEditView({ id: propId }: Props) {
                         onChange={(val) => handleInputChange('lop_days', val)}
                         action={renderInfoAction('lop')}
                     />
-                    <SleekEditRow
-                        label="Overtime Hours (OT)"
-                        value={formData.ot_hours || 0}
-                        onChange={(val) => handleInputChange('ot_hours', val)}
-                    />
                 </Box>
             </Box>
+        </Box>
+    );
+
+    // ── Leave Balances Summary (Cycle-based) ──
+    const renderLeaveBalancesSummary = () => {
+        const rawBalances: any[] = Array.isArray(formData?.leave_balances)
+            ? formData.leave_balances
+            : (() => {
+                try {
+                    return JSON.parse(formData?.leave_details || '[]');
+                } catch {
+                    return [];
+                }
+            })();
+
+        const balances = (rawBalances || []).filter((item: any) => Boolean(item.is_encashable));
+
+        if (!balances || balances.length === 0) {
+            if (formData?.cl_balance !== undefined && formData?.cl_balance !== null) {
+                return (
+                    <Box sx={{ mb: 4 }}>
+                        <SectionHeader title="Leave Balance & Encashment Cycle Summary" icon={'solar:calendar-minimalistic-bold' as any} color="primary.main" />
+                        <Box
+                            sx={{
+                                p: 2.5,
+                                borderRadius: 2,
+                                bgcolor: (theme) => alpha(theme.palette.primary.main, 0.04),
+                                border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.16)}`,
+                            }}
+                        >
+                            <Card
+                                variant="outlined"
+                                sx={{
+                                    p: 2,
+                                    borderRadius: 1.5,
+                                    maxWidth: 360,
+                                    bgcolor: 'background.paper',
+                                    border: (t) => `1px solid ${alpha(t.palette.primary.main, 0.18)}`,
+                                }}
+                            >
+                                <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
+                                    Casual Leave (CL)
+                                </Typography>
+                                <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
+                                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>Cycle Allocated:</Typography>
+                                    <Typography variant="subtitle2">{formData.cl_allocated || 0} Days</Typography>
+                                </Stack>
+                                <Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}>
+                                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>Cycle Taken:</Typography>
+                                    <Typography variant="subtitle2" sx={{ color: 'error.main' }}>{formData.cl_taken || formData.no_of_paid_leave || 0} Days</Typography>
+                                </Stack>
+                                <Box
+                                    sx={{
+                                        p: 1.25,
+                                        borderRadius: 1,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+                                    }}
+                                >
+                                    <Typography variant="caption" sx={{ fontWeight: 800, textTransform: 'uppercase', color: 'primary.dark' }}>
+                                        Balance:
+                                    </Typography>
+                                    <Typography variant="subtitle1" sx={{ fontWeight: 900, color: 'primary.main' }}>
+                                        {formData.cl_balance} Days
+                                    </Typography>
+                                </Box>
+                            </Card>
+                        </Box>
+                    </Box>
+                );
+            }
+            return null;
+        }
+
+        return (
+            <Box sx={{ mb: 4 }}>
+                <SectionHeader title="Leave Balance & Encashment Cycle Summary" icon={'solar:calendar-minimalistic-bold' as any} color="primary.main" />
+                <Box
+                    sx={{
+                        p: 3,
+                        borderRadius: 2,
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.04),
+                        border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.16)}`,
+                    }}
+                >
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gap: 2.5,
+                            gridTemplateColumns: {
+                                xs: 'repeat(1, 1fr)',
+                                sm: `repeat(${Math.min(balances.length, 3)}, 1fr)`,
+                            },
+                        }}
+                    >
+                        {balances.map((item: any, idx: number) => (
+                            <Card
+                                key={idx}
+                                variant="outlined"
+                                sx={{
+                                    p: 2.25,
+                                    borderRadius: 1.5,
+                                    bgcolor: 'background.paper',
+                                    border: (t) => `1px solid ${alpha(t.palette.primary.main, 0.18)}`,
+                                    boxShadow: 'none',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'space-between',
+                                }}
+                            >
+                                <div>
+                                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+                                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary' }}>
+                                            {item.leave_type_name}
+                                        </Typography>
+                                        <Box
+                                            sx={{
+                                                px: 1,
+                                                py: 0.25,
+                                                borderRadius: 0.75,
+                                                fontSize: '0.7rem',
+                                                fontWeight: 700,
+                                                bgcolor: (theme) => alpha(theme.palette.primary.main, item.is_payout_month ? 0.16 : 0.1),
+                                                color: item.is_payout_month ? 'primary.dark' : 'primary.main',
+                                            }}
+                                        >
+                                            {item.is_payout_month ? 'Encashed Cycle' : item.cycle_type === 'current' ? 'Current Cycle' : (item.is_encashable ? 'Encashable Cycle' : 'Monthly')}
+                                        </Box>
+                                    </Stack>
+
+                                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
+                                        Period: <strong>{item.period_label}</strong>
+                                    </Typography>
+
+                                    <Divider sx={{ my: 1, borderStyle: 'dashed' }} />
+
+                                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.75 }}>
+                                        <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+                                            Cycle Allocated:
+                                        </Typography>
+                                        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                            {item.allocated} {item.uom}
+                                        </Typography>
+                                    </Stack>
+
+                                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                                        <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+                                            Cycle Taken:
+                                        </Typography>
+                                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'error.main' }}>
+                                            {item.taken} {item.uom}
+                                        </Typography>
+                                    </Stack>
+                                </div>
+
+                                <Box
+                                    sx={{
+                                        p: 1.25,
+                                        borderRadius: 1,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+                                        border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.24)}`,
+                                    }}
+                                >
+                                    <Typography variant="caption" sx={{ fontWeight: 800, textTransform: 'uppercase', color: 'primary.dark' }}>
+                                        {item.is_payout_month ? 'Encashed Balance:' : 'Available Balance:'}
+                                    </Typography>
+                                    <Typography variant="subtitle1" sx={{ fontWeight: 900, color: 'primary.main' }}>
+                                        {item.balance} {item.uom}
+                                    </Typography>
+                                </Box>
+                            </Card>
+                        ))}
+                    </Box>
+                </Box>
+            </Box>
+        );
+    };
+
+    const summaryBaseGrossPay = formData.base_gross_pay !== undefined && formData.base_gross_pay !== null && Number(formData.base_gross_pay) > 0
+        ? Number(formData.base_gross_pay)
+        : (() => {
+            const standardSum = (formData.earnings || []).reduce((acc: number, e: any) => {
+                const name = (e.component_name || e.salary_component || '').trim();
+                if (['Overtime Pay (OT)', 'Overtime Allowance', 'Attendance Bonus', 'Casual Leave Payout'].includes(name)) return acc;
+                const stdVal = e.standard_amount !== undefined && e.standard_amount !== null ? Number(e.standard_amount) : Number(e.amount || 0);
+                return acc + stdVal;
+            }, 0);
+            if (standardSum > 0) return standardSum;
+            return Math.max(0, Number(formData.gross_pay || 0) - Number(formData.ot_amount || 0) - Number(formData.attendance_bonus || 0));
+        })();
+
+    const summaryMatchedOtRule = (() => {
+        try {
+            const raw = hrSettings.other_overtime_rules;
+            const rules: any[] = typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []);
+            return rules.find((r: any) =>
+                (r.employee_type || '').trim().toLowerCase() === (formData?.employee_type || '').trim().toLowerCase() &&
+                (r.enabled === 1 || r.enabled === true || r.enabled === '1')
+            );
+        } catch {
+            return null;
+        }
+    })();
+
+    const renderDetailedSummary = (
+        <Box sx={{ mb: 4 }}>
+            <SectionHeader title="Calculation Logic & Breakdown" icon={'solar:programming-bold' as any} color="info.main" />
+
+            <Box
+                sx={{
+                    p: 2,
+                    mb: 2,
+                    borderRadius: 2,
+                    display: 'grid',
+                    gap: 1,
+                    bgcolor: (theme) => alpha(theme.palette.info.main, 0.04),
+                    border: (theme) => `1px solid ${alpha(theme.palette.info.main, 0.12)}`,
+                    gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+                }}
+            >
+                <InfoRow label="Calc Source" value={formData.calc_source || 'Attendance'} />
+                <InfoRow label="Basis" value={formData.working_days_basis === 'Fixed Number of Days' ? `Fixed (${formData.total_working_days}d)` : 'Actual Month'} />
+                <InfoRow label="Holiday Handling" value={formData.holiday_handling?.includes('Exclude') ? 'Excluded' : 'Included'} />
+                <InfoRow label="Monthly Base" value={`${formData.total_working_days || 26} Days`} />
+            </Box>
+
+            <Box
+                sx={{
+                    p: 3,
+                    borderRadius: 2.5,
+                    position: 'relative',
+                    overflow: 'hidden',
+                    bgcolor: (theme) => alpha(theme.palette.info.main, 0.03),
+                    border: (theme) => `1px solid ${alpha(theme.palette.info.main, 0.1)}`,
+                }}
+            >
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        top: -20,
+                        right: -20,
+                        opacity: 0.05,
+                        transform: 'rotate(-15deg)',
+                        color: 'info.main',
+                    }}
+                >
+                    <Iconify icon={'solar:calculator-minimalistic-bold' as any} width={120} />
+                </Box>
+
+                <Stack spacing={2} sx={{ position: 'relative', zIndex: 1 }}>
+                    <Typography variant="overline" sx={{ color: 'info.main', fontWeight: 900, fontSize: 14 }}>
+                        Prorated Salary Formula
+                    </Typography>
+
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2.5 }}>
+                        <FormulaChip
+                            label="Gross Pay"
+                            value={`${hrSettings.currency_symbol}${fNumber(summaryBaseGrossPay, { locale: hrSettings.default_locale })}`}
+                            color="success"
+                            currencySymbol={hrSettings.currency_symbol}
+                        />
+                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>÷</Typography>
+                        <FormulaChip label="Working Days" value={`${formData.total_working_days || 26}`} color="info" />
+                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                        <FormulaChip
+                            label="LOP Days"
+                            value={`${formData.lop_days !== undefined && formData.lop_days !== null && (Number(formData.lop_days) > 0 || !formData.lop) ? formData.lop_days : (formData.unpaid_leave_days ?? formData.no_of_leave ?? 0)}`}
+                            color="error"
+                        />
+                        <Typography variant="h5" sx={{ px: 1, color: 'text.primary', fontWeight: 300 }}>=</Typography>
+                        <Box
+                            sx={{
+                                px: 3,
+                                py: 1.5,
+                                borderRadius: 1.5,
+                                bgcolor: (theme) => alpha(theme.palette.error.main, 0.08),
+                                border: (theme) => `1px solid ${alpha(theme.palette.error.main, 0.2)}`,
+                                boxShadow: (theme) => `0 4px 12px -4px ${alpha(theme.palette.error.main, 0.2)}`,
+                            }}
+                        >
+                            <Typography variant="subtitle1" sx={{ color: 'error.main', fontWeight: 900, display: 'flex', alignItems: 'center' }}>
+                                LOP:
+                                <Box component="span" sx={{ fontFamily: "Arial, 'sans-serif'", ml: 1, mr: 0.5 }}>
+                                    {hrSettings.currency_symbol}
+                                </Box>
+                                {fNumber(formData.lop || 0, { locale: hrSettings.default_locale })}
+                            </Typography>
+                        </Box>
+                    </Box>
+                </Stack>
+            </Box>
+
+            {/* Overtime (OT) Formula Card - Only for eligible Workers/Drivers/North Indian or Custom OT Rules with OT */}
+            {(() => {
+                const empType = (formData.employee_type || '').toLowerCase();
+                const isStaff = empType.includes('staff');
+                const isWorker = empType.includes('worker');
+                const isDriver = empType.includes('driver');
+                const isNorthIndian = empType.includes('north indian');
+
+                const otAmount = Number(formData.ot_amount || 0) || (() => {
+                    const otRow = (formData.earnings || []).find((e: any) =>
+                        (e.component_name || e.salary_component || '').toLowerCase().includes('overtime')
+                    );
+                    return Number(otRow?.amount || 0);
+                })();
+                const otHours = Number(formData.ot_hours || 0);
+
+                const isOTEligible = (Boolean(summaryMatchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && (otHours > 0 || otAmount > 0);
+
+                if (!isOTEligible) return null;
+
+                return (
+                    <Box
+                        sx={{
+                            mt: 2.5,
+                            p: 3,
+                            borderRadius: 2.5,
+                            position: 'relative',
+                            overflow: 'hidden',
+                            bgcolor: (theme) => alpha(theme.palette.warning.main, 0.03),
+                            border: (theme) => `1px solid ${alpha(theme.palette.warning.main, 0.12)}`,
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                position: 'absolute',
+                                top: -20,
+                                right: -20,
+                                opacity: 0.05,
+                                transform: 'rotate(-15deg)',
+                                color: 'warning.main',
+                            }}
+                        >
+                            <Iconify icon={'solar:clock-circle-bold' as any} width={120} />
+                        </Box>
+
+                        <Stack spacing={2} sx={{ position: 'relative', zIndex: 1 }}>
+                            <Typography variant="overline" sx={{ color: 'warning.main', fontWeight: 900, fontSize: 14 }}>
+                                Overtime (OT) Formula
+                            </Typography>
+
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2.5 }}>
+                                {summaryMatchedOtRule ? (
+                                    summaryMatchedOtRule.calculation_type === 'fixed' ? (
+                                        <>
+                                            <FormulaChip
+                                                label="Fixed OT Rate"
+                                                value={`${hrSettings.currency_symbol}${fNumber(summaryMatchedOtRule.fixed_rate ?? 100, { locale: hrSettings.default_locale })}`}
+                                                color="warning"
+                                                currencySymbol={hrSettings.currency_symbol}
+                                            />
+                                            <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                                            <FormulaChip label="OT Hours" value={`${otHours || formData.ot_hours || 0} hrs`} color="info" />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <FormulaChip
+                                                label="Gross Pay"
+                                                value={`${hrSettings.currency_symbol}${fNumber(summaryBaseGrossPay, { locale: hrSettings.default_locale })}`}
+                                                color="success"
+                                                currencySymbol={hrSettings.currency_symbol}
+                                            />
+                                            <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>÷</Typography>
+                                            <FormulaChip label="Working Days" value={`${summaryMatchedOtRule.working_days_basis || 26}`} color="info" />
+                                            <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>÷</Typography>
+                                            <FormulaChip label="Shift Hours" value={`${summaryMatchedOtRule.shift_hours || 8} hrs`} color="info" />
+                                            <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                                            <FormulaChip label="OT Hours" value={`${otHours || formData.ot_hours || 0} hrs`} color="info" />
+                                            <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                                            <FormulaChip
+                                                label="Multiplier"
+                                                value={`${summaryMatchedOtRule.multiplier ?? 2}×`}
+                                                color="warning"
+                                            />
+                                        </>
+                                    )
+                                ) : isNorthIndian ? (
+                                    <>
+                                        <FormulaChip
+                                            label="Fixed OT Rate"
+                                            value={`${hrSettings.currency_symbol}${fNumber(hrSettings.north_indian_ot_rate !== undefined && hrSettings.north_indian_ot_rate !== null && hrSettings.north_indian_ot_rate !== '' ? hrSettings.north_indian_ot_rate : 100, { locale: hrSettings.default_locale })}`}
+                                            color="warning"
+                                            currencySymbol={hrSettings.currency_symbol}
+                                        />
+                                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                                        <FormulaChip label="OT Hours" value={`${otHours || formData.ot_hours || 0} hrs`} color="info" />
+                                    </>
+                                ) : (
+                                    <>
+                                        <FormulaChip
+                                            label="Gross Pay"
+                                            value={`${hrSettings.currency_symbol}${fNumber(summaryBaseGrossPay, { locale: hrSettings.default_locale })}`}
+                                            color="success"
+                                            currencySymbol={hrSettings.currency_symbol}
+                                        />
+                                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>÷</Typography>
+                                        <FormulaChip label="Working Days" value="26" color="info" />
+                                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>÷</Typography>
+                                        <FormulaChip label="Shift Hours" value="8 hrs" color="info" />
+                                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                                        <FormulaChip label="OT Hours" value={`${otHours || formData.ot_hours || 0} hrs`} color="info" />
+                                        <Typography variant="h5" sx={{ color: 'text.disabled', fontWeight: 300 }}>×</Typography>
+                                        <FormulaChip
+                                            label="Multiplier"
+                                            value={`${isDriver ? (hrSettings.drivers_ot_rate_multiplier !== undefined && hrSettings.drivers_ot_rate_multiplier !== null && hrSettings.drivers_ot_rate_multiplier !== '' ? hrSettings.drivers_ot_rate_multiplier : 2) : (hrSettings.workers_ot_rate_multiplier !== undefined && hrSettings.workers_ot_rate_multiplier !== null && hrSettings.workers_ot_rate_multiplier !== '' ? hrSettings.workers_ot_rate_multiplier : 2)}×`}
+                                            color="warning"
+                                        />
+                                    </>
+                                )}
+                                <Typography variant="h5" sx={{ px: 1, color: 'text.primary', fontWeight: 300 }}>=</Typography>
+                                <Box
+                                    sx={{
+                                        px: 3,
+                                        py: 1.5,
+                                        borderRadius: 1.5,
+                                        bgcolor: (theme) => alpha(theme.palette.warning.main, 0.08),
+                                        border: (theme) => `1px solid ${alpha(theme.palette.warning.main, 0.2)}`,
+                                        boxShadow: (theme) => `0 4px 12px -4px ${alpha(theme.palette.warning.main, 0.2)}`,
+                                    }}
+                                >
+                                    <Typography variant="subtitle1" sx={{ color: 'warning.main', fontWeight: 900, display: 'flex', alignItems: 'center' }}>
+                                        OT Pay:
+                                        <Box component="span" sx={{ fontFamily: "Arial, 'sans-serif'", ml: 1, mr: 0.5 }}>
+                                            {hrSettings.currency_symbol}
+                                        </Box>
+                                        {fNumber(otAmount || formData.ot_amount || 0, { locale: hrSettings.default_locale })}
+                                    </Typography>
+                                </Box>
+                            </Box>
+                        </Stack>
+                    </Box>
+                );
+            })()}
         </Box>
     );
 
@@ -997,10 +1568,13 @@ export function SalarySlipEditView({ id: propId }: Props) {
                         <Table size="small">
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ py: 1.25, bgcolor: COMMON_COLORS.emerald.main, color: 'common.white', fontWeight: 700, width: '58%' }}>
+                                    <TableCell sx={{ py: 1.25, bgcolor: COMMON_COLORS.emerald.main, color: 'common.white', fontWeight: 700, width: '44%' }}>
                                         Component Name *
                                     </TableCell>
-                                    <TableCell align="right" sx={{ py: 1.25, bgcolor: COMMON_COLORS.emerald.main, color: 'common.white', fontWeight: 700, width: '34%' }}>
+                                    <TableCell align="right" sx={{ py: 1.25, bgcolor: COMMON_COLORS.emerald.main, color: 'common.white', fontWeight: 700, width: '20%' }}>
+                                        Standard
+                                    </TableCell>
+                                    <TableCell align="right" sx={{ py: 1.25, bgcolor: COMMON_COLORS.emerald.main, color: 'common.white', fontWeight: 700, width: '28%' }}>
                                         Amount
                                     </TableCell>
                                     <TableCell width={48} sx={{ py: 1.25, bgcolor: COMMON_COLORS.emerald.main }} />
@@ -1120,6 +1694,11 @@ export function SalarySlipEditView({ id: propId }: Props) {
                                                 )}
                                             />
                                         </TableCell>
+                                        <TableCell align="right" sx={{ py: 1, px: 1.5, color: 'text.secondary', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                                            {Number(row.standard_amount || 0) > 0 && !(row.component_name || row.salary_component || '').toLowerCase().includes('casual leave payout')
+                                                ? `${hrSettings.currency_symbol || '₹'} ${fNumber(row.standard_amount, { locale: hrSettings.default_locale })}`
+                                                : '—'}
+                                        </TableCell>
                                         <TableCell align="right" sx={{ py: 1, px: 2 }}>
                                             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                                                 <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={1} sx={{ width: 140 }}>
@@ -1135,11 +1714,19 @@ export function SalarySlipEditView({ id: propId }: Props) {
                                                     </Typography>
                                                     <TextField
                                                         size="small"
-                                                        type="number"
+                                                        inputMode="decimal"
                                                         variant="standard"
-                                                        value={row.amount === 0 ? '0' : (row.amount || '')}
+                                                        value={row.amount ?? ''}
                                                         placeholder="0"
-                                                        onChange={(e) => handleSalaryRowChange('earnings', index, 'amount', parseFloat(e.target.value) || 0)}
+                                                        onFocus={(e) => e.target.select()}
+                                                        onChange={(e) => {
+                                                            const raw = e.target.value;
+                                                            if (raw === '' || /^\d*\.?\d*$/.test(raw)) {
+                                                                const cleanVal = raw.replace(/^0+(?=\d)/, '');
+                                                                handleSalaryRowChange('earnings', index, 'amount', cleanVal);
+                                                            }
+                                                        }}
+                                                        autoComplete="off"
                                                         inputProps={{ sx: { textAlign: 'right', typography: 'body2', fontWeight: 600, p: 0, width: 95 } }}
                                                         InputProps={{ disableUnderline: true }}
                                                     />
@@ -1159,7 +1746,7 @@ export function SalarySlipEditView({ id: propId }: Props) {
                                 ))}
                                 {(formData.earnings || []).length === 0 && (
                                     <TableRow>
-                                        <TableCell colSpan={3} align="center" sx={{ py: 3, typography: 'body2', color: 'text.disabled' }}>
+                                        <TableCell colSpan={4} align="center" sx={{ py: 3, typography: 'body2', color: 'text.disabled' }}>
                                             No earnings added. Click &quot;Add Row&quot; to start.
                                         </TableCell>
                                     </TableRow>
@@ -1398,11 +1985,19 @@ export function SalarySlipEditView({ id: propId }: Props) {
                                                     </Typography>
                                                     <TextField
                                                         size="small"
-                                                        type="number"
+                                                        inputMode="decimal"
                                                         variant="standard"
-                                                        value={row.amount === 0 ? '0' : (row.amount || '')}
+                                                        value={row.amount ?? ''}
                                                         placeholder="0"
-                                                        onChange={(e) => handleSalaryRowChange('deductions', index, 'amount', parseFloat(e.target.value) || 0)}
+                                                        onFocus={(e) => e.target.select()}
+                                                        onChange={(e) => {
+                                                            const raw = e.target.value;
+                                                            if (raw === '' || /^\d*\.?\d*$/.test(raw)) {
+                                                                const cleanVal = raw.replace(/^0+(?=\d)/, '');
+                                                                handleSalaryRowChange('deductions', index, 'amount', cleanVal);
+                                                            }
+                                                        }}
+                                                        autoComplete="off"
                                                         inputProps={{ sx: { textAlign: 'right', typography: 'body2', fontWeight: 600, p: 0, width: 95 } }}
                                                         InputProps={{ disableUnderline: true }}
                                                     />
@@ -1490,6 +2085,180 @@ export function SalarySlipEditView({ id: propId }: Props) {
         </Box>
     );
 
+    const getEmployerEsiRate = () => {
+        if (formData?.employer_esi_rate !== undefined && formData?.employer_esi_rate !== null && Number(formData.employer_esi_rate) > 0) {
+            return Number(formData.employer_esi_rate);
+        }
+        return hrSettings?.employer_esi_rate ?? 3.25;
+    };
+
+    const getEmployerPfRate = () => {
+        if (formData?.employer_pf_rate !== undefined && formData?.employer_pf_rate !== null && Number(formData.employer_pf_rate) > 0) {
+            return Number(formData.employer_pf_rate);
+        }
+        return hrSettings?.employer_pf_rate ?? 12;
+    };
+
+    const getPfAdminRate = () => {
+        if (formData?.pf_admin_rate !== undefined && formData?.pf_admin_rate !== null && Number(formData.pf_admin_rate) > 0) {
+            return Number(formData.pf_admin_rate);
+        }
+        return hrSettings?.pf_admin_rate ?? 0.5;
+    };
+
+    const getEdliRate = () => {
+        if (formData?.edli_rate !== undefined && formData?.edli_rate !== null && Number(formData.edli_rate) > 0) {
+            return Number(formData.edli_rate);
+        }
+        return hrSettings?.edli_rate ?? 0.5;
+    };
+
+    const totalEmployerContributionVal =
+        Number(formData.total_employer_contribution) ||
+        ((Number(formData.employer_pf) || 0) +
+            (Number(formData.pf_admin_charges) || 0) +
+            (Number(formData.edli_charges) || 0) +
+            (Number(formData.employer_esi) || 0) +
+            (Number(formData.employer_lwf) || 0));
+
+    const earnedCtcVal =
+        Number(formData.earned_ctc) ||
+        ((Number(formData.grand_gross_pay || formData.gross_pay) || 0) + totalEmployerContributionVal);
+
+    const totalMonthlyCtcVal =
+        Number(formData.total_monthly_ctc || formData.total_ctc) ||
+        (earnedCtcVal +
+            (Number(formData.tea_expenses) || 0) +
+            (Number(formData.lunch_expenses) || 0) +
+            (Number(formData.bonus_provision) || 0) +
+            (Number(formData.el_provision) || 0));
+
+    const renderEmployerContributions = (
+        <Box sx={{ mt: 4, mb: 4 }}>
+            <SectionHeader title="Employer Contributions & Cost to Company (CTC)" icon="solar:buildings-bold" color="info.main" />
+            <Box
+                sx={{
+                    display: 'grid',
+                    gap: 3,
+                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                }}
+            >
+                <Box
+                    sx={{
+                        p: 2.5,
+                        borderRadius: 2,
+                        bgcolor: (theme) => alpha(theme.palette.info.main, 0.04),
+                        border: (theme) => `1px solid ${alpha(theme.palette.info.main, 0.12)}`,
+                    }}
+                >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, color: 'info.main', display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Iconify icon={"solar:shield-check-bold" as any} width={18} />
+                        Employer Statutory Contributions
+                    </Typography>
+                    <Stack spacing={1}>
+                        {Number(formData.employer_pf || 0) > 0 && (
+                            <SummaryAmountRow label={`Employer PF Contribution (${getEmployerPfRate()}%)`} amount={formData.employer_pf || 0} hrSettings={hrSettings} />
+                        )}
+                        {Number(formData.pf_admin_charges || 0) > 0 && (
+                            <SummaryAmountRow label={`PF Admin Charges (${getPfAdminRate()}%)`} amount={formData.pf_admin_charges || 0} hrSettings={hrSettings} />
+                        )}
+                        {Number(formData.edli_charges || 0) > 0 && (
+                            <SummaryAmountRow label={`EDLI Charges (${getEdliRate()}%)`} amount={formData.edli_charges || 0} hrSettings={hrSettings} />
+                        )}
+                        {Number(formData.employer_esi || 0) > 0 && (
+                            <SummaryAmountRow label={`Employer ESI Contribution (${getEmployerEsiRate()}%)`} amount={formData.employer_esi || 0} hrSettings={hrSettings} />
+                        )}
+                        {Number(formData.employer_lwf || 0) > 0 && (
+                            <SummaryAmountRow label="Employer LWF Contribution" amount={formData.employer_lwf || 0} hrSettings={hrSettings} />
+                        )}
+                        {(!Number(formData.employer_pf || 0) && !Number(formData.pf_admin_charges || 0) && !Number(formData.edli_charges || 0) && !Number(formData.employer_esi || 0) && !Number(formData.employer_lwf || 0)) && (
+                            <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic', py: 1 }}>
+                                No employer contributions
+                            </Typography>
+                        )}
+                        <Divider sx={{ my: 1, borderStyle: 'dashed' }} />
+                        <SummaryAmountRow
+                            label="Total Employer Contribution"
+                            amount={totalEmployerContributionVal}
+                            isTotal
+                            color="info.main"
+                            hrSettings={hrSettings}
+                        />
+                    </Stack>
+                </Box>
+
+                <Box
+                    sx={{
+                        p: 2.5,
+                        borderRadius: 2,
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.04),
+                        border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.12)}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                    }}
+                >
+                    <Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5, px: 1.5, color: 'primary.main', display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Iconify icon={"solar:wallet-money-bold" as any} width={18} />
+                            Statutory Provisions & CTC
+                        </Typography>
+                        <Stack spacing={1}>
+                            {Number(formData.bonus_provision || 0) > 0 && (
+                                <SummaryAmountRow label={`Bonus Provision (${formData.bonus_provision_rate ?? hrSettings?.bonus_provision_rate ?? 8.33}%)`} amount={formData.bonus_provision || 0} hrSettings={hrSettings} sx={{ px: 1.5 }} />
+                            )}
+                            {Number(formData.el_provision || 0) > 0 && (
+                                <SummaryAmountRow label={`Earned Leave (EL) Provision (${formData.el_provision_days_per_year ?? hrSettings?.el_provision_days_per_year ?? 15.6}d/yr)`} amount={formData.el_provision || 0} hrSettings={hrSettings} sx={{ px: 1.5 }} />
+                            )}
+                            <SummaryAmountRow label="Gross Salary (Employee)" amount={formData.grand_gross_pay || formData.gross_pay || 0} hrSettings={hrSettings} sx={{ px: 1.5 }} />
+                            <Divider sx={{ my: 0.5, borderStyle: 'dashed' }} />
+                            <Box sx={{ px: 1.5, py: 1.25, borderRadius: 1.5, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08), border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.2)}` }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <Box>
+                                        <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>Earned CTC</Typography>
+                                        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontSize: 11 }}>(Gross + Statutory)</Typography>
+                                    </Box>
+                                    <Typography variant="h6" sx={{ fontWeight: 800, color: 'primary.main', display: 'flex', alignItems: 'center' }}>
+                                        <Box component="span" sx={{ fontFamily: "Arial, 'sans-serif'", mr: 0.3, fontSize: '0.85em' }}>{hrSettings.currency_symbol}</Box>
+                                        {fNumber(earnedCtcVal, { locale: hrSettings.default_locale })}
+                                    </Typography>
+                                </Box>
+                            </Box>
+                            {Number(formData.tea_expenses || 0) > 0 && (
+                                <SummaryAmountRow label="Tea Expenses" amount={formData.tea_expenses || 0} hrSettings={hrSettings} sx={{ px: 1.5 }} />
+                            )}
+                            {Number(formData.lunch_expenses || 0) > 0 && (
+                                <SummaryAmountRow
+                                    label={
+                                        (formData.canteen_meals_count !== undefined && formData.canteen_meals_count !== null) || (formData.lunch_count !== undefined && formData.lunch_count !== null)
+                                            ? `Lunch Expenses (${formData.canteen_meals_count ?? formData.lunch_count} Meals @ ₹${formData.lunch_rate ?? 50})`
+                                            : 'Lunch Expenses (Canteen)'
+                                    }
+                                    amount={formData.lunch_expenses || 0}
+                                    hrSettings={hrSettings}
+                                    sx={{ px: 1.5 }}
+                                />
+                            )}
+                        </Stack>
+                    </Box>
+
+                    <Box sx={{ mt: 2, px: 1.5, py: 1.25, borderRadius: 1.5, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08), border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.2)}` }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Box>
+                                <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>Total Monthly CTC</Typography>
+                                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontSize: 11 }}>(Earned CTC + Tea + Lunch + Provisions)</Typography>
+                            </Box>
+                            <Typography variant="h6" sx={{ fontWeight: 800, color: 'primary.main', display: 'flex', alignItems: 'center' }}>
+                                <Box component="span" sx={{ fontFamily: "Arial, 'sans-serif'", mr: 0.3, fontSize: '0.85em' }}>{hrSettings.currency_symbol}</Box>
+                                {fNumber(totalMonthlyCtcVal, { locale: hrSettings.default_locale })}
+                            </Typography>
+                        </Box>
+                    </Box>
+                </Box>
+            </Box>
+        </Box>
+    );
+
     return (
         <DashboardContent maxWidth={false}>
             {/* Top Heading and Button Style like Invoice Page */}
@@ -1547,8 +2316,11 @@ export function SalarySlipEditView({ id: propId }: Props) {
                 {renderHeader}
                 {renderEmployeeDetails}
                 {renderAttendanceSummary}
+                {renderLeaveBalancesSummary()}
+                {renderDetailedSummary}
                 <Divider sx={{ my: 4, borderStyle: 'dashed' }} />
                 {renderSalaryBreakdown}
+                {renderEmployerContributions}
                 {renderNetPay}
             </Card>
 
@@ -1738,6 +2510,22 @@ export function SalarySlipEditView({ id: propId }: Props) {
 
 // ----------------------------------------------------------------------
 
+function SummaryAmountRow({ label, amount, isTotal = false, color = 'text.primary', hrSettings, sx }: { label: string; amount: number | string; isTotal?: boolean; color?: string; hrSettings: any; sx?: any }) {
+    return (
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', ...sx }}>
+            <Typography variant="body2" sx={{ fontWeight: isTotal ? 700 : 500, color: isTotal ? color : 'text.secondary' }}>
+                {label}
+            </Typography>
+            <Typography variant={isTotal ? 'subtitle1' : 'body2'} sx={{ fontWeight: isTotal ? 800 : 700, color, display: 'flex', alignItems: 'center' }}>
+                <Box component="span" sx={{ fontFamily: "Arial, 'sans-serif'", mr: 0.3, fontSize: '0.85em' }}>
+                    {hrSettings?.currency_symbol || '₹'}
+                </Box>
+                {fNumber(amount || 0, { locale: hrSettings?.default_locale })}
+            </Typography>
+        </Box>
+    );
+}
+
 function SectionHeader({ title, icon, color = 'text.secondary' }: { title: string; icon: string; color?: string }) {
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
@@ -1795,11 +2583,13 @@ function SleekEditRow({
     value,
     onChange,
     action,
+    readOnly = false,
 }: {
     label: string;
     value: number;
     onChange: (val: string) => void;
     action?: React.ReactNode;
+    readOnly?: boolean;
 }) {
     return (
         <Box
@@ -1823,8 +2613,14 @@ function SleekEditRow({
                 size="small"
                 inputMode="decimal"
                 value={value ?? ''}
-                onFocus={(e) => e.target.select()}
+                InputProps={{ readOnly }}
+                onFocus={(e) => {
+                    if (!readOnly) {
+                        e.target.select();
+                    }
+                }}
                 onChange={(e) => {
+                    if (readOnly) return;
                     const val = e.target.value;
                     const cleanVal = val.replace(/^0+(?=\d)/, '');
                     onChange(cleanVal);
@@ -1838,13 +2634,13 @@ function SleekEditRow({
                             borderRadius: 1,
                         },
                         '&:hover fieldset': {
-                            borderColor: (theme) => alpha(theme.palette.grey[500], 0.4),
+                            borderColor: (theme) => alpha(theme.palette.grey[500], readOnly ? 0.2 : 0.4),
                         },
                         '&.Mui-focused fieldset': {
-                            borderColor: 'primary.main',
+                            borderColor: readOnly ? (theme) => alpha(theme.palette.grey[500], 0.2) : 'primary.main',
                             borderWidth: '1px !important',
                         },
-                        bgcolor: (theme) => alpha(theme.palette.grey[500], 0.04),
+                        bgcolor: (theme) => alpha(theme.palette.grey[500], readOnly ? 0.1 : 0.04),
                     },
                     '& .MuiOutlinedInput-input': {
                         fontWeight: 800,
@@ -1852,9 +2648,55 @@ function SleekEditRow({
                         px: 1.5,
                         textAlign: 'right',
                         fontSize: '15px',
+                        color: readOnly ? 'text.secondary' : 'text.primary',
+                        cursor: readOnly ? 'default' : 'text',
                     },
                 }}
             />
+        </Box>
+    );
+}
+
+function FormulaChip({
+    label,
+    value,
+    color,
+    currencySymbol,
+}: {
+    label: string;
+    value: string;
+    color: 'success' | 'info' | 'error' | 'primary' | 'warning';
+    currencySymbol?: string;
+}) {
+    const isCurrency = value.startsWith(currencySymbol || '');
+    const displayValue = isCurrency ? value.replace(currencySymbol || '', '') : value;
+
+    return (
+        <Box
+            sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                px: 2.5,
+                py: 1.25,
+                minWidth: 100,
+                borderRadius: 2,
+                bgcolor: 'background.paper',
+                border: (theme) => `1px solid ${alpha(theme.palette[color].main, 0.2)}`,
+                boxShadow: (theme) => `0 4px 12px -4px ${alpha(theme.palette[color].main, 0.15)}`,
+            }}
+        >
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', mb: 0.5 }}>
+                {label}
+            </Typography>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: `${color}.main`, display: 'flex', alignItems: 'center' }}>
+                {isCurrency && (
+                    <Box component="span" sx={{ fontFamily: "Arial, 'sans-serif'", mr: 0.5, fontSize: '0.9em' }}>
+                        {currencySymbol}
+                    </Box>
+                )}
+                {displayValue}
+            </Typography>
         </Box>
     );
 }
