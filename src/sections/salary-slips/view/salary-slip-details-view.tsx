@@ -1430,6 +1430,12 @@ export function SalarySlipDetailsView({ id: propId }: Props) {
                 </Stack>
             </Stack>
 
+            {Number(slip.is_edited) === 1 && (
+                <Alert severity="warning" sx={{ mb: 3 }} className="no-print">
+                    This salary slip has been manually edited.
+                </Alert>
+            )}
+
             {/* Exactly the Dialog UI rendered inside a full width Card on page */}
             <Card
                 sx={{
