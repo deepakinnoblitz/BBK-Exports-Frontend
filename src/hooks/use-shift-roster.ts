@@ -72,7 +72,9 @@ export function useMonthlyRoster(
   year: number,
   department?: string,
   employee?: string | string[],
-  pageSize: number = 50
+  pageSize: number = 50,
+  fromDate?: string,
+  toDate?: string
 ) {
   const [data, setData] = useState<MonthlyRosterResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,6 +94,8 @@ export function useMonthlyRoster(
         employee,
         start: 0,
         limit: pageSize,
+        from_date: fromDate,
+        to_date: toDate,
       });
       setData(res);
       setHasMore(!!res?.has_more);
@@ -101,7 +105,7 @@ export function useMonthlyRoster(
     } finally {
       setLoading(false);
     }
-  }, [month, year, department, JSON.stringify(employee), pageSize]);
+  }, [month, year, department, JSON.stringify(employee), pageSize, fromDate, toDate]);
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || !hasMore || !data) return;
@@ -115,6 +119,8 @@ export function useMonthlyRoster(
         employee,
         start: currentCount,
         limit: pageSize,
+        from_date: fromDate,
+        to_date: toDate,
       });
       if (res?.employees?.length) {
         setData((prev) => {
@@ -134,7 +140,7 @@ export function useMonthlyRoster(
     } finally {
       setLoadingMore(false);
     }
-  }, [loading, loadingMore, hasMore, data, month, year, department, JSON.stringify(employee), pageSize, totalCount]);
+  }, [loading, loadingMore, hasMore, data, month, year, department, JSON.stringify(employee), pageSize, totalCount, fromDate, toDate]);
 
   useEffect(() => {
     fetchData();

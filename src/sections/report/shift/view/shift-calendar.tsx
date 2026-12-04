@@ -107,7 +107,7 @@ export function ShiftCalendar({ reportData, employee, fromDate, toDate, onEventC
       : row.shift_name || row.shift || 'Shift';
 
     return {
-      id: row.name || `shift_${index}`,
+      id: `${row.employee}_${row.shift_date}_${index}`,
       title: employee === 'all' ? `${row.employee_name} - ${shiftDisplayName}` : shiftDisplayName,
       start,
       end,
@@ -376,8 +376,8 @@ export function ShiftCalendar({ reportData, employee, fromDate, toDate, onEventC
           validRange={
             fromDate && toDate
               ? {
-                  start: dayjs(fromDate).startOf('month').format('YYYY-MM-DD'),
-                  end: dayjs(toDate).endOf('month').add(1, 'day').format('YYYY-MM-DD'),
+                  start: dayjs(fromDate).format('YYYY-MM-DD'),
+                  end: dayjs(toDate).add(1, 'day').format('YYYY-MM-DD'),
                 }
               : undefined
           }
