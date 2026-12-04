@@ -553,7 +553,13 @@ export function LineReportView() {
           dates.forEach((d) => {
             const dateStr = d.format('YYYY-MM-DD');
             const rec = lineMap.get(`${emp.id}_${dateStr}`);
-            rowData[dateStr] = rec ? rec.line_name || rec.line_order || rec.status : '---';
+            rowData[dateStr] = !rec
+              ? '---'
+              : rec.status === 'Holiday'
+              ? 'Holiday'
+              : rec.status === 'Weekly Off'
+              ? 'Weekly Off'
+              : rec.line_name || rec.line_order || rec.status;
           });
 
           worksheet.addRow(rowData);
@@ -655,7 +661,15 @@ export function LineReportView() {
           displayDates.forEach((d) => {
             const dateStr = d.format('YYYY-MM-DD');
             const rec = lineMap.get(`${emp.id}_${dateStr}`);
-            row.push(rec ? rec.line_name || rec.line_order || rec.status : '-');
+            row.push(
+              !rec
+                ? '-'
+                : rec.status === 'Holiday'
+                ? 'Holiday'
+                : rec.status === 'Weekly Off'
+                ? 'Weekly Off'
+                : rec.line_name || rec.line_order || rec.status
+            );
           });
           return row;
         });
@@ -689,17 +703,18 @@ export function LineReportView() {
     }
   };
 
-  // Stat summary items based on changed line assignments
+  // Stat summary items based on the active view's dataset
   const summaryCounts = useMemo(() => {
-    const total = listViewData.length;
-    const active = listViewData.filter((r) => r.status === 'Active').length;
-    const off = listViewData.filter((r) => r.status === 'Weekly Off').length;
-    const holiday = listViewData.filter((r) => r.status === 'Holiday').length;
-    const rotations = listViewData.filter((r) => r.source === 'ROTATION').length;
-    const overrides = listViewData.filter((r) => r.source === 'ROSTER').length;
+    const sourceData = currentView === 'list' ? listViewData : reportData;
+    const total = sourceData.length;
+    const active = sourceData.filter((r) => r.status === 'Active').length;
+    const off = sourceData.filter((r) => r.status === 'Weekly Off').length;
+    const holiday = sourceData.filter((r) => r.status === 'Holiday').length;
+    const rotations = sourceData.filter((r) => r.source === 'ROTATION').length;
+    const overrides = sourceData.filter((r) => r.source === 'ROSTER').length;
 
     return { total, active, off, holiday, rotations, overrides };
-  }, [listViewData]);
+  }, [currentView, listViewData, reportData]);
 
   return (
     <DashboardContent maxWidth={false} sx={{ mt: 2 }}>

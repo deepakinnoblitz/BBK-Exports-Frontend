@@ -82,7 +82,7 @@ export function LineRosterDialog({
       setLoadingData(true);
       const [empRes, lineRes] = await Promise.all([
         getDoctypeList('Employee', ['name', 'employee_name', 'department', 'designation', 'line_order']),
-        getDoctypeList('Line Order', ['name', 'line_name', 'description']),
+        getDoctypeList('Line Order', ['name', 'line_name', 'description'], { status: 'Active' }),
       ]);
       setEmployees(empRes || []);
       setLines(lineRes || []);

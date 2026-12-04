@@ -89,7 +89,7 @@ export function LineRosterBulkDialog({ open, onClose, onSuccess }: Props) {
   const loadDropdowns = async () => {
     try {
       setLoadingData(true);
-      const lineRes = await getDoctypeList('Line Order', ['name', 'line_name', 'description']);
+      const lineRes = await getDoctypeList('Line Order', ['name', 'line_name', 'description'], { status: 'Active' });
       setLines(lineRes || []);
     } catch (err: any) {
       console.error('Failed to load masters:', err);
