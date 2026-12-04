@@ -207,6 +207,8 @@ export async function fetchMonthlyRoster(params: {
   employee?: string | string[];
   start?: number;
   limit?: number;
+  from_date?: string;
+  to_date?: string;
 }): Promise<MonthlyRosterResponse> {
   const headers = await getAuthHeaders();
   const res = await frappeRequest('/api/method/company.company.shift_roster_api.get_monthly_roster', {

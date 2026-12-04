@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { useSearchParams } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 
@@ -75,6 +76,8 @@ export function MonthlyRosterView() {
   });
 
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(dayjs().startOf('month'));
+  const [toDate, setToDate] = useState<dayjs.Dayjs | null>(dayjs().endOf('month'));
 
   const handleCloseSnackbar = () => {
     setSnackbar((prev) => ({ ...prev, open: false }));
@@ -173,6 +176,10 @@ export function MonthlyRosterView() {
             filterVariant="quick-range"
             refreshTrigger={refreshTrigger}
             isHR={isHR}
+            fromDate={fromDate}
+            toDate={toDate}
+            onFromDateChange={setFromDate}
+            onToDateChange={setToDate}
           />
         )}
 
@@ -184,6 +191,8 @@ export function MonthlyRosterView() {
             onSelectEmployees={isRestrictedEmployee ? undefined : setSelectedEmployees}
             refreshTrigger={refreshTrigger}
             isHR={isHR}
+            fromDate={fromDate}
+            toDate={toDate}
           />
         )}
       </Stack>

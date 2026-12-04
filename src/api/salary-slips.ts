@@ -290,6 +290,27 @@ export async function calculateSalarySlipTDS(params: {
     return (await res.json()).message;
 }
 
+export async function recalculateSalarySlipEdit(params: {
+    employee: string;
+    start_date: string;
+    end_date: string;
+    earnings: any[];
+    deductions: any[];
+    attendance_overrides?: Record<string, any>;
+}) {
+    const res = await frappeRequest('/api/method/company.company.doctype.salary_slip.salary_slip.recalculate_salary_slip_edit', {
+        method: 'POST',
+        body: JSON.stringify(params),
+    });
+
+    if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to recalculate salary slip');
+    }
+
+    return (await res.json()).message;
+}
+
 export async function generateSalarySlipFromEmployee(employee: string, year: number, month: number, start_date?: string, end_date?: string) {
     const res = await frappeRequest("/api/method/company.company.doctype.salary_slip.salary_slip.generate_salary_slips_from_employee", {
         method: "POST",

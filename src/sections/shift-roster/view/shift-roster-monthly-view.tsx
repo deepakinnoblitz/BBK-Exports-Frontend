@@ -71,6 +71,10 @@ export function ShiftRosterMonthlyView({
   filterVariant = 'drawer',
   refreshTrigger,
   isHR,
+  fromDate: controlledFromDate,
+  toDate: controlledToDate,
+  onFromDateChange,
+  onToDateChange,
 }: {
   canEdit?: boolean;
   selectedEmployees?: any[];
@@ -80,6 +84,10 @@ export function ShiftRosterMonthlyView({
   filterVariant?: 'drawer' | 'inline' | 'quick-range';
   refreshTrigger?: number;
   isHR?: boolean;
+  fromDate?: dayjs.Dayjs | null;
+  toDate?: dayjs.Dayjs | null;
+  onFromDateChange?: (val: dayjs.Dayjs | null) => void;
+  onToDateChange?: (val: dayjs.Dayjs | null) => void;
 }) {
   const { user } = useAuth();
   const isHRUser = isHR !== undefined ? isHR : user?.roles?.some((role: string) => ['HR Manager', 'HR', 'System Manager', 'Administrator'].includes(role));
@@ -90,12 +98,22 @@ export function ShiftRosterMonthlyView({
   const [selectedShiftFilter, setSelectedShiftFilter] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [sortBy, setSortBy] = useState('date_asc');
-  const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(
+  const [internalFromDate, setInternalFromDate] = useState<dayjs.Dayjs | null>(
     filterVariant === 'quick-range' ? dayjs().startOf('month') : null
   );
-  const [toDate, setToDate] = useState<dayjs.Dayjs | null>(
+  const [internalToDate, setInternalToDate] = useState<dayjs.Dayjs | null>(
     filterVariant === 'quick-range' ? dayjs().endOf('month') : null
   );
+  const fromDate = controlledFromDate !== undefined ? controlledFromDate : internalFromDate;
+  const toDate = controlledToDate !== undefined ? controlledToDate : internalToDate;
+  const setFromDate = (val: dayjs.Dayjs | null) => {
+    if (onFromDateChange) onFromDateChange(val);
+    else setInternalFromDate(val);
+  };
+  const setToDate = (val: dayjs.Dayjs | null) => {
+    if (onToDateChange) onToDateChange(val);
+    else setInternalToDate(val);
+  };
   const [searchEmployee, setSearchEmployee] = useState('');
   const [openFilters, setOpenFilters] = useState(false);
   const [internalEmployees, setInternalEmployees] = useState<any[]>([]);
@@ -225,11 +243,17 @@ export function ShiftRosterMonthlyView({
     return selectedEmployees.map((e) => (typeof e === 'string' ? e : e.name));
   }, [isRestrictedEmployee, user?.employee, selectedEmployees]);
 
+  const fromDateStr = fromDate?.isValid() ? fromDate.format('YYYY-MM-DD') : undefined;
+  const toDateStr = toDate?.isValid() ? toDate.format('YYYY-MM-DD') : undefined;
+
   const { data, loading, loadingMore, hasMore, totalCount, refetch, loadMore } = useMonthlyRoster(
     month,
     year,
     selectedDept !== 'all' ? selectedDept : undefined,
-    employeeFilterParam
+    employeeFilterParam,
+    50,
+    fromDateStr,
+    toDateStr
   );
 
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -683,6 +707,9 @@ export function ShiftRosterMonthlyView({
                 value={fromDate}
                 onChange={(newValue) => {
                   setFromDate(newValue);
+                  if (newValue?.isValid() && toDate?.isValid() && toDate.isBefore(newValue, 'day')) {
+                    setToDate(newValue);
+                  }
                   if (
                     newValue?.isValid() &&
                     (newValue.month() !== currentDate.month() || newValue.year() !== currentDate.year())
@@ -706,7 +733,14 @@ export function ShiftRosterMonthlyView({
                 label="To Date"
                 format="DD-MM-YYYY"
                 value={toDate}
-                onChange={(newValue) => setToDate(newValue)}
+                minDate={fromDate?.isValid() ? fromDate : undefined}
+                onChange={(newValue) => {
+                  if (newValue?.isValid() && fromDate?.isValid() && newValue.isBefore(fromDate, 'day')) {
+                    setToDate(fromDate);
+                    return;
+                  }
+                  setToDate(newValue);
+                }}
                 slotProps={{
                   textField: {
                     size: 'small',
@@ -1334,10 +1368,10 @@ export function ShiftRosterMonthlyView({
                         border: '1px dashed #cbd5e1',
                       };
 
-                      if (isHoliday && cell?.source !== 'ROSTER') {
+                      if (isHoliday) {
                         chipCode = 'H';
                         chipStyle = { bg: '#fee2e2', color: '#ef4444', border: '1px solid #fca5a5' };
-                      } else if (isWeeklyOff && cell?.source !== 'ROSTER') {
+                      } else if (isWeeklyOff) {
                         chipCode = 'WO';
                         chipStyle = { bg: '#fee2e2', color: '#ef4444', border: '1px solid #fca5a5' };
                       } else if (cell?.shift) {
@@ -1346,9 +1380,9 @@ export function ShiftRosterMonthlyView({
                         chipStyle = pal;
                       }
 
-                      const tooltipText = (isHoliday && cell?.source !== 'ROSTER')
+                      const tooltipText = isHoliday
                         ? `Holiday: ${d.holiday_name || 'Public Holiday'}\n${d.date}`
-                        : (isWeeklyOff && cell?.source !== 'ROSTER')
+                        : isWeeklyOff
                         ? `Weekly Off\n${d.date}`
                         : cell?.shift
                         ? `${cell.shift_name || cell.shift}\n${d.date}\nSource: ${cell.source || 'ROSTER'}`
