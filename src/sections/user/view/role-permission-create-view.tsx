@@ -558,10 +558,10 @@ export const isActionAllowed = (moduleId: string, screenId: string, key: string)
         return false;
     }
 
-    // 4. Only Lead, Clients, and Company have Import permission. Other modules do not.
+    // 4. Modules/screens that support Import permission.
     if (key === 'import_permission') {
         const isImportAllowedModule = mod === 'lead' || mod === 'clients' || mod === 'company' || mod === 'attendance' || mod === 'asset_record';
-        const isImportAllowedScreen = scr === 'leads' || scr === 'clients' || scr === 'company' || mod === 'attendance_list' || mod === 'asset_list' || mod === 'asset_assignments';
+        const isImportAllowedScreen = scr === 'leads' || scr === 'clients' || scr === 'company' || scr === 'employee list' || scr === 'employee_list' || mod === 'attendance_list' || mod === 'asset_list' || mod === 'asset_assignments';
         return isImportAllowedModule || isImportAllowedScreen;
     }
 

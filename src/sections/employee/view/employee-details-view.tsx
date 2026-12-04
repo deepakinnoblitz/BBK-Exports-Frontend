@@ -22,6 +22,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+import LoadingButton from '@mui/lab/LoadingButton';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
 
@@ -962,18 +963,19 @@ export function EmployeeDetailsView() {
 
             <ConfirmDialog
                 open={confirmRemoveOpen}
-                onClose={() => setConfirmRemoveOpen(false)}
+                onClose={() => { if (!removingBiometrics) setConfirmRemoveOpen(false); }}
+                isLoading={removingBiometrics}
                 title="Remove Face Biometrics"
                 content={`Are you sure you want to remove enrolled facial biometrics for ${employee?.employee_name}? They will not be able to use the automated face line change kiosk until re-enrolled.`}
                 action={
-                    <Button
+                    <LoadingButton
                         variant="contained"
                         color="error"
+                        loading={removingBiometrics}
                         onClick={handleConfirmRemoveBiometrics}
-                        disabled={removingBiometrics}
                     >
-                        {removingBiometrics ? 'Removing...' : 'Confirm Remove'}
-                    </Button>
+                        Confirm Remove
+                    </LoadingButton>
                 }
             />
         </DashboardContent>

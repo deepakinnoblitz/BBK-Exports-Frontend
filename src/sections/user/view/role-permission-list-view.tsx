@@ -13,6 +13,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import LoadingButton from '@mui/lab/LoadingButton';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
@@ -306,8 +307,11 @@ export function RolePermissionListView({ onEdit, onView }: RolePermissionListVie
         setOpenDelete(true);
     };
 
+    const [isDeleting, setIsDeleting] = useState(false);
+
     const handleConfirmDelete = async () => {
         if (!permissionToDelete) return;
+        setIsDeleting(true);
         try {
             await deleteRolePermission(permissionToDelete);
             enqueueSnackbar('Role permission deleted successfully', { variant: 'success' });
@@ -315,6 +319,7 @@ export function RolePermissionListView({ onEdit, onView }: RolePermissionListVie
         } catch (error: any) {
             enqueueSnackbar(error.message || 'Delete failed', { variant: 'error' });
         } finally {
+            setIsDeleting(false);
             setOpenDelete(false);
             setPermissionToDelete(null);
         }
@@ -453,13 +458,14 @@ export function RolePermissionListView({ onEdit, onView }: RolePermissionListVie
 
             <ConfirmDialog
                 open={openDelete}
-                onClose={() => setOpenDelete(false)}
+                onClose={() => { if (!isDeleting) setOpenDelete(false); }}
+                isLoading={isDeleting}
                 title="Delete"
                 content="Are you sure you want to delete this role permission configuration?"
                 action={
-                    <Button variant="contained" color="error" onClick={handleConfirmDelete} sx={{ borderRadius: 1.5, minWidth: 100 }}>
+                    <LoadingButton variant="contained" color="error" loading={isDeleting} onClick={handleConfirmDelete} sx={{ borderRadius: 1.5, minWidth: 100 }}>
                         Delete
-                    </Button>
+                    </LoadingButton>
                 }
             />
         </>

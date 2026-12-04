@@ -11,6 +11,7 @@ import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import Typography from '@mui/material/Typography';
+import LoadingButton from '@mui/lab/LoadingButton';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -178,8 +179,11 @@ export const UserPermissionView = forwardRef(({ hideHeader = false, hideActionBu
         setOpenDelete(true);
     };
 
+    const [isDeleting, setIsDeleting] = useState(false);
+
     const handleConfirmDelete = async () => {
         if (!permissionToDelete) return;
+        setIsDeleting(true);
         try {
             await deleteUserPermission(permissionToDelete);
             setSnackbar({ open: true, message: 'User permission deleted successfully', severity: 'success' });
@@ -187,6 +191,7 @@ export const UserPermissionView = forwardRef(({ hideHeader = false, hideActionBu
         } catch (error: any) {
             setSnackbar({ open: true, message: error.message || 'Delete failed', severity: 'error' });
         } finally {
+            setIsDeleting(false);
             setOpenDelete(false);
             setPermissionToDelete(null);
         }
@@ -348,13 +353,14 @@ export const UserPermissionView = forwardRef(({ hideHeader = false, hideActionBu
 
             <ConfirmDialog
                 open={openDelete}
-                onClose={() => setOpenDelete(false)}
+                onClose={() => { if (!isDeleting) setOpenDelete(false); }}
+                isLoading={isDeleting}
                 title="Delete User Permission"
                 content="Are you sure you want to delete this user permission?"
                 action={
-                    <Button variant="contained" color="error" onClick={handleConfirmDelete}>
+                    <LoadingButton variant="contained" color="error" loading={isDeleting} onClick={handleConfirmDelete}>
                         Delete
-                    </Button>
+                    </LoadingButton>
                 }
             />
 
