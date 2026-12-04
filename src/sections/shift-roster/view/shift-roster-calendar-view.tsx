@@ -72,6 +72,8 @@ export function ShiftRosterCalendarView({
   onSelectEmployee,
   refreshTrigger,
   isHR,
+  fromDate,
+  toDate,
 }: {
   canCreate?: boolean;
   canEdit?: boolean;
@@ -81,6 +83,8 @@ export function ShiftRosterCalendarView({
   onSelectEmployee?: (emp: any | null) => void;
   refreshTrigger?: number;
   isHR?: boolean;
+  fromDate?: dayjs.Dayjs | null;
+  toDate?: dayjs.Dayjs | null;
 }) {
   const { user } = useAuth();
   const isHRUser =
@@ -163,9 +167,24 @@ export function ShiftRosterCalendarView({
   }, [selectedEmployees]);
 
   // Calendar dates
-  const [currentDate, setCurrentDate] = useState<dayjs.Dayjs>(dayjs());
-  const startDate = currentDate.startOf('month').format('YYYY-MM-DD');
-  const endDate = currentDate.endOf('month').format('YYYY-MM-DD');
+  const [currentDate, setCurrentDate] = useState<dayjs.Dayjs>(
+    fromDate?.isValid() ? fromDate : dayjs()
+  );
+  const hasRangeFilter = Boolean(fromDate?.isValid() && toDate?.isValid());
+  const startDate = hasRangeFilter
+    ? fromDate!.format('YYYY-MM-DD')
+    : currentDate.startOf('month').format('YYYY-MM-DD');
+  const endDate = hasRangeFilter
+    ? toDate!.format('YYYY-MM-DD')
+    : currentDate.endOf('month').format('YYYY-MM-DD');
+
+  useEffect(() => {
+    if (fromDate?.isValid()) {
+      setCurrentDate(fromDate);
+      setMiniCalDate(fromDate);
+      calendarRef.current?.getApi().gotoDate(fromDate.toDate());
+    }
+  }, [fromDate]);
 
   // Quick dialog state
   const [openDialog, setOpenDialog] = useState(false);
@@ -1044,6 +1063,15 @@ export function ShiftRosterCalendarView({
               ref={calendarRef}
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
               initialView={activeView}
+              initialDate={fromDate?.isValid() ? fromDate.toDate() : undefined}
+              validRange={
+                hasRangeFilter
+                  ? {
+                      start: fromDate!.format('YYYY-MM-DD'),
+                      end: toDate!.add(1, 'day').format('YYYY-MM-DD'),
+                    }
+                  : undefined
+              }
               showNonCurrentDates={false}
               headerToolbar={false}
               selectable={canCreate}

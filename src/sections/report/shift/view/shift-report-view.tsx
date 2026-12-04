@@ -1010,7 +1010,14 @@ export function ShiftReportView() {
                   label="To Date"
                   format="DD-MM-YYYY"
                   value={toDate}
-                  onChange={(newValue) => setToDate(newValue)}
+                  minDate={fromDate?.isValid() ? fromDate : undefined}
+                  onChange={(newValue) => {
+                    if (newValue?.isValid() && fromDate?.isValid() && newValue.isBefore(fromDate, 'day')) {
+                      setToDate(fromDate);
+                      return;
+                    }
+                    setToDate(newValue);
+                  }}
                   sx={{
                     bgcolor: 'background.paper',
                     borderRadius: 1.5,
