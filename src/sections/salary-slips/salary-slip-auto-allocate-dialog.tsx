@@ -130,6 +130,7 @@ interface Employee {
     designation?: string;
     employee_type?: string;
     branch?: string;
+    date_of_joining?: string;
 }
 
 interface EmployeeCardProps {
@@ -285,11 +286,15 @@ export default function SalarySlipAutoAllocateDialog({ open, onClose, onSuccess,
             setFetchingEmployees(true);
             const data = await getDoctypeList(
                 'Employee',
-                ['name', 'employee_name', 'department', 'designation', 'employee_type', 'branch'],
+                ['name', 'employee_name', 'department', 'designation', 'employee_type', 'branch', 'date_of_joining'],
                 { status: 'Active' }
             );
-            setEmployees(data || []);
-            setSelectedEmployees((data || []).map((emp: Employee) => emp.name)); // Select all by default
+            const periodEnd = dayjs(`${year.year()}-${String(month).padStart(2, '0')}-01`).endOf('month');
+            const eligibleEmployees = (data || []).filter(
+                (emp: Employee) => !emp.date_of_joining || !dayjs(emp.date_of_joining).isAfter(periodEnd, 'day')
+            );
+            setEmployees(eligibleEmployees);
+            setSelectedEmployees(eligibleEmployees.map((emp: Employee) => emp.name)); // Select all eligible by default
             setVisibleCount(40);
             setStep(2);
         } catch (error: any) {
