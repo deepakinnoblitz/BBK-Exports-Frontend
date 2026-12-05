@@ -11,7 +11,27 @@ export async function login(usr: string, pwd: string) {
   });
 
   if (!res.ok) {
-    throw new Error('LOGIN_FAILED');
+    let errorMessage = 'Invalid email or password';
+    try {
+      const errData = await res.json();
+      if (errData?._server_messages) {
+        const msgs = JSON.parse(errData._server_messages);
+        if (Array.isArray(msgs) && msgs.length > 0) {
+          const parsed = JSON.parse(msgs[0]);
+          if (parsed?.message) {
+            errorMessage = parsed.message;
+          }
+        }
+      } else if (errData?.message) {
+        errorMessage =
+          errData.message === 'Invalid login credentials'
+            ? 'Invalid email or password'
+            : errData.message;
+      }
+    } catch {
+      // keep default message
+    }
+    throw new Error(errorMessage);
   }
 
   return res.json();

@@ -60,8 +60,8 @@ export function SignInView() {
 
       // Redirect to dashboard (Force reload to ensure auth state/cookies are synced)
       window.location.href = '/';
-    } catch {
-      setError('Invalid email or password');
+    } catch (err: any) {
+      setError(err?.message || 'Invalid email or password');
       setSnackbarOpen(true);
     } finally {
       setLoading(false);
