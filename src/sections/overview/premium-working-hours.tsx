@@ -19,6 +19,7 @@ type AttendanceRecord = {
     check_in: string | null;
     check_out: string | null;
     working_hours: number;
+    expected_hours?: number;
     holiday_info?: string;
     holiday_is_working_day: number;
 };
@@ -127,6 +128,7 @@ export function PremiumWorkingHours({ title = 'Weekly Working Hours', data, sour
         const hasCheckIn = Boolean(record.check_in);
         const hasCheckOut = Boolean(record.check_out);
         const hours = record.working_hours || 0;
+        const targetHours = Number(record.expected_hours || 8);
 
         if (holiday) {
             return {
@@ -135,7 +137,7 @@ export function PremiumWorkingHours({ title = 'Weekly Working Hours', data, sour
                 subtitle: 'Holiday - enjoy the day',
                 chip: 'HOLIDAY',
                 icon: 'solar:sun-bold-duotone',
-                color: '#f59e0b',
+                color: '#0284c7',
                 isToday,
             };
         }
@@ -153,7 +155,7 @@ export function PremiumWorkingHours({ title = 'Weekly Working Hours', data, sour
             };
         }
 
-        if (hours >= 8) {
+        if (hours >= targetHours || (record.status === 'Present' && hasCheckOut)) {
             return {
                 label: 'Completed',
                 title: `${formatHours(hours)} logged`,
@@ -165,7 +167,7 @@ export function PremiumWorkingHours({ title = 'Weekly Working Hours', data, sour
             };
         }
 
-        if (hours >= 4) {
+        if (record.status === 'Half Day' || hours >= targetHours / 2) {
             return {
                 label: 'Partial',
                 title: `${formatHours(hours)} logged`,
@@ -232,7 +234,7 @@ export function PremiumWorkingHours({ title = 'Weekly Working Hours', data, sour
         { label: 'Partial', color: theme.palette.warning.main },
         { label: 'Absent', color: theme.palette.error.main },
         { label: 'Missing / No Data', color: '#64748b' },
-        { label: 'Holiday', color: '#f59e0b' },
+        { label: 'Holiday', color: '#0284c7' },
     ];
 
     return (
