@@ -1302,7 +1302,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
   const renderCategoryAccordion = (
     cat: typeof CATEGORIES[0],
     defaultExpanded: boolean,
-    children: React.ReactNode
+    children: React.ReactNode,
+    customSubtitle?: string
   ) => (
     <Accordion
       key={cat.key}
@@ -1349,7 +1350,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
               {cat.title}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-              {cat.subtitle}
+              {customSubtitle ?? cat.subtitle}
             </Typography>
           </Box>
         </Stack>
@@ -1598,8 +1599,18 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
           {CATEGORIES.filter((cat) => cat.key !== 'general').map((cat, idx) => {
             const slabs = getParsedSlabs(cat.key);
             const ptEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_pt', 1));
-            const ptFreq = getFieldVal(cat.key, 'pt_deduction_frequency', 'Half-Yearly Deduction');
+            const rawPtFreq: string = getFieldVal(cat.key, 'pt_deduction_frequency', 'Half-Yearly Deduction');
+            const ptFreq = rawPtFreq === 'Monthly'
+              ? 'Every Month Deduction'
+              : (rawPtFreq === 'Half-Yearly (Sep & Feb)' || !rawPtFreq)
+                ? 'Half-Yearly Deduction'
+                : rawPtFreq;
             const ptMonths = getFieldVal(cat.key, 'pt_half_yearly_months', 'April, September');
+            const ptSubtitle = !ptEnabled
+              ? `Professional Tax (PT) disabled for ${cat.title.replace(' Settings', '')}`
+              : ptFreq === 'Every Month Deduction'
+                ? `Monthly PT deduction using ${slabs.length} configured slab tier(s)`
+                : `Half-Yearly PT deduction (${String(ptMonths || 'April, September').replace(', ', ' & ')}) using ${slabs.length} configured slab tier(s)`;
 
             return renderCategoryAccordion(
               cat,
@@ -1864,7 +1875,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     </Table>
                   </TableContainer>
                 </Box>
-              </Stack>
+              </Stack>,
+              ptSubtitle
             );
           })}
 
@@ -1928,7 +1940,12 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
               <Stack spacing={2.5}>
                 {getParsedOtherPTRules().map((rule, idx) => {
                   const ptEnabled = isCheckEnabled(rule.enabled);
-                  const ptFreq = rule.pt_deduction_frequency || 'Half-Yearly Deduction';
+                  const rawRulePtFreq: string = rule.pt_deduction_frequency || 'Half-Yearly Deduction';
+                  const ptFreq = rawRulePtFreq === 'Monthly'
+                    ? 'Every Month Deduction'
+                    : (rawRulePtFreq === 'Half-Yearly (Sep & Feb)' || !rawRulePtFreq)
+                      ? 'Half-Yearly Deduction'
+                      : rawRulePtFreq;
                   const ptMonths = rule.pt_half_yearly_months || 'April, September';
                   const slabs = rule.pt_slabs && rule.pt_slabs.length > 0 ? rule.pt_slabs : DEFAULT_PT_SLABS;
 
@@ -5532,7 +5549,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                             disabled={!employerStatutoryEnabled}
                           >
                             <MenuItem value="Statutory PF Wage (Capped at Ceiling)">Statutory PF Wage (Capped at Ceiling)</MenuItem>
-                            <MenuItem value="Percentage of Gross Salary">Percentage of Gross Salary</MenuItem>
+                            <MenuItem value="Percentage of Gross Salary">Percentage of Earned Gross Salary</MenuItem>
                             <MenuItem value="Actual PF Wage (Uncapped)">Actual PF Wage (Uncapped)</MenuItem>
                           </Select>
                         </FormControl>
@@ -5550,7 +5567,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                           onChange={(e) => setFieldVal(cat.key, 'pf_admin_edli_gross_percent', e.target.value)}
                           placeholder="90"
                           disabled={!employerStatutoryEnabled}
-                          helperText="Calculated on: (Gross × % ) × Rate."
+                          helperText="Calculated on: (Earned Gross × %) × Rate."
                           slotProps={{
                             input: {
                               endAdornment: <InputAdornment position="end">%</InputAdornment>,
@@ -5655,8 +5672,10 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                   </Grid>
 
                   <Grid container spacing={3} sx={{ mt: 1 }}>
-                    {/* Bonus Provision Card */}
-                    <Grid size={{ xs: 12, md: 6 }}>
+                    {cat.key !== 'staff_ctc' && (
+                      <>
+                        {/* Bonus Provision Card */}
+                        <Grid size={{ xs: 12, md: 6 }}>
                       <Box
                         sx={{
                           p: 2.5,
@@ -5772,6 +5791,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         )}
                       </Box>
                     </Grid>
+                      </>
+                    )}
 
                     {/* Tea Expenses (Employer) Card */}
                     <Grid size={{ xs: 12, md: 6 }}>
@@ -6206,7 +6227,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                               onChange={(e) => handleUpdateSingleOtherEmployerStatutoryRule(rule.id, 'pf_admin_edli_basis', e.target.value)}
                             >
                               <MenuItem value="Statutory PF Wage (Capped at Ceiling)">Statutory PF Wage (Capped at Ceiling)</MenuItem>
-                              <MenuItem value="Percentage of Gross Salary">Percentage of Gross Salary</MenuItem>
+                              <MenuItem value="Percentage of Gross Salary">Percentage of Earned Gross Salary</MenuItem>
                               <MenuItem value="Actual PF Wage (Uncapped)">Actual PF Wage (Uncapped)</MenuItem>
                             </Select>
                           </FormControl>
@@ -6223,7 +6244,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                               onChange={(e) => handleUpdateSingleOtherEmployerStatutoryRule(rule.id, 'pf_admin_edli_gross_percent', Number(e.target.value))}
                               placeholder="100"
                               disabled={!ruleActive}
-                              helperText="Calculated on: (Gross × %) × Rate."
+                              helperText="Calculated on: (Earned Gross × %) × Rate."
                               slotProps={{
                                 input: {
                                   endAdornment: <InputAdornment position="end">%</InputAdornment>,
