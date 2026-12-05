@@ -6,6 +6,7 @@ import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import Button from '@mui/material/Button';
 import { alpha } from '@mui/material/styles';
@@ -114,7 +115,7 @@ export default function SalarySlipCreateDialog({ open, onClose, onSuccess, onErr
         const fetchEmployees = async () => {
             try {
                 setLoading(true);
-                const data = await getDoctypeList('Employee', ['name', 'employee_name', 'employee_id']);
+                const data = await getDoctypeList('Employee', ['name', 'employee_name', 'employee_id', 'date_of_joining']);
                 setEmployees(data);
             } catch (error) {
                 console.error('Failed to fetch employees:', error);
@@ -128,9 +129,26 @@ export default function SalarySlipCreateDialog({ open, onClose, onSuccess, onErr
         }
     }, [open]);
 
+    const selectedEmployeeDoc = useMemo(
+        () => employees.find((e) => e.name === formData.employee),
+        [employees, formData.employee]
+    );
+
+    const isBeforeJoining = Boolean(
+        selectedEmployeeDoc?.date_of_joining &&
+        formData.pay_period_end &&
+        dayjs(selectedEmployeeDoc.date_of_joining).isAfter(formData.pay_period_end, 'day')
+    );
+
     const handlePreview = () => {
         if (!formData.employee) {
             onError('Please select an employee');
+            return;
+        }
+        if (isBeforeJoining) {
+            onError(
+                `Cannot generate Salary Slip before employee's Date of Joining (${dayjs(selectedEmployeeDoc.date_of_joining).format('DD-MM-YYYY')})`
+            );
             return;
         }
 
@@ -144,6 +162,12 @@ export default function SalarySlipCreateDialog({ open, onClose, onSuccess, onErr
         try {
             if (!formData.employee) {
                 onError('Please select an employee');
+                return;
+            }
+            if (isBeforeJoining) {
+                onError(
+                    `Cannot generate Salary Slip before employee's Date of Joining (${dayjs(selectedEmployeeDoc.date_of_joining).format('DD-MM-YYYY')})`
+                );
                 return;
             }
 
@@ -339,6 +363,13 @@ export default function SalarySlipCreateDialog({ open, onClose, onSuccess, onErr
                             </Stack>
                         </Box>
                     </LocalizationProvider>
+
+                    {isBeforeJoining && (
+                        <Alert severity="warning">
+                            Cannot generate Salary Slip before employee&apos;s Date of Joining (
+                            {dayjs(selectedEmployeeDoc?.date_of_joining).format('DD-MM-YYYY')}).
+                        </Alert>
+                    )}
                 </Stack>
             </DialogContent>
 
@@ -348,7 +379,7 @@ export default function SalarySlipCreateDialog({ open, onClose, onSuccess, onErr
                         variant="outlined"
                         color="primary"
                         onClick={handlePreview}
-                        disabled={!formData.employee}
+                        disabled={!formData.employee || isBeforeJoining}
                         startIcon={<Iconify icon="solar:eye-bold" />}
                         sx={{ borderRadius: 1.5, height: 40 }}
                     >
@@ -359,7 +390,7 @@ export default function SalarySlipCreateDialog({ open, onClose, onSuccess, onErr
                     variant="contained"
                     loading={submitting}
                     onClick={handleSubmit}
-                    disabled={!formData.employee}
+                    disabled={!formData.employee || isBeforeJoining}
                 >
                     {slip ? 'Update' : 'Generate'}
                 </LoadingButton>
