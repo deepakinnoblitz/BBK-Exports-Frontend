@@ -1039,6 +1039,29 @@ export function LineRosterMonthlyView({
                 width: 26,
                 height: 22,
                 borderRadius: '6px',
+                bgcolor: '#fee2e2',
+                color: '#ef4444',
+                border: '1px solid #fca5a5',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              WO
+            </Box>
+            <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+              Weekly Off
+            </Typography>
+          </Stack>
+
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Box
+              sx={{
+                width: 26,
+                height: 22,
+                borderRadius: '6px',
                 bgcolor: '#f8fafc',
                 color: '#94a3b8',
                 border: '1px dashed #cbd5e1',
@@ -1168,7 +1191,7 @@ export function LineRosterMonthlyView({
 
                     {/* Day Line Cells */}
                     {displayDays.map((d) => {
-                      const isFullHoliday = d.is_holiday && !sortedEmployees.some((e) => e.lines?.[d.date]?.source === 'ROSTER');
+                      const isFullHoliday = d.is_holiday;
 
                       if (isFullHoliday) {
                         if (empIndex === 0) {
@@ -1239,6 +1262,7 @@ export function LineRosterMonthlyView({
                       const cell = emp.lines?.[d.date];
                       const isToday = d.date === todayStr;
                       const isHoliday = d.is_holiday;
+                      const isWeeklyOff = cell?.is_weekly_off;
 
                       let chipCode = '-';
                       let chipStyle = {
@@ -1247,8 +1271,11 @@ export function LineRosterMonthlyView({
                         border: '1px dashed #cbd5e1',
                       };
 
-                      if (isHoliday && cell?.source !== 'ROSTER') {
+                      if (isHoliday) {
                         chipCode = 'H';
+                        chipStyle = { bg: '#fee2e2', color: '#ef4444', border: '1px solid #fca5a5' };
+                      } else if (isWeeklyOff) {
+                        chipCode = 'WO';
                         chipStyle = { bg: '#fee2e2', color: '#ef4444', border: '1px solid #fca5a5' };
                       } else if (cell?.line_order || cell?.line_name) {
                         const lineKey = cell.line_order || cell.line_name;
@@ -1257,8 +1284,10 @@ export function LineRosterMonthlyView({
                         chipStyle = pal;
                       }
 
-                      const tooltipText = (isHoliday && cell?.source !== 'ROSTER')
+                      const tooltipText = isHoliday
                         ? `Holiday: ${d.holiday_name || 'Public Holiday'}\n${d.date}`
+                        : isWeeklyOff
+                        ? `Weekly Off\n${d.date}`
                         : (cell?.line_order || cell?.line_name)
                         ? `${cell.line_name || cell.line_order}\n${d.date}\nSource: ${cell.source || 'ROSTER'}`
                         : `Unassigned\n${d.date}`;

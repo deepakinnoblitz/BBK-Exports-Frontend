@@ -89,7 +89,7 @@ export function LineRosterBulkDialog({ open, onClose, onSuccess }: Props) {
   const loadDropdowns = async () => {
     try {
       setLoadingData(true);
-      const lineRes = await getDoctypeList('Line Order', ['name', 'line_name', 'description']);
+      const lineRes = await getDoctypeList('Line Order', ['name', 'line_name', 'description'], { status: 'Active' });
       setLines(lineRes || []);
     } catch (err: any) {
       console.error('Failed to load masters:', err);
@@ -498,7 +498,8 @@ export function LineRosterBulkDialog({ open, onClose, onSuccess }: Props) {
                     <TableRow sx={{ '& th': { borderBottom: (theme) => `1px solid ${theme.palette.divider}`, bgcolor: 'background.neutral', fontWeight: 700 } }}>
                       <TableCell sx={{ fontWeight: 700 }}>Employee</TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>Department</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Line</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Current Line</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>To Line</TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>Effective Period</TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>Conflicts</TableCell>
                     </TableRow>
@@ -520,13 +521,22 @@ export function LineRosterBulkDialog({ open, onClose, onSuccess }: Props) {
                         </TableCell>
                         <TableCell>{item.department || '-'}</TableCell>
                         <TableCell>
-                          <Label variant="soft" color="info">{item.new_line || item.line_order}</Label>
+                          {item.current_line || item.current_default_line ? (
+                            <Label variant="soft" color="default">{item.current_line || item.current_default_line}</Label>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Label variant="soft" color="info">{item.new_line_name || item.new_line || item.line_order}</Label>
                         </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {item.effective_from} → {item.effective_to}
                         </TableCell>
                         <TableCell>
-                          {item.conflicts && item.conflicts.length > 0 ? (
+                          {item.is_same_line ? (
+                            <Label variant="soft" color="warning">Skipped (Same Line)</Label>
+                          ) : item.conflicts && item.conflicts.length > 0 ? (
                             <Label variant="soft" color="error">{item.conflicts.length} conflict(s)</Label>
                           ) : (
                             <Label variant="soft" color="success">None (Clean)</Label>

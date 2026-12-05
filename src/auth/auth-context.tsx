@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router';
+  import { useLocation } from 'react-router';
 import { useRef, useState, useEffect, useContext, useCallback, createContext } from 'react';
 
 import { getCurrentUserInfo } from 'src/api/auth';
@@ -65,9 +65,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const updatedUser = await getCurrentUserInfo();
       if (updatedUser) {
         setUser(updatedUser);
+      } else {
+        setUser(null);
+        if (!window.location.pathname.includes('/sign-in')) {
+          window.location.href = '/sign-in';
+        }
       }
     } catch {
-      // Keep existing user state if background refresh fails
+      // Keep existing user state if background network request fails
     }
   }, []);
 
@@ -100,9 +105,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (!document.hidden && !window.location.pathname.includes('/sign-in')) {
+        refreshUser();
+      }
+    }, 10000);
     return () => {
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
     };
   }, [refreshUser]);
 

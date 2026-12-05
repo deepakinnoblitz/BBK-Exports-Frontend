@@ -45,11 +45,13 @@ const LINE_COLORS: Record<string, string> = {
   'Line 4': '#6366F1',
   'Line 5': '#EC4899',
   Holiday: '#EF4444',
+  'Weekly Off': '#64748b',
   Default: COMMON_COLORS.emerald.main,
 };
 
-const getLineColor = (lineName?: string, isHoliday?: boolean) => {
+const getLineColor = (lineName?: string, isHoliday?: boolean, isWeeklyOff?: boolean) => {
   if (isHoliday) return LINE_COLORS.Holiday;
+  if (isWeeklyOff) return LINE_COLORS['Weekly Off'];
   if (!lineName) return LINE_COLORS.Default;
   const match = Object.keys(LINE_COLORS).find((k) =>
     lineName.toLowerCase().includes(k.toLowerCase())
@@ -368,7 +370,8 @@ export function LineRosterCalendarView({
       filteredEvents.map((evt: any) => {
         const lineName = evt.line_name || evt.extendedProps?.line_name || evt.title;
         const isHoliday = Boolean(evt.is_holiday || evt.extendedProps?.is_holiday);
-        const chipColor = getLineColor(lineName, isHoliday);
+        const isWeeklyOff = Boolean(evt.is_weekly_off || evt.extendedProps?.is_weekly_off || lineName === 'Weekly Off');
+        const chipColor = getLineColor(lineName, isHoliday, isWeeklyOff);
 
         return {
           ...evt,
@@ -722,7 +725,8 @@ export function LineRosterCalendarView({
                       const dots = dayEvents.slice(0, 3).map((evt: any, idx: number) => {
                         const lineName = evt.line_name || evt.extendedProps?.line_name;
                         const isHol = Boolean(evt.is_holiday || evt.extendedProps?.is_holiday);
-                        const bg = getLineColor(lineName, isHol);
+                        const isWo = Boolean(evt.is_weekly_off || evt.extendedProps?.is_weekly_off || evt.title === 'Weekly Off');
+                        const bg = getLineColor(lineName, isHol, isWo);
                         return (
                           <Box
                             key={`${evt.id || idx}-${idx}`}

@@ -9,6 +9,7 @@
 /**
  * Show session expired message
  */
+let isRedirectingToSignIn = false;
 function showSessionExpiredMessage(): Promise<void> {
     return new Promise((resolve) => {
         // Create overlay
@@ -255,6 +256,20 @@ export async function frappeRequest(url: string, options: RequestInit = {}): Pro
         try {
             const clone = response.clone();
             const json = await clone.json();
+
+            if (
+                (response.status === 401 || json?.exc_type === 'AuthenticationError') &&
+                !String(url).includes('/api/method/login') &&
+                !String(url).includes('/api/method/logout') &&
+                !window.location.pathname.includes('/sign-in')
+            ) {
+                if (!isRedirectingToSignIn) {
+                    isRedirectingToSignIn = true;
+                    localStorage.clear();
+                    window.location.href = '/sign-in';
+                }
+                return response;
+            }
 
             if (isCSRFError(json)) {
                 console.warn('CSRF token invalid, refreshing...');

@@ -112,16 +112,22 @@ export function LineCalendar({ reportData, employee, fromDate, toDate, onEventCl
   const calendarEvents = reportData.map((row, index) => {
     const start = row.line_date ? dayjs(row.line_date).toDate() : new Date();
     const end = row.line_date ? dayjs(row.line_date).toDate() : new Date();
-    const lineDisplayName = row.line_name || row.line_order || (row.status === 'Weekly Off' ? 'Weekly Off' : 'Line');
+    const isHoliday = row.status === 'Holiday';
+    const isWeeklyOff = row.status === 'Weekly Off';
+    const lineDisplayName = isHoliday
+      ? 'Holiday'
+      : isWeeklyOff
+      ? 'Weekly Off'
+      : row.line_name || row.line_order || 'Line';
 
     return {
-      id: row.name || `line_${index}`,
+      id: `${row.employee}_${row.line_date}_${index}`,
       title: employee === 'all' ? `${row.employee_name} - ${lineDisplayName}` : lineDisplayName,
       start,
       end,
       allDay: true,
       extendedProps: {
-        lineName: row.line_name || row.line_order,
+        lineName: lineDisplayName,
         lineOrder: row.line_order,
         status: row.status,
         source: row.source,
