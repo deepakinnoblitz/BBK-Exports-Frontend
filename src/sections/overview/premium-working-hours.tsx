@@ -155,7 +155,7 @@ export function PremiumWorkingHours({ title = 'Weekly Working Hours', data, sour
             };
         }
 
-        if (hours >= targetHours || (record.status === 'Present' && hasCheckOut)) {
+        if (hours >= targetHours) {
             return {
                 label: 'Completed',
                 title: `${formatHours(hours)} logged`,
