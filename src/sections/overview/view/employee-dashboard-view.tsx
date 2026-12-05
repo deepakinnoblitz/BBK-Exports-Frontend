@@ -19,7 +19,6 @@ import { useAuth } from 'src/auth/auth-context';
 
 import { HRAnnouncements } from '../hr-announcements';
 import { EmployeeCalendar } from '../employee-calendar';
-import { HRDashboardTable } from '../hr-dashboard-table';
 import { LeaveStatusCards } from '../leave-status-cards';
 import { PremiumWorkingHours } from '../premium-working-hours';
 import { CalendarAttendanceChart } from '../calendar-attendance-chart';
@@ -290,33 +289,6 @@ export function EmployeeDashboardView() {
                                 })
                                 .filter(Boolean) as any[]
                         }
-                    />
-                </Grid>
-
-                {/* 6. Today's Birthdays */}
-                <Grid size={{ xs: 12, md: 6 }}>
-                    <HRDashboardTable
-                        title="Today's Birthdays"
-                        tableData={data.todays_birthdays || []}
-                        headLabel={[
-                            { id: 'index', label: 'S.No' },
-                            { id: 'employee_name', label: 'Employee Name' },
-                        ]}
-                        emptyMessage="No birthday today"
-                    />
-                </Grid>
-
-                {/* 7. Today's Leave */}
-                <Grid size={{ xs: 12, md: 6 }}>
-                    <HRDashboardTable
-                        title="Today's Leave"
-                        tableData={data.todays_leaves || []}
-                        headLabel={[
-                            { id: 'index', label: 'S.No' },
-                            { id: 'employee_name', label: 'Employee Name' },
-                            { id: 'employee', label: 'Employee ID' },
-                        ]}
-                        emptyMessage="No leave today"
                     />
                 </Grid>
 
