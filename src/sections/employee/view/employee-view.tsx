@@ -123,7 +123,10 @@ const SalaryRow = memo(({
     onRowRemove: (index: number, type: 'Earning' | 'Deduction') => void;
     hasError: boolean;
     onCreateComponent?: (type: 'Earning' | 'Deduction', index: number, initialName?: string) => void;
-}) => (
+}) => {
+    const amountInputRef = useRef<HTMLInputElement>(null);
+
+    return (
     <TableRow
         sx={{
             '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02) },
@@ -228,28 +231,41 @@ const SalaryRow = memo(({
                 )}
             />
         </TableCell>
-        <TableCell align="right" sx={{ py: 1, px: 2 }}>
+        <TableCell
+            align="right"
+            onClick={() => amountInputRef.current?.focus()}
+            sx={{ py: 1, px: 2, cursor: 'text' }}
+        >
             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: 140 }}>
+                <Stack direction="row" alignItems="center" spacing={0.5} sx={{ width: 140 }}>
                     <Typography
                         variant="body2"
                         sx={{
                             color: 'text.primary',
                             fontWeight: 600,
                             fontFamily: "Arial, 'sans-serif'",
-                            mr: 0.5
+                            userSelect: 'none',
+                            flexShrink: 0,
                         }}
                     >
                         {hrSettings.currency_symbol}
                     </Typography>
                     <TextField
+                        fullWidth
                         size="small"
                         type="number"
                         variant="standard"
-                        value={row.amount || ''}
+                        inputRef={amountInputRef}
+                        value={row.amount === 0 || row.amount === '0' || row.amount === undefined || row.amount === null ? '' : row.amount}
                         placeholder="0"
-                        onChange={(e) => onRowChange(index, type, 'amount', parseFloat(e.target.value) || 0)}
-                        inputProps={{ sx: { textAlign: 'right', typography: 'body2', fontWeight: 600, p: 0, width: 110 } }}
+                        onChange={(e) => {
+                            const cleaned = e.target.value.replace(/^0+(?=\d)/, '');
+                            onRowChange(index, type, 'amount', cleaned === '' ? 0 : cleaned);
+                        }}
+                        onBlur={() => {
+                            onRowChange(index, type, 'amount', parseFloat(String(row.amount || 0)) || 0);
+                        }}
+                        inputProps={{ min: 0, step: 'any', sx: { textAlign: 'right', typography: 'body2', fontWeight: 600, p: 0 } }}
                         InputProps={{ disableUnderline: true }}
                     />
                 </Stack>
@@ -265,7 +281,8 @@ const SalaryRow = memo(({
             </IconButton>
         </TableCell>
     </TableRow>
-));
+    );
+});
 
 SalaryRow.displayName = 'SalaryRow';
 
