@@ -7390,7 +7390,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     onChange={(e) => {
                       const enabled = e.target.checked ? 1 : 0;
                       if (enabled) {
-                        handleResetTdsDefaults();
+                        handleResetAllTdsDefaults();
                       } else {
                         onChange('enable_tds', 0);
                       }
