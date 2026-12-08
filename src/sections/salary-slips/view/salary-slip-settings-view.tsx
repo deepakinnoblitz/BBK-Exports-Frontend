@@ -66,15 +66,15 @@ export function SalarySlipSettingsView() {
       const storedStatutory = getStoredEmployerStatutoryRules();
       setFormData({
         ...settings,
-        workers_enable_overtime: settings.workers_enable_overtime ?? stored.workers ?? 1,
-        drivers_enable_overtime: settings.drivers_enable_overtime ?? stored.drivers ?? 1,
-        north_indian_enable_overtime: settings.north_indian_enable_overtime ?? stored.north_indian ?? 1,
-        staff_ctc_enable_employer_statutory: settings.staff_ctc_enable_employer_statutory ?? storedStatutory.staff_ctc ?? 1,
-        staff_non_ctc_enable_employer_statutory: settings.staff_non_ctc_enable_employer_statutory ?? storedStatutory.staff_non_ctc ?? 1,
-        workers_enable_employer_statutory: settings.workers_enable_employer_statutory ?? storedStatutory.workers ?? 1,
-        drivers_enable_employer_statutory: settings.drivers_enable_employer_statutory ?? storedStatutory.drivers ?? 1,
-        north_indian_enable_employer_statutory: settings.north_indian_enable_employer_statutory ?? storedStatutory.north_indian ?? 1,
-        enable_employer_statutory: settings.enable_employer_statutory ?? storedStatutory.general ?? 1,
+        workers_enable_overtime: settings.workers_enable_overtime ?? stored.workers ?? 0,
+        drivers_enable_overtime: settings.drivers_enable_overtime ?? stored.drivers ?? 0,
+        north_indian_enable_overtime: settings.north_indian_enable_overtime ?? stored.north_indian ?? 0,
+        staff_ctc_enable_employer_statutory: settings.staff_ctc_enable_employer_statutory ?? storedStatutory.staff_ctc ?? 0,
+        staff_non_ctc_enable_employer_statutory: settings.staff_non_ctc_enable_employer_statutory ?? storedStatutory.staff_non_ctc ?? 0,
+        workers_enable_employer_statutory: settings.workers_enable_employer_statutory ?? storedStatutory.workers ?? 0,
+        drivers_enable_employer_statutory: settings.drivers_enable_employer_statutory ?? storedStatutory.drivers ?? 0,
+        north_indian_enable_employer_statutory: settings.north_indian_enable_employer_statutory ?? storedStatutory.north_indian ?? 0,
+        enable_employer_statutory: settings.enable_employer_statutory ?? storedStatutory.general ?? 0,
       });
     }
   }, [settings, formData]);
@@ -112,6 +112,54 @@ export function SalarySlipSettingsView() {
   }, []);
 
   const handleSave = async () => {
+    const isInvalidMultiplier = (val: any) => {
+      const str = String(val ?? '').trim();
+      const num = Number(val);
+      return str === '' || Number.isNaN(num) || num < 1;
+    };
+
+    if (isInvalidMultiplier(formData?.workers_ot_rate_multiplier ?? '2')) {
+      setSnackbar({
+        open: true,
+        message: 'Workers OT Multiplier must be 1 or greater (cannot be 0).',
+        severity: 'error',
+      });
+      return;
+    }
+
+    if (isInvalidMultiplier(formData?.drivers_ot_rate_multiplier ?? '2')) {
+      setSnackbar({
+        open: true,
+        message: 'Drivers OT Multiplier must be 1 or greater (cannot be 0).',
+        severity: 'error',
+      });
+      return;
+    }
+
+    try {
+      const rawOtherRules = formData?.other_overtime_rules;
+      const parsedOtherRules = Array.isArray(rawOtherRules)
+        ? rawOtherRules
+        : typeof rawOtherRules === 'string' && rawOtherRules.trim()
+          ? JSON.parse(rawOtherRules)
+          : [];
+      if (Array.isArray(parsedOtherRules)) {
+        const invalidRule = parsedOtherRules.find(
+          (r: any) => r && r.calculation_type !== 'fixed' && isInvalidMultiplier(r.multiplier)
+        );
+        if (invalidRule) {
+          setSnackbar({
+            open: true,
+            message: `${invalidRule.employee_type || 'Other Employee'} OT Multiplier must be 1 or greater (cannot be 0).`,
+            severity: 'error',
+          });
+          return;
+        }
+      }
+    } catch {
+      // Ignore parse error; backend will validate
+    }
+
     try {
       setSaving(true);
       await updateHRMSSettings(formData);
@@ -122,15 +170,15 @@ export function SalarySlipSettingsView() {
         const storedStatutory = getStoredEmployerStatutoryRules();
         setFormData({
           ...freshSettings,
-          workers_enable_overtime: formData?.workers_enable_overtime ?? stored.workers ?? 1,
-          drivers_enable_overtime: formData?.drivers_enable_overtime ?? stored.drivers ?? 1,
-          north_indian_enable_overtime: formData?.north_indian_enable_overtime ?? stored.north_indian ?? 1,
-          staff_ctc_enable_employer_statutory: formData?.staff_ctc_enable_employer_statutory ?? storedStatutory.staff_ctc ?? 1,
-          staff_non_ctc_enable_employer_statutory: formData?.staff_non_ctc_enable_employer_statutory ?? storedStatutory.staff_non_ctc ?? 1,
-          workers_enable_employer_statutory: formData?.workers_enable_employer_statutory ?? storedStatutory.workers ?? 1,
-          drivers_enable_employer_statutory: formData?.drivers_enable_employer_statutory ?? storedStatutory.drivers ?? 1,
-          north_indian_enable_employer_statutory: formData?.north_indian_enable_employer_statutory ?? storedStatutory.north_indian ?? 1,
-          enable_employer_statutory: formData?.enable_employer_statutory ?? storedStatutory.general ?? 1,
+          workers_enable_overtime: formData?.workers_enable_overtime ?? stored.workers ?? 0,
+          drivers_enable_overtime: formData?.drivers_enable_overtime ?? stored.drivers ?? 0,
+          north_indian_enable_overtime: formData?.north_indian_enable_overtime ?? stored.north_indian ?? 0,
+          staff_ctc_enable_employer_statutory: formData?.staff_ctc_enable_employer_statutory ?? storedStatutory.staff_ctc ?? 0,
+          staff_non_ctc_enable_employer_statutory: formData?.staff_non_ctc_enable_employer_statutory ?? storedStatutory.staff_non_ctc ?? 0,
+          workers_enable_employer_statutory: formData?.workers_enable_employer_statutory ?? storedStatutory.workers ?? 0,
+          drivers_enable_employer_statutory: formData?.drivers_enable_employer_statutory ?? storedStatutory.drivers ?? 0,
+          north_indian_enable_employer_statutory: formData?.north_indian_enable_employer_statutory ?? storedStatutory.north_indian ?? 0,
+          enable_employer_statutory: formData?.enable_employer_statutory ?? storedStatutory.general ?? 0,
         });
       }
     } catch (error: any) {

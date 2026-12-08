@@ -91,6 +91,7 @@ export const hrNavData = [
     icon: <LuLayers size={18} />,
     children: [
       { title: 'Line', path: '/line-order' },
+      { title: 'Line Status', path: '/line-status' },
       { title: 'Employee Line Assignment', path: '/line-roster' },
       { title: 'Monthly Roster', path: '/monthly-line-roster' },
       { title: 'Line Rotation', path: '/line-rotation' },
@@ -234,6 +235,7 @@ export const hrNavData = [
       // { title: 'Project', path: '/project' },
       // { title: 'Activity Type', path: '/activity-type' },
       { title: 'Line', path: '/line-order' },
+      { title: 'Line Status', path: '/line-status' },
       { title: 'Shift', path: '/shift' },
       { title: 'Skill', path: '/skill' },
       { title: 'Bus - Travel Route', path: '/bus-travel-route' },

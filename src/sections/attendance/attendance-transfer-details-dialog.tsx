@@ -150,8 +150,8 @@ export function AttendanceTransferDetailsDialog({ open, onClose, batch }: Props)
                                     <TableRow>
                                         <TableCell>Employee</TableCell>
                                         <TableCell>Department</TableCell>
-                                        <TableCell align="center">Sunday In / Out</TableCell>
-                                        <TableCell align="center">Sunday Hours</TableCell>
+                                        <TableCell align="center">In / Out</TableCell>
+                                        <TableCell align="center">Working Hours</TableCell>
                                         <TableCell align="center">Previous Status</TableCell>
                                         <TableCell align="center">Adjusted Status</TableCell>
                                     </TableRow>
@@ -174,7 +174,11 @@ export function AttendanceTransferDetailsDialog({ open, onClose, batch }: Props)
                                             </TableCell>
                                             <TableCell align="center">
                                                 <Chip
-                                                    label={`${item.source_working_hours} hrs`}
+                                                    label={
+                                                        item.working_hours_display
+                                                            ? `${item.working_hours_display} hrs`
+                                                            : `${item.source_working_hours} hrs`
+                                                    }
                                                     size="small"
                                                     variant="outlined"
                                                 />

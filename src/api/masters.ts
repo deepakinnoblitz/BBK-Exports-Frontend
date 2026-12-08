@@ -2268,6 +2268,103 @@ export async function getLineOrder(name: string) {
     return (await res.json()).message;
 }
 
+// Line Status APIs
+export interface LineStatus {
+    name: string;
+    line_status_name: string;
+    status?: string;
+    description?: string;
+}
+
+export const fetchLineStatuses = (params: any) => {
+    const { search, ...restParams } = params;
+
+    const or_filters = search ? [
+        ["Line Status", "line_status_name", "like", `%${search}%`],
+        ["Line Status", "description", "like", `%${search}%`],
+    ] : undefined;
+
+    return fetchFrappeList("Line Status", {
+        ...restParams,
+        search: undefined,
+        or_filters
+    });
+};
+
+export async function createLineStatus(data: Partial<LineStatus>) {
+    const headers = await getAuthHeaders();
+    const res = await frappeRequest("/api/method/frappe.client.insert", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ doc: { doctype: "Line Status", ...data } })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(handleFrappeError(json, "Failed to create line status"));
+    return json.message;
+}
+
+export async function updateLineStatus(name: string, data: Partial<LineStatus>) {
+    const headers = await getAuthHeaders();
+    const res = await frappeRequest("/api/method/frappe.client.set_value", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ doctype: "Line Status", name, fieldname: data })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(handleFrappeError(json, "Failed to update line status"));
+    return json.message;
+}
+
+export async function deleteLineStatus(name: string) {
+    const headers = await getAuthHeaders();
+    const res = await frappeRequest("/api/method/frappe.client.delete", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ doctype: "Line Status", name })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(handleFrappeError(json, "Failed to delete line status"));
+    return true;
+}
+
+export async function renameLineStatus(oldName: string, newName: string) {
+    const headers = await getAuthHeaders();
+    const res = await frappeRequest("/api/method/frappe.client.rename_doc", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+            doctype: "Line Status",
+            old_name: oldName,
+            new_name: newName,
+            merge: false
+        })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(handleFrappeError(json, "Failed to rename line status"));
+
+    try {
+        await frappeRequest("/api/method/frappe.client.set_value", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+                doctype: "Line Status",
+                name: newName,
+                fieldname: { line_status_name: newName }
+            })
+        });
+    } catch (touchErr) {
+        console.error("Error touching Line Status after rename:", touchErr);
+    }
+
+    return json.message;
+}
+
+export async function getLineStatus(name: string) {
+    const res = await frappeRequest(`/api/method/frappe.client.get?doctype=Line Status&name=${encodeURIComponent(name)}`);
+    if (!res.ok) throw new Error("Failed to fetch line status details");
+    return (await res.json()).message;
+}
+
 // Shift APIs
 export interface Shift {
     name: string;
