@@ -1393,7 +1393,7 @@ export function SalarySlipEditView({ id: propId }: Props) {
                 })();
                 const otHours = Number(formData.ot_hours || 0);
 
-                const isOTEligible = (Boolean(summaryMatchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && (otHours > 0 || otAmount > 0);
+                const isOTEligible = (Boolean(summaryMatchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && otAmount > 0;
 
                 if (!isOTEligible) return null;
 
