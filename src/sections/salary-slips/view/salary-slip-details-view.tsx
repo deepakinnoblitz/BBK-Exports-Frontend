@@ -713,6 +713,9 @@ export function SalarySlipDetailsView({ id: propId }: Props) {
         })();
 
     const matchedOtRule = (() => {
+        if (slip?.ot_rule_snapshot && typeof slip.ot_rule_snapshot === 'object') {
+            return slip.ot_rule_snapshot;
+        }
         try {
             const raw = hrSettings.other_overtime_rules;
             const rules: any[] = typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []);
@@ -825,7 +828,7 @@ export function SalarySlipDetailsView({ id: propId }: Props) {
                 })();
                 const otHours = Number(slip.ot_hours || 0);
 
-                const isOTEligible = (Boolean(matchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && (otHours > 0 || otAmount > 0);
+                const isOTEligible = (Boolean(matchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && otAmount > 0;
 
                 if (!isOTEligible) return null;
 
