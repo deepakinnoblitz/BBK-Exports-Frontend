@@ -112,6 +112,54 @@ export function SalarySlipSettingsView() {
   }, []);
 
   const handleSave = async () => {
+    const isInvalidMultiplier = (val: any) => {
+      const str = String(val ?? '').trim();
+      const num = Number(val);
+      return str === '' || Number.isNaN(num) || num < 1;
+    };
+
+    if (isInvalidMultiplier(formData?.workers_ot_rate_multiplier ?? '2')) {
+      setSnackbar({
+        open: true,
+        message: 'Workers OT Multiplier must be 1 or greater (cannot be 0).',
+        severity: 'error',
+      });
+      return;
+    }
+
+    if (isInvalidMultiplier(formData?.drivers_ot_rate_multiplier ?? '2')) {
+      setSnackbar({
+        open: true,
+        message: 'Drivers OT Multiplier must be 1 or greater (cannot be 0).',
+        severity: 'error',
+      });
+      return;
+    }
+
+    try {
+      const rawOtherRules = formData?.other_overtime_rules;
+      const parsedOtherRules = Array.isArray(rawOtherRules)
+        ? rawOtherRules
+        : typeof rawOtherRules === 'string' && rawOtherRules.trim()
+          ? JSON.parse(rawOtherRules)
+          : [];
+      if (Array.isArray(parsedOtherRules)) {
+        const invalidRule = parsedOtherRules.find(
+          (r: any) => r && r.calculation_type !== 'fixed' && isInvalidMultiplier(r.multiplier)
+        );
+        if (invalidRule) {
+          setSnackbar({
+            open: true,
+            message: `${invalidRule.employee_type || 'Other Employee'} OT Multiplier must be 1 or greater (cannot be 0).`,
+            severity: 'error',
+          });
+          return;
+        }
+      }
+    } catch {
+      // Ignore parse error; backend will validate
+    }
+
     try {
       setSaving(true);
       await updateHRMSSettings(formData);

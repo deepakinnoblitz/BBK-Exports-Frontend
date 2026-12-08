@@ -4393,18 +4393,32 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                 <Divider />
 
                 <Grid container spacing={3}>
-                  {cat.key === 'workers' && (
+                  {cat.key === 'workers' && (() => {
+                    const rawWorkersOt = data.workers_ot_rate_multiplier;
+                    const workersOtVal = rawWorkersOt ?? '2';
+                    const isWorkersOtInvalid =
+                      otEnabled &&
+                      (String(workersOtVal).trim() === '' ||
+                        Number.isNaN(Number(workersOtVal)) ||
+                        Number(workersOtVal) < 1);
+
+                    return (
                     <>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField
                           fullWidth
                           type="number"
                           label="Workers OT Multiplier"
-                          value={data.workers_ot_rate_multiplier ?? '2'}
+                          value={workersOtVal}
                           onChange={(e) => onChange('workers_ot_rate_multiplier', e.target.value)}
                           placeholder="2"
                           disabled={!otEnabled}
-                          helperText="Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier"
+                          error={isWorkersOtInvalid}
+                          helperText={
+                            isWorkersOtInvalid
+                              ? 'Workers OT Multiplier must be 1 or greater (cannot be 0).'
+                              : 'Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier'
+                          }
                           slotProps={{
                             input: {
                               startAdornment: (
@@ -4414,7 +4428,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                               ),
                               endAdornment: <InputAdornment position="end">x</InputAdornment>,
                             },
-                            htmlInput: { min: 0, max: 5, step: 0.5 },
+                            htmlInput: { min: 1, max: 5, step: 0.5 },
                           }}
                         />
                       </Grid>
@@ -4441,33 +4455,48 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         />
                       </Grid>
                     </>
-                  )}
+                    );
+                  })()}
 
-                  {cat.key === 'drivers' && (
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="Drivers OT Multiplier"
-                        value={data.drivers_ot_rate_multiplier ?? '2'}
-                        onChange={(e) => onChange('drivers_ot_rate_multiplier', e.target.value)}
-                        placeholder="2"
-                        disabled={!otEnabled}
-                        helperText="Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier"
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <LuCalculator size={18} style={{ opacity: 0.6, marginLeft: 8 }} />
-                              </InputAdornment>
-                            ),
-                            endAdornment: <InputAdornment position="end">x</InputAdornment>,
-                          },
-                          htmlInput: { min: 0, max: 5, step: 0.5 },
-                        }}
-                      />
-                    </Grid>
-                  )}
+                  {cat.key === 'drivers' && (() => {
+                    const driversOtVal = data.drivers_ot_rate_multiplier ?? '2';
+                    const isDriversOtInvalid =
+                      otEnabled &&
+                      (String(driversOtVal).trim() === '' ||
+                        Number.isNaN(Number(driversOtVal)) ||
+                        Number(driversOtVal) < 1);
+
+                    return (
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                          fullWidth
+                          type="number"
+                          label="Drivers OT Multiplier"
+                          value={driversOtVal}
+                          onChange={(e) => onChange('drivers_ot_rate_multiplier', e.target.value)}
+                          placeholder="2"
+                          disabled={!otEnabled}
+                          error={isDriversOtInvalid}
+                          helperText={
+                            isDriversOtInvalid
+                              ? 'Drivers OT Multiplier must be 1 or greater (cannot be 0).'
+                              : 'Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier'
+                          }
+                          slotProps={{
+                            input: {
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <LuCalculator size={18} style={{ opacity: 0.6, marginLeft: 8 }} />
+                                </InputAdornment>
+                              ),
+                              endAdornment: <InputAdornment position="end">x</InputAdornment>,
+                            },
+                            htmlInput: { min: 1, max: 5, step: 0.5 },
+                          }}
+                        />
+                      </Grid>
+                    );
+                  })()}
 
                   {cat.key === 'north_indian' && (
                     <Grid size={{ xs: 12, sm: 6 }}>
@@ -4714,18 +4743,37 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         </Grid>
 
                         {/* Dynamic parameters for Gross */}
-                        {isGross && (
+                        {isGross && (() => {
+                          const otherOtVal = rule.multiplier ?? 2;
+                          const isOtherOtInvalid =
+                            Boolean(rule.enabled) &&
+                            (String(otherOtVal).trim() === '' ||
+                              Number.isNaN(Number(otherOtVal)) ||
+                              Number(otherOtVal) < 1);
+
+                          return (
                           <>
                             <Grid size={{ xs: 12, sm: 4 }}>
                               <TextField
                                 fullWidth
                                 type="number"
                                 label="OT Multiplier"
-                                value={rule.multiplier ?? 2}
-                                onChange={(e) => handleUpdateSingleOtherOvertimeRule(rule.id, 'multiplier', Number(e.target.value))}
+                                value={otherOtVal}
+                                onChange={(e) =>
+                                  handleUpdateSingleOtherOvertimeRule(
+                                    rule.id,
+                                    'multiplier',
+                                    e.target.value === '' ? '' : Number(e.target.value)
+                                  )
+                                }
                                 placeholder="2"
                                 disabled={!rule.enabled}
-                                helperText="e.g. 1.0 (Single Rate), 2.0 (Double Rate)"
+                                error={isOtherOtInvalid}
+                                helperText={
+                                  isOtherOtInvalid
+                                    ? 'OT Multiplier must be 1 or greater (cannot be 0).'
+                                    : 'e.g. 1.0 (Single Rate), 2.0 (Double Rate)'
+                                }
                                 slotProps={{
                                   input: {
                                     startAdornment: (
@@ -4735,7 +4783,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                                     ),
                                     endAdornment: <InputAdornment position="end">x</InputAdornment>,
                                   },
-                                  htmlInput: { min: 0.5, max: 5, step: 0.5 },
+                                  htmlInput: { min: 1, max: 5, step: 0.5 },
                                 }}
                               />
                             </Grid>
@@ -4778,7 +4826,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                               />
                             </Grid>
                           </>
-                        )}
+                          );
+                        })()}
 
                         {/* Dynamic parameters for Fixed Rate */}
                         {isFixed && (

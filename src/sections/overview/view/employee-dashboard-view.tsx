@@ -244,6 +244,9 @@ export function EmployeeDashboardView() {
                                         } else if (record.status === 'Half Day') {
                                             eventTitle = 'Half Day';
                                             bgColor = '#FFAB00'; // Orange
+                                        } else if (record.status === 'Missing' && !data.hide_missing) {
+                                            eventTitle = 'Missing';
+                                            bgColor = '#FFC107'; // Amber/Yellow for Missing
                                         } else if (
                                             record.status === 'Not Marked' &&
                                             isPast &&
