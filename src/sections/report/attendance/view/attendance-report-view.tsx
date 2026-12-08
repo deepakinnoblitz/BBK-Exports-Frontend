@@ -243,9 +243,12 @@ export function AttendanceReportView() {
         setOpenDetails(true);
     };
 
+    const getRowSelectionKey = (row: any) =>
+        row?.name ? String(row.name) : `${row?.employee || ''}_${row?.attendance_date || ''}_${row?.status || 'row'}`;
+
     const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (event.target.checked) {
-            const newSelected = visibleReportData.map((n) => n.name);
+            const newSelected = visibleReportData.map((n) => getRowSelectionKey(n));
             setSelected(newSelected);
             return;
         }
@@ -655,8 +658,10 @@ export function AttendanceReportView() {
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Attendance Report');
 
-            // Use all filtered data for export
-            const exportData = reportData;
+            // Export selected records when any are checked, otherwise export all filtered data
+            const exportData = selected.length > 0
+                ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+                : reportData;
 
             sheet.columns = [
                 { header: 'Date', key: 'date', width: 15 },
@@ -773,8 +778,10 @@ export function AttendanceReportView() {
         try {
             const doc = new jsPDF('landscape');
 
-            // Use all filtered data for export
-            const exportData = reportData;
+            // Export selected records when any are checked, otherwise export all filtered data
+            const exportData = selected.length > 0
+                ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+                : reportData;
 
             // Header
             doc.setFontSize(22);
@@ -1430,7 +1437,8 @@ export function AttendanceReportView() {
                                                         {visibleReportData
                                                             .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                                                             .map((row) => {
-                                                                const isSelected = selected.indexOf(row.name) !== -1;
+                                                                const rowKey = getRowSelectionKey(row);
+                                                                const isSelected = selected.indexOf(rowKey) !== -1;
                                                                 return (
                                                                     <TableRow
                                                                         key={`${row.name || 'missing'}_${row.employee}_${row.attendance_date}`}
@@ -1441,7 +1449,7 @@ export function AttendanceReportView() {
                                                                         <TableCell padding="checkbox">
                                                                             <Checkbox
                                                                                 checked={isSelected}
-                                                                                onClick={(event) => handleClick(event, row.name)}
+                                                                                onClick={(event) => handleClick(event, rowKey)}
                                                                             />
                                                                         </TableCell>
                                                                         <TableCell>{fDate(row.attendance_date, 'DD-MM-YYYY')}</TableCell>

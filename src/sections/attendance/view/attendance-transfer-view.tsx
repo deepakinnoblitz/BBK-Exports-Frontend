@@ -1032,12 +1032,9 @@ export function AttendanceTransferView() {
                                         }}
                                     >
                                         <MenuItem value="all">All Status</MenuItem>
+                                        <MenuItem value="Present">Present</MenuItem>
                                         <MenuItem value="Absent">Absent</MenuItem>
-                                        <MenuItem value="Not Marked">Not Marked</MenuItem>
                                         <MenuItem value="Half Day">Half Day</MenuItem>
-                                        <MenuItem value="On Leave">On Leave</MenuItem>
-                                        <MenuItem value="Holiday">Holiday</MenuItem>
-                                        <MenuItem value="Compensatory Off">Compensatory Off</MenuItem>
                                         <MenuItem value="Missing">Missing</MenuItem>
                                     </Select>
                                 </FormControl>

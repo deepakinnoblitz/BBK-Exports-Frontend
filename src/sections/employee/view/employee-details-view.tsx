@@ -316,7 +316,10 @@ export function EmployeeDetailsView() {
                                             {(employee.status === 'Inactive' || employee.date_of_leaving) && (
                                                 <DetailItem label="Date of Leaving (DOL)" value={employee.date_of_leaving ? fDate(employee.date_of_leaving, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
                                             )}
-                                            <DetailItem label="Line Order" value={employee.line_order} icon="solar:settings-minimalistic-bold" />
+                                            <DetailItem label="Line" value={employee.line_order} icon="solar:settings-minimalistic-bold" />
+                                            {employee.line_status && (
+                                                <DetailItem label="Line Status" value={employee.line_status} icon="solar:tag-bold" />
+                                            )}
                                             <DetailItem label="Shift" value={employee.shift} icon="solar:clock-circle-bold" />
                                             {(String(employee.employee_type || '').toLowerCase().includes('security') ||
                                               String(employee.designation || '').toLowerCase().includes('security') ||

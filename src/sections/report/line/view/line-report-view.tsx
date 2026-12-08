@@ -390,9 +390,12 @@ export function LineReportView() {
   );
 
   // Selection
+  const getRowSelectionKey = (row: any) =>
+    row?.name ? String(row.name) : `${row?.employee || ''}_${row?.line_date || ''}_${row?.line_order || ''}_${row?.status || 'row'}`;
+
   const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.checked) {
-      setSelected(listViewData.map((n) => n.name));
+      setSelected(listViewData.map((n) => getRowSelectionKey(n)));
       return;
     }
     setSelected([]);
@@ -503,7 +506,11 @@ export function LineReportView() {
           fgColor: { argb: 'FF059669' },
         };
 
-        listViewData.forEach((row) => {
+        const exportList = selected.length > 0
+          ? listViewData.filter((row) => selected.includes(getRowSelectionKey(row)))
+          : listViewData;
+
+        exportList.forEach((row) => {
           worksheet.addRow({
             line_date: row.line_date ? dayjs(row.line_date).format('DD-MM-YYYY') : '',
             employee: row.employee,
@@ -618,7 +625,11 @@ export function LineReportView() {
           ],
         ];
 
-        const body = listViewData.map((row) => [
+        const exportList = selected.length > 0
+          ? listViewData.filter((row) => selected.includes(getRowSelectionKey(row)))
+          : listViewData;
+
+        const body = exportList.map((row) => [
           row.line_date ? dayjs(row.line_date).format('DD-MM-YYYY') : '',
           row.employee_name || '',
           row.employee || '',
@@ -1229,18 +1240,19 @@ export function LineReportView() {
                           listViewData
                             .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                             .map((row) => {
-                              const isSelected = selected.includes(row.name);
+                              const rowKey = getRowSelectionKey(row);
+                              const isSelected = selected.includes(rowKey);
                               const lineColors = getLineColors(row.line_name || row.line_order);
 
                               return (
                                 <TableRow
-                                  key={row.name}
+                                  key={rowKey}
                                   hover
                                   selected={isSelected}
                                   sx={{ '&:hover': { bgcolor: 'action.hover' } }}
                                 >
                                   <TableCell padding="checkbox">
-                                    <Checkbox checked={isSelected} onClick={() => handleClick(row.name)} />
+                                    <Checkbox checked={isSelected} onClick={() => handleClick(rowKey)} />
                                   </TableCell>
 
                                   <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
