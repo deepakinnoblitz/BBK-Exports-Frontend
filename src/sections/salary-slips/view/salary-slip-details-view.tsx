@@ -713,6 +713,9 @@ export function SalarySlipDetailsView({ id: propId }: Props) {
         })();
 
     const matchedOtRule = (() => {
+        if (slip?.ot_rule_snapshot && typeof slip.ot_rule_snapshot === 'object') {
+            return slip.ot_rule_snapshot;
+        }
         try {
             const raw = hrSettings.other_overtime_rules;
             const rules: any[] = typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []);

@@ -150,15 +150,19 @@ export function SalarySlipEditView({ id: propId }: Props) {
         let otAmount = 0;
 
         let matchedOtRule: any = null;
-        try {
-            const raw = hrSettings.other_overtime_rules;
-            const rules: any[] = typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []);
-            matchedOtRule = rules.find((r: any) => 
-                (r.employee_type || '').trim().toLowerCase() === (data.employee_type || '').trim().toLowerCase() && 
-                (r.enabled === 1 || r.enabled === true || r.enabled === '1')
-            );
-        } catch {
-            matchedOtRule = null;
+        if (data?.ot_rule_snapshot && typeof data.ot_rule_snapshot === 'object') {
+            matchedOtRule = data.ot_rule_snapshot;
+        } else {
+            try {
+                const raw = hrSettings.other_overtime_rules;
+                const rules: any[] = typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []);
+                matchedOtRule = rules.find((r: any) => 
+                    (r.employee_type || '').trim().toLowerCase() === (data.employee_type || '').trim().toLowerCase() && 
+                    (r.enabled === 1 || r.enabled === true || r.enabled === '1')
+                );
+            } catch {
+                matchedOtRule = null;
+            }
         }
 
         if (matchedOtRule) {
@@ -566,6 +570,7 @@ export function SalarySlipEditView({ id: propId }: Props) {
                     employer_esi_rate: res.employer_esi_rate ?? prev.employer_esi_rate,
                     bonus_provision_rate: res.bonus_provision_rate ?? prev.bonus_provision_rate,
                     el_provision_days_per_year: res.el_provision_days_per_year ?? prev.el_provision_days_per_year,
+                    settings_snapshot: res.settings_snapshot ?? prev.settings_snapshot,
                     isManualLop: false,
                 }));
                 setSnackbar({ open: true, message: 'Recalculated Standard Components, Deductions, CTC, Gross & Net Pay.', severity: 'success' });
@@ -1269,6 +1274,9 @@ export function SalarySlipEditView({ id: propId }: Props) {
         })();
 
     const summaryMatchedOtRule = (() => {
+        if (formData?.ot_rule_snapshot && typeof formData.ot_rule_snapshot === 'object') {
+            return formData.ot_rule_snapshot;
+        }
         try {
             const raw = hrSettings.other_overtime_rules;
             const rules: any[] = typeof raw === 'string' ? JSON.parse(raw) : (Array.isArray(raw) ? raw : []);
