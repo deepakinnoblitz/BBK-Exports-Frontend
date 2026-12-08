@@ -394,9 +394,12 @@ export function ShiftReportView() {
   );
 
   // Selection
+  const getRowSelectionKey = (row: any) =>
+    row?.name ? String(row.name) : `${row?.employee || ''}_${row?.shift_date || ''}_${row?.shift || ''}_${row?.status || 'row'}`;
+
   const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.checked) {
-      setSelected(listViewData.map((n) => n.name));
+      setSelected(listViewData.map((n) => getRowSelectionKey(n)));
       return;
     }
     setSelected([]);
@@ -497,7 +500,7 @@ export function ShiftReportView() {
       const workbook = new ExcelJS.Workbook();
       const exportList =
         selected.length > 0
-          ? listViewData.filter((d) => selected.includes(d.name))
+          ? listViewData.filter((d) => selected.includes(getRowSelectionKey(d)))
           : listViewData;
 
       if (viewToExport === 'list') {
@@ -652,7 +655,7 @@ export function ShiftReportView() {
 
       const exportList =
         selected.length > 0
-          ? listViewData.filter((d) => selected.includes(d.name))
+          ? listViewData.filter((d) => selected.includes(getRowSelectionKey(d)))
           : listViewData;
 
       if (viewToExport === 'list') {
@@ -1277,18 +1280,19 @@ export function ShiftReportView() {
                           listViewData
                             .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                             .map((row) => {
-                              const isSelected = selected.includes(row.name);
+                              const rowKey = getRowSelectionKey(row);
+                              const isSelected = selected.includes(rowKey);
                               const shiftColors = getShiftColors(row.shift_name || row.shift);
 
                               return (
                                 <TableRow
-                                  key={row.name}
+                                  key={rowKey}
                                   hover
                                   selected={isSelected}
                                   sx={{ '&:hover': { bgcolor: 'action.hover' } }}
                                 >
                                   <TableCell padding="checkbox">
-                                    <Checkbox checked={isSelected} onClick={() => handleClick(row.name)} />
+                                    <Checkbox checked={isSelected} onClick={() => handleClick(rowKey)} />
                                   </TableCell>
 
                                   <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
