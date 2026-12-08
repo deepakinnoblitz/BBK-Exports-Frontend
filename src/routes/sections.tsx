@@ -234,6 +234,7 @@ export const LeaveTypePage = lazy(() => import('src/pages/leave-type'));
 export const HRDocumentCategoryPage = lazy(() => import('src/pages/hr-document-category'));
 export const BloodGroupPage = lazy(() => import('src/pages/blood-group'));
 export const LineOrderPage = lazy(() => import('src/pages/line-order'));
+export const LineStatusPage = lazy(() => import('src/pages/line-status'));
 export const LineRosterPage = lazy(() => import('src/pages/line-roster'));
 export const FaceLineChangePage = lazy(() => import('src/pages/face-line-change'));
 export const MonthlyLineRosterPage = lazy(() => import('src/pages/monthly-line-roster'));
@@ -523,6 +524,7 @@ export const routesSection: RouteObject[] = [
       { path: 'leave-type', element: <RolePermissionGuard actionKey="master_leave_type"><LeaveTypePage /></RolePermissionGuard> },
       { path: 'blood-group', element: <RolePermissionGuard actionKey="master_blood_group"><BloodGroupPage /></RolePermissionGuard> },
       { path: 'line-order', element: <RolePermissionGuard actionKey="master_line_order"><LineOrderPage /></RolePermissionGuard> },
+      { path: 'line-status', element: <RolePermissionGuard actionKey="master_line_order"><LineStatusPage /></RolePermissionGuard> },
       { path: 'line-roster', element: <RolePermissionGuard actionKey="line_roster"><LineRosterPage /></RolePermissionGuard> },
       { path: 'monthly-line-roster', element: <RolePermissionGuard actionKey="line_roster"><MonthlyLineRosterPage /></RolePermissionGuard> },
       { path: 'line-rotation', element: <RolePermissionGuard actionKey="line_rotation"><LineRotationPage /></RolePermissionGuard> },
