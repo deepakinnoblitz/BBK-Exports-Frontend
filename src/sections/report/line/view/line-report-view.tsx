@@ -412,14 +412,14 @@ export function LineReportView() {
     const startStr = fromDate
       ? fromDate.format('YYYY-MM-DD')
       : reportData.length > 0
-      ? reportData.reduce((min, p) => (p.line_date < min ? p.line_date : min), reportData[0].line_date)
-      : dayjs().startOf('month').format('YYYY-MM-DD');
+        ? reportData.reduce((min, p) => (p.line_date < min ? p.line_date : min), reportData[0].line_date)
+        : dayjs().startOf('month').format('YYYY-MM-DD');
 
     const endStr = toDate
       ? toDate.format('YYYY-MM-DD')
       : reportData.length > 0
-      ? reportData.reduce((max, p) => (p.line_date > max ? p.line_date : max), reportData[0].line_date)
-      : dayjs().endOf('month').format('YYYY-MM-DD');
+        ? reportData.reduce((max, p) => (p.line_date > max ? p.line_date : max), reportData[0].line_date)
+        : dayjs().endOf('month').format('YYYY-MM-DD');
 
     const start = dayjs(startStr);
     const end = dayjs(endStr);
@@ -550,7 +550,18 @@ export function LineReportView() {
           fgColor: { argb: 'FF059669' },
         };
 
-        uniqueEmployees.forEach((emp) => {
+        const selectedEmployeeIds = selected.length > 0
+          ? new Set(
+              listViewData
+                .filter((row) => selected.includes(getRowSelectionKey(row)))
+                .map((row) => row.employee)
+            )
+          : null;
+        const employeesToExport = selectedEmployeeIds
+          ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+          : uniqueEmployees;
+
+        employeesToExport.forEach((emp) => {
           const rowData: any = {
             employee: emp.id,
             employee_name: emp.name,
@@ -563,10 +574,10 @@ export function LineReportView() {
             rowData[dateStr] = !rec
               ? '---'
               : rec.status === 'Holiday'
-              ? 'Holiday'
-              : rec.status === 'Weekly Off'
-              ? 'Weekly Off'
-              : rec.line_name || rec.line_order || rec.status;
+                ? 'Holiday'
+                : rec.status === 'Weekly Off'
+                  ? 'Weekly Off'
+                  : rec.line_name || rec.line_order || rec.status;
           });
 
           worksheet.addRow(rowData);
@@ -604,8 +615,7 @@ export function LineReportView() {
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `Generated on: ${dayjs().format('DD MMM YYYY, HH:mm')} | Range: ${
-          fromDate ? fromDate.format('DD-MM-YYYY') : 'Start'
+        `Generated on: ${dayjs().format('DD MMM YYYY, HH:mm')} | Range: ${fromDate ? fromDate.format('DD-MM-YYYY') : 'Start'
         } to ${toDate ? toDate.format('DD-MM-YYYY') : 'End'}`,
         14,
         22
@@ -667,7 +677,18 @@ export function LineReportView() {
           ['Employee', 'ID', ...displayDates.map((d) => d.format('DD/MM'))],
         ];
 
-        const body = uniqueEmployees.slice(0, 40).map((emp) => {
+        const selectedEmployeeIds = selected.length > 0
+          ? new Set(
+              listViewData
+                .filter((row) => selected.includes(getRowSelectionKey(row)))
+                .map((row) => row.employee)
+            )
+          : null;
+        const employeesToExport = selectedEmployeeIds
+          ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+          : uniqueEmployees;
+
+        const body = employeesToExport.slice(0, 40).map((emp) => {
           const row = [emp.name, emp.id];
           displayDates.forEach((d) => {
             const dateStr = d.format('YYYY-MM-DD');
@@ -676,10 +697,10 @@ export function LineReportView() {
               !rec
                 ? '-'
                 : rec.status === 'Holiday'
-                ? 'Holiday'
-                : rec.status === 'Weekly Off'
-                ? 'Weekly Off'
-                : rec.line_name || rec.line_order || rec.status
+                  ? 'Holiday'
+                  : rec.status === 'Weekly Off'
+                    ? 'Weekly Off'
+                    : rec.line_name || rec.line_order || rec.status
             );
           });
           return row;
@@ -1136,14 +1157,14 @@ export function LineReportView() {
           >
             {(employee.length !== 1
               ? [
-                  { value: 'list', label: 'List View', icon: 'solar:list-bold' },
-                  { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
-                ]
+                { value: 'list', label: 'List View', icon: 'solar:list-bold' },
+                { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
+              ]
               : [
-                  { value: 'list', label: 'List View', icon: 'solar:list-bold' },
-                  { value: 'calendar', label: 'Calendar View', icon: 'solar:calendar-bold' },
-                  { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
-                ]
+                { value: 'list', label: 'List View', icon: 'solar:list-bold' },
+                { value: 'calendar', label: 'Calendar View', icon: 'solar:calendar-bold' },
+                { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
+              ]
             ).map((tab) => {
               const isActive = currentView === tab.value;
               return (
@@ -1299,8 +1320,8 @@ export function LineReportView() {
                                         row.source === 'ROSTER'
                                           ? 'primary'
                                           : row.source === 'ROTATION'
-                                          ? 'warning'
-                                          : 'default'
+                                            ? 'warning'
+                                            : 'default'
                                       }
                                       sx={{ fontWeight: 700 }}
                                     >
@@ -1314,10 +1335,10 @@ export function LineReportView() {
                                         row.status === 'Active'
                                           ? 'success'
                                           : row.status === 'Holiday'
-                                          ? 'info'
-                                          : row.status === 'Weekly Off'
-                                          ? 'secondary'
-                                          : 'default'
+                                            ? 'info'
+                                            : row.status === 'Weekly Off'
+                                              ? 'secondary'
+                                              : 'default'
                                       }
                                       sx={{ fontWeight: 700 }}
                                     >

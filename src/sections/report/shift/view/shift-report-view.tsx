@@ -416,14 +416,14 @@ export function ShiftReportView() {
     const startStr = fromDate
       ? fromDate.format('YYYY-MM-DD')
       : reportData.length > 0
-      ? reportData.reduce((min, p) => (p.shift_date < min ? p.shift_date : min), reportData[0].shift_date)
-      : dayjs().startOf('month').format('YYYY-MM-DD');
+        ? reportData.reduce((min, p) => (p.shift_date < min ? p.shift_date : min), reportData[0].shift_date)
+        : dayjs().startOf('month').format('YYYY-MM-DD');
 
     const endStr = toDate
       ? toDate.format('YYYY-MM-DD')
       : reportData.length > 0
-      ? reportData.reduce((max, p) => (p.shift_date > max ? p.shift_date : max), reportData[0].shift_date)
-      : dayjs().endOf('month').format('YYYY-MM-DD');
+        ? reportData.reduce((max, p) => (p.shift_date > max ? p.shift_date : max), reportData[0].shift_date)
+        : dayjs().endOf('month').format('YYYY-MM-DD');
 
     const start = dayjs(startStr);
     const end = dayjs(endStr);
@@ -589,7 +589,18 @@ export function ShiftReportView() {
           cell.alignment = { vertical: 'middle', horizontal: 'center' };
         });
 
-        uniqueEmployees.forEach((emp) => {
+        const selectedEmployeeIds = selected.length > 0
+          ? new Set(
+              listViewData
+                .filter((row) => selected.includes(getRowSelectionKey(row)))
+                .map((row) => row.employee)
+            )
+          : null;
+        const employeesToExport = selectedEmployeeIds
+          ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+          : uniqueEmployees;
+
+        employeesToExport.forEach((emp) => {
           const rowValues: Record<string, any> = {
             employee: emp.id,
             employee_name: emp.name,
@@ -601,8 +612,8 @@ export function ShiftReportView() {
               rec?.status === 'Holiday'
                 ? 'Holiday'
                 : rec?.status === 'Weekly Off'
-                ? 'Weekly Off'
-                : rec?.shift_name || rec?.status || '---';
+                  ? 'Weekly Off'
+                  : rec?.shift_name || rec?.status || '---';
           });
           sheet.addRow(rowValues);
         });
@@ -707,7 +718,17 @@ export function ShiftReportView() {
       } else {
         // Muster Roll PDF
         const headers = ['Emp ID', 'Employee Name', ...dates.map((d) => d.format('DD-MMM'))];
-        const rows = uniqueEmployees.map((emp) => {
+        const selectedEmployeeIds = selected.length > 0
+          ? new Set(
+              listViewData
+                .filter((row) => selected.includes(getRowSelectionKey(row)))
+                .map((row) => row.employee)
+            )
+          : null;
+        const employeesToExport = selectedEmployeeIds
+          ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+          : uniqueEmployees;
+        const rows = employeesToExport.map((emp) => {
           const rowData = [emp.id, emp.name];
           dates.forEach((d) => {
             const rec = getShiftRecord(emp.id, d);
@@ -1175,14 +1196,14 @@ export function ShiftReportView() {
           >
             {(employee.length !== 1
               ? [
-                  { value: 'list', label: 'List View', icon: 'solar:list-bold' },
-                  { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
-                ]
+                { value: 'list', label: 'List View', icon: 'solar:list-bold' },
+                { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
+              ]
               : [
-                  { value: 'list', label: 'List View', icon: 'solar:list-bold' },
-                  { value: 'calendar', label: 'Calendar View', icon: 'solar:calendar-bold' },
-                  { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
-                ]
+                { value: 'list', label: 'List View', icon: 'solar:list-bold' },
+                { value: 'calendar', label: 'Calendar View', icon: 'solar:calendar-bold' },
+                { value: 'muster', label: 'Muster Roll View', icon: 'material-symbols:grid-on' },
+              ]
             ).map((tab) => {
               const isActive = currentView === tab.value;
               return (
@@ -1343,8 +1364,8 @@ export function ShiftReportView() {
                                         row.source === 'ROSTER'
                                           ? 'primary'
                                           : row.source === 'ROTATION'
-                                          ? 'warning'
-                                          : 'default'
+                                            ? 'warning'
+                                            : 'default'
                                       }
                                       sx={{ fontWeight: 700 }}
                                     >
@@ -1358,10 +1379,10 @@ export function ShiftReportView() {
                                         row.status === 'Active'
                                           ? 'success'
                                           : row.status === 'Holiday'
-                                          ? 'info'
-                                          : row.status === 'Weekly Off'
-                                          ? 'secondary'
-                                          : 'default'
+                                            ? 'info'
+                                            : row.status === 'Weekly Off'
+                                              ? 'secondary'
+                                              : 'default'
                                       }
                                       sx={{ fontWeight: 700 }}
                                     >
@@ -1526,8 +1547,8 @@ export function ShiftReportView() {
                               const displayTitle = isHoliday
                                 ? 'Holiday'
                                 : isWeeklyOff
-                                ? 'Weekly Off'
-                                : shiftName;
+                                  ? 'Weekly Off'
+                                  : shiftName;
                               const colors = getShiftColors(shiftName, rec?.status);
                               const isSun = d.day() === 0;
 
@@ -1586,8 +1607,8 @@ export function ShiftReportView() {
                                         {isHoliday
                                           ? 'Holiday'
                                           : isWeeklyOff
-                                          ? 'Weekly Off'
-                                          : shiftName.replace(' Shift', '') || rec.status}
+                                            ? 'Weekly Off'
+                                            : shiftName.replace(' Shift', '') || rec.status}
                                       </Box>
                                     </Tooltip>
                                   ) : (
