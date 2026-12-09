@@ -130,7 +130,7 @@ export function SalarySlipDetailsView({ id: propId }: Props) {
         } else if (empType.includes('worker')) {
             defaultFormat = 'Worker Form 25B Pay Slip';
         } else {
-            defaultFormat = undefined;
+            defaultFormat = 'Salary Slip';
         }
         const url = getSalarySlipDownloadUrl(slip.name, formatName || defaultFormat);
         window.open(url, '_blank');
