@@ -423,10 +423,12 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
     ? earningComponents.map((c) => c.component_name)
     : ['Basic Pay', 'DA', 'Other Allowance'];
 
-  const deductionComponents = salaryComponents.filter((c) => c.type === 'Deduction');
+  const deductionComponents = salaryComponents.filter(
+    (c) => String(c.type || '').trim().toLowerCase() === 'deduction'
+  );
   const deductionOptions = deductionComponents.length > 0
-    ? Array.from(new Set(['Professional Tax', 'Prof.Tax', 'PF', 'ESI', 'Labour Welfare Fund', 'LWF', ...deductionComponents.map((c) => c.component_name || c.name).filter(Boolean)]))
-    : ['Professional Tax', 'Prof.Tax', 'PF', 'ESI', 'ESI/Health Insurance', 'TDS', 'Labour Welfare Fund', 'LWF', 'Loan Recovery', 'Canteen', 'Uniform', 'ADV'];
+    ? Array.from(new Set(deductionComponents.map((c) => c.component_name || c.name).filter(Boolean)))
+    : ['Professional Tax', 'PF', 'ESI/Health Insurance', 'TDS', 'LWF', 'Loan Recovery', 'Canteen', 'Uniform', 'ADV'];
 
   const DEFAULT_EMPLOYEE_TYPES = [
     'Staff - CTC',
