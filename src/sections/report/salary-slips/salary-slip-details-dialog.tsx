@@ -68,7 +68,7 @@ export function SalarySlipDetailsDialog({ open, onClose, slip }: Props) {
         } else if (empType.includes('worker')) {
             format = 'Worker Form 25B Pay Slip';
         } else {
-            format = undefined;
+            format = 'Salary Slip';
         }
         const url = getSalarySlipDownloadUrl(slip.name, format);
         window.open(url, '_blank');
