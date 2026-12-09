@@ -347,8 +347,8 @@ const CATEGORIES: { key: CategoryKey; title: string; subtitle: string; icon: Rea
   },
   {
     key: 'north_indian',
-    title: 'North Indian Settings',
-    subtitle: 'Rules & hourly overtime rates for North Indian staff (₹100/hr OT, Capped PF)',
+    title: 'North Indian Worker Settings',
+    subtitle: 'Rules & hourly overtime rates for North Indian Workers (₹100/hr OT, Capped PF)',
     icon: <LuMountain size={20} style={{ color: '#0288d1' }} />,
   },
   {
@@ -423,17 +423,18 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
     ? earningComponents.map((c) => c.component_name)
     : ['Basic Pay', 'DA', 'Other Allowance'];
 
-  const deductionComponents = salaryComponents.filter((c) => c.type === 'Deduction');
+  const deductionComponents = salaryComponents.filter(
+    (c) => String(c.type || '').trim().toLowerCase() === 'deduction'
+  );
   const deductionOptions = deductionComponents.length > 0
-    ? Array.from(new Set(['Professional Tax', 'Prof.Tax', 'PF', 'ESI', 'Labour Welfare Fund', 'LWF', ...deductionComponents.map((c) => c.component_name || c.name).filter(Boolean)]))
-    : ['Professional Tax', 'Prof.Tax', 'PF', 'ESI', 'ESI/Health Insurance', 'TDS', 'Labour Welfare Fund', 'LWF', 'Loan Recovery', 'Canteen', 'Uniform', 'ADV'];
+    ? Array.from(new Set(deductionComponents.map((c) => c.component_name || c.name).filter(Boolean)))
+    : ['Professional Tax', 'PF', 'ESI/Health Insurance', 'TDS', 'LWF', 'Loan Recovery', 'Canteen', 'Uniform', 'ADV'];
 
   const DEFAULT_EMPLOYEE_TYPES = [
     'Staff - CTC',
     'Staff - Non CTC',
     'Workers',
-    'North Indian - CTC',
-    'North Indian - Non CTC',
+    'North Indian Worker',
     'Drivers',
     'House Keeping',
     'Security',
@@ -1107,7 +1108,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
       staff_ctc: 'Staff - CTC',
       staff_non_ctc: 'Staff - Non CTC',
       workers: 'Workers',
-      north_indian: 'North Indian - CTC',
+      north_indian: 'North Indian Worker',
       drivers: 'Drivers',
     };
 
@@ -4551,12 +4552,12 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                       <TextField
                         fullWidth
                         type="number"
-                        label="North Indian OT Fixed Rate"
+                        label="North Indian Worker OT Fixed Rate"
                         value={data.north_indian_ot_rate ?? '100'}
                         onChange={(e) => onChange('north_indian_ot_rate', e.target.value)}
                         placeholder="100"
                         disabled={!otEnabled}
-                        helperText="Fixed hourly rate for North Indian Staff (OT Hours × Rate)."
+                        helperText="Fixed hourly rate for North Indian Workers (OT Hours × Rate)."
                         slotProps={{
                           input: {
                             startAdornment: (
