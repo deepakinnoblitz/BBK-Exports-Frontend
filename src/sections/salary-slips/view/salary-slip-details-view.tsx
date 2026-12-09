@@ -816,9 +816,9 @@ export function SalarySlipDetailsView({ id: propId }: Props) {
             {(() => {
                 const empType = (slip.employee_type || '').toLowerCase();
                 const isStaff = empType.includes('staff');
-                const isWorker = empType.includes('worker');
-                const isDriver = empType.includes('driver');
                 const isNorthIndian = empType.includes('north indian');
+                const isWorker = empType.includes('worker') && !isNorthIndian;
+                const isDriver = empType.includes('driver');
 
                 const otAmount = Number(slip.ot_amount || 0) || (() => {
                     const otRow = (slip.earnings || []).find((e: any) => 
