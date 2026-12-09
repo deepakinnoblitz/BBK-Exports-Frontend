@@ -2641,6 +2641,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                         >
                                             <MenuItem value="Active">Active</MenuItem>
                                             <MenuItem value="Inactive">Inactive</MenuItem>
+                                            <MenuItem value="Left">Left</MenuItem>
                                         </Select>
                                     </FormControl>
                                     <Autocomplete

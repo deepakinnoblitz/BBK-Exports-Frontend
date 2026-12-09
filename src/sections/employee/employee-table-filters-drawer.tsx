@@ -531,6 +531,7 @@ export default function EmployeeTableFiltersDrawer({
                                 <MenuItem value="all">All Status</MenuItem>
                                 <MenuItem value="Active">Active</MenuItem>
                                 <MenuItem value="Inactive">Inactive</MenuItem>
+                                <MenuItem value="Left">Left</MenuItem>
                             </Select>
                         </FormControl>
                     </Stack>
