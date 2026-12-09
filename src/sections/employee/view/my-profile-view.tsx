@@ -90,7 +90,7 @@ export function MyProfileView() {
     }, [fetchEmployee]);
 
     const renderStatus = (status: string) => (
-        <Label variant="soft" color={status === 'Active' ? 'success' : 'error'}>
+        <Label variant="soft" color={status === 'Active' ? 'success' : status === 'Left' ? 'warning' : 'error'}>
             {status}
         </Label>
     );

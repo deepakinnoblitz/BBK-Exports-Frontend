@@ -203,9 +203,12 @@ export function LeaveAllocationReportView() {
         }
     }, [user]);
 
+    const getRowSelectionKey = (row: any) =>
+        row?.name ? String(row.name) : `${row?.employee || ''}_${row?.leave_type || ''}_${row?.from_date || ''}_${row?.to_date || ''}`;
+
     const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (event.target.checked) {
-            const newSelected = reportData.map((n) => n.name);
+            const newSelected = reportData.map((n) => getRowSelectionKey(n));
             setSelected(newSelected);
             return;
         }
@@ -404,7 +407,11 @@ export function LeaveAllocationReportView() {
             }
             sheet.getRow(1).height = 25;
 
-            reportData.forEach((row) => {
+            const exportData = selected.length > 0
+                ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+                : reportData;
+
+            exportData.forEach((row) => {
                 sheet.addRow({
                     employee_name: row.employee_name,
                     employee: row.employee,
@@ -483,7 +490,18 @@ export function LeaveAllocationReportView() {
             }
             sheet.getRow(1).height = 28;
 
-            uniqueEmployeesList.forEach((emp) => {
+            const selectedEmployeeIds = selected.length > 0
+                ? new Set(
+                    reportData
+                        .filter((row) => selected.includes(getRowSelectionKey(row)))
+                        .map((row) => row.employee)
+                )
+                : null;
+            const employeesToExport = selectedEmployeeIds
+                ? uniqueEmployeesList.filter((emp) => selectedEmployeeIds.has(emp.id))
+                : uniqueEmployeesList;
+
+            employeesToExport.forEach((emp) => {
                 const rowData: any = {
                     employee: emp.id,
                     employee_name: emp.name
@@ -558,7 +576,11 @@ export function LeaveAllocationReportView() {
             doc.setLineWidth(0.5);
             doc.line(14, 32, 282, 32);
 
-            const tableData = reportData.map((row) => [
+            const exportData = selected.length > 0
+                ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+                : reportData;
+
+            const tableData = exportData.map((row) => [
                 row.employee_name,
                 row.employee,
                 row.leave_type,
@@ -1069,10 +1091,11 @@ export function LeaveAllocationReportView() {
                                                 {visibleReportData
                                                     .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                                                     .map((row) => {
-                                                        const isSelected = selected.indexOf(row.name) !== -1;
+                                                        const rowKey = getRowSelectionKey(row);
+                                                        const isSelected = selected.indexOf(rowKey) !== -1;
                                                         return (
                                                             <TableRow
-                                                                key={row.name}
+                                                                key={rowKey}
                                                                 hover
                                                                 selected={isSelected}
                                                                 sx={{ '&:hover': { bgcolor: 'action.hover' } }}
@@ -1080,7 +1103,7 @@ export function LeaveAllocationReportView() {
                                                                 <TableCell padding="checkbox">
                                                                     <Checkbox
                                                                         checked={isSelected}
-                                                                        onClick={(event) => handleClick(event, row.name)}
+                                                                        onClick={(event) => handleClick(event, rowKey)}
                                                                     />
                                                                 </TableCell>
                                                                 <TableCell>

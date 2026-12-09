@@ -1598,7 +1598,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
           <Box>
           {CATEGORIES.filter((cat) => cat.key !== 'general').map((cat, idx) => {
             const slabs = getParsedSlabs(cat.key);
-            const ptEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_pt', 1));
+            const ptEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_pt', 0));
             const rawPtFreq: string = getFieldVal(cat.key, 'pt_deduction_frequency', 'Half-Yearly Deduction');
             const ptFreq = rawPtFreq === 'Monthly'
               ? 'Every Month Deduction'
@@ -1637,11 +1637,22 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     </Typography>
                     <CustomSwitch
                       checked={ptEnabled}
-                      onChange={(e) => setFieldVal(cat.key, 'enable_pt', e.target.checked ? 1 : 0)}
+                      onChange={(e) => {
+                        const enabled = e.target.checked ? 1 : 0;
+                        setFieldVal(cat.key, 'enable_pt', enabled);
+                        if (enabled) {
+                          setFieldVal(cat.key, 'pt_deduction_frequency', 'Half-Yearly Deduction');
+                          setFieldVal(cat.key, 'pt_half_yearly_months', 'April, September');
+                          setFieldVal(cat.key, 'pt_deduction_component', 'Prof.Tax');
+                          setFieldVal(cat.key, 'pt_slabs', JSON.stringify(DEFAULT_PT_SLABS));
+                        }
+                      }}
                     />
                   </Stack>
                 </Stack>
 
+                {ptEnabled && (
+                  <>
                 <Divider />
 
                 <Grid container spacing={3}>
@@ -1875,6 +1886,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     </Table>
                   </TableContainer>
                 </Box>
+                  </>
+                )}
               </Stack>,
               ptSubtitle
             );
@@ -2325,8 +2338,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         {visitedTabs.employee_statutory && (
           <Box>
           {CATEGORIES.filter((cat) => cat.key !== 'general').map((cat, idx) => {
-            const autoPfEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_auto_pf', 1));
-            const autoEsiEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_auto_esi', 1));
+            const autoPfEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_auto_pf', 0));
+            const autoEsiEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_auto_esi', 0));
             const applyPfCeiling = isCheckEnabled(getFieldVal(cat.key, 'apply_pf_ceiling', cat.key === 'staff_ctc' ? 0 : 1));
             const selectedPfComps = getSelectedPfComponents(cat.key);
             const empTeaEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_employee_tea_deduction', 0));
@@ -2371,11 +2384,23 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         </Typography>
                         <CustomSwitch
                           checked={autoPfEnabled}
-                          onChange={(e) => setFieldVal(cat.key, 'enable_auto_pf', e.target.checked ? 1 : 0)}
+                          onChange={(e) => {
+                            const enabled = e.target.checked ? 1 : 0;
+                            setFieldVal(cat.key, 'enable_auto_pf', enabled);
+                            if (enabled) {
+                              setFieldVal(cat.key, 'apply_pf_ceiling', 1);
+                              setFieldVal(cat.key, 'employee_pf_rate', 12);
+                              setFieldVal(cat.key, 'pf_wage_ceiling', 15000);
+                              setFieldVal(cat.key, 'employee_pf_max_amount', 1800);
+                              setFieldVal(cat.key, 'pf_wage_basis', JSON.stringify(['Basic Pay', 'DA']));
+                              setFieldVal(cat.key, 'pf_deduction_component', 'PF');
+                            }
+                          }}
                         />
                       </Stack>
                     </Stack>
 
+                    {autoPfEnabled && (
                     <Stack spacing={2.5}>
                       <Autocomplete
                         freeSolo
@@ -2576,6 +2601,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         />
                       </Box>
                     </Stack>
+                    )}
                   </Box>
                 </Grid>
 
@@ -2612,11 +2638,21 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         </Typography>
                         <CustomSwitch
                           checked={autoEsiEnabled}
-                          onChange={(e) => setFieldVal(cat.key, 'enable_auto_esi', e.target.checked ? 1 : 0)}
+                          onChange={(e) => {
+                            const enabled = e.target.checked ? 1 : 0;
+                            setFieldVal(cat.key, 'enable_auto_esi', enabled);
+                            if (enabled) {
+                              setFieldVal(cat.key, 'employee_esi_rate', 0.75);
+                              setFieldVal(cat.key, 'esi_wage_ceiling', 21000);
+                              setFieldVal(cat.key, 'esi_rounding_method', 'Round Up to Next Rupee (ROUNDUP / CEIL)');
+                              setFieldVal(cat.key, 'esi_deduction_component', 'ESI');
+                            }
+                          }}
                         />
                       </Stack>
                     </Stack>
 
+                    {autoEsiEnabled && (
                     <Stack spacing={2.5}>
                       <Autocomplete
                         freeSolo
@@ -2687,6 +2723,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         </Grid>
                       </Grid>
                     </Stack>
+                    )}
                   </Box>
                 </Grid>
 
@@ -2729,7 +2766,14 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                           </Typography>
                           <CustomSwitch
                             checked={empTeaEnabled}
-                            onChange={(e) => setFieldVal(cat.key, 'enable_employee_tea_deduction', e.target.checked ? 1 : 0)}
+                            onChange={(e) => {
+                              const enabled = e.target.checked ? 1 : 0;
+                              setFieldVal(cat.key, 'enable_employee_tea_deduction', enabled);
+                              if (enabled) {
+                                setFieldVal(cat.key, 'employee_tea_deduction_per_day', 0);
+                                setFieldVal(cat.key, 'tea_deduction_component', 'Tea Deduction');
+                              }
+                            }}
                           />
                         </Stack>
                       </Stack>
@@ -2844,7 +2888,14 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                           </Typography>
                           <CustomSwitch
                             checked={empCanteenEnabled}
-                            onChange={(e) => setFieldVal(cat.key, 'enable_employee_canteen_deduction', e.target.checked ? 1 : 0)}
+                            onChange={(e) => {
+                              const enabled = e.target.checked ? 1 : 0;
+                              setFieldVal(cat.key, 'enable_employee_canteen_deduction', enabled);
+                              if (enabled) {
+                                setFieldVal(cat.key, 'employee_canteen_deduction_per_meal', 0);
+                                setFieldVal(cat.key, 'canteen_deduction_component', 'Canteen Deduction');
+                              }
+                            }}
                           />
                         </Stack>
                       </Stack>
@@ -4331,23 +4382,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         {visitedTabs.ot_bonus_rules && (
           <Box>
           {CATEGORIES.filter((cat) => ['workers', 'drivers', 'north_indian'].includes(cat.key)).map((cat, idx) => {
-            const rawVal = getFieldVal(cat.key, 'enable_overtime', null);
-            let otEnabled = true;
-            if (rawVal !== null && rawVal !== undefined && rawVal !== '') {
-              otEnabled = isCheckEnabled(rawVal);
-            } else {
-              try {
-                const saved = localStorage.getItem('salary_slip_ot_rules_enabled');
-                if (saved) {
-                  const parsed = JSON.parse(saved);
-                  if (parsed && parsed[cat.key] !== undefined) {
-                    otEnabled = isCheckEnabled(parsed[cat.key]);
-                  }
-                }
-              } catch {
-                // ignore
-              }
-            }
+            const rawVal = getFieldVal(cat.key, 'enable_overtime', 0);
+            const otEnabled = isCheckEnabled(rawVal);
 
             return renderCategoryAccordion(
               cat,
@@ -4377,6 +4413,16 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                       onChange={(e) => {
                         const nextVal = e.target.checked ? 1 : 0;
                         setFieldVal(cat.key, 'enable_overtime', nextVal);
+                        if (nextVal) {
+                          if (cat.key === 'workers') {
+                            setFieldVal(cat.key, 'ot_rate_multiplier', '2');
+                            setFieldVal(cat.key, 'attendance_bonus', '1500');
+                          } else if (cat.key === 'drivers') {
+                            setFieldVal(cat.key, 'ot_rate_multiplier', '2');
+                          } else if (cat.key === 'north_indian') {
+                            setFieldVal(cat.key, 'ot_rate', '100');
+                          }
+                        }
                         try {
                           const saved = localStorage.getItem('salary_slip_ot_rules_enabled');
                           const parsed = saved ? JSON.parse(saved) : {};
@@ -4390,21 +4436,37 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                   </Stack>
                 </Stack>
 
+                {otEnabled && (
+                <>
                 <Divider />
 
                 <Grid container spacing={3}>
-                  {cat.key === 'workers' && (
+                  {cat.key === 'workers' && (() => {
+                    const rawWorkersOt = data.workers_ot_rate_multiplier;
+                    const workersOtVal = rawWorkersOt ?? '2';
+                    const isWorkersOtInvalid =
+                      otEnabled &&
+                      (String(workersOtVal).trim() === '' ||
+                        Number.isNaN(Number(workersOtVal)) ||
+                        Number(workersOtVal) < 1);
+
+                    return (
                     <>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField
                           fullWidth
                           type="number"
                           label="Workers OT Multiplier"
-                          value={data.workers_ot_rate_multiplier ?? '2'}
+                          value={workersOtVal}
                           onChange={(e) => onChange('workers_ot_rate_multiplier', e.target.value)}
                           placeholder="2"
                           disabled={!otEnabled}
-                          helperText="Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier"
+                          error={isWorkersOtInvalid}
+                          helperText={
+                            isWorkersOtInvalid
+                              ? 'Workers OT Multiplier must be 1 or greater (cannot be 0).'
+                              : 'Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier'
+                          }
                           slotProps={{
                             input: {
                               startAdornment: (
@@ -4414,7 +4476,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                               ),
                               endAdornment: <InputAdornment position="end">x</InputAdornment>,
                             },
-                            htmlInput: { min: 0, max: 5, step: 0.5 },
+                            htmlInput: { min: 1, max: 5, step: 0.5 },
                           }}
                         />
                       </Grid>
@@ -4441,33 +4503,48 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         />
                       </Grid>
                     </>
-                  )}
+                    );
+                  })()}
 
-                  {cat.key === 'drivers' && (
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="Drivers OT Multiplier"
-                        value={data.drivers_ot_rate_multiplier ?? '2'}
-                        onChange={(e) => onChange('drivers_ot_rate_multiplier', e.target.value)}
-                        placeholder="2"
-                        disabled={!otEnabled}
-                        helperText="Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier"
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <LuCalculator size={18} style={{ opacity: 0.6, marginLeft: 8 }} />
-                              </InputAdornment>
-                            ),
-                            endAdornment: <InputAdornment position="end">x</InputAdornment>,
-                          },
-                          htmlInput: { min: 0, max: 5, step: 0.5 },
-                        }}
-                      />
-                    </Grid>
-                  )}
+                  {cat.key === 'drivers' && (() => {
+                    const driversOtVal = data.drivers_ot_rate_multiplier ?? '2';
+                    const isDriversOtInvalid =
+                      otEnabled &&
+                      (String(driversOtVal).trim() === '' ||
+                        Number.isNaN(Number(driversOtVal)) ||
+                        Number(driversOtVal) < 1);
+
+                    return (
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                          fullWidth
+                          type="number"
+                          label="Drivers OT Multiplier"
+                          value={driversOtVal}
+                          onChange={(e) => onChange('drivers_ot_rate_multiplier', e.target.value)}
+                          placeholder="2"
+                          disabled={!otEnabled}
+                          error={isDriversOtInvalid}
+                          helperText={
+                            isDriversOtInvalid
+                              ? 'Drivers OT Multiplier must be 1 or greater (cannot be 0).'
+                              : 'Double Rate: (Gross / 26 / 8) × OT Hours × Multiplier'
+                          }
+                          slotProps={{
+                            input: {
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <LuCalculator size={18} style={{ opacity: 0.6, marginLeft: 8 }} />
+                                </InputAdornment>
+                              ),
+                              endAdornment: <InputAdornment position="end">x</InputAdornment>,
+                            },
+                            htmlInput: { min: 1, max: 5, step: 0.5 },
+                          }}
+                        />
+                      </Grid>
+                    );
+                  })()}
 
                   {cat.key === 'north_indian' && (
                     <Grid size={{ xs: 12, sm: 6 }}>
@@ -4495,6 +4572,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     </Grid>
                   )}
                 </Grid>
+                </>
+                )}
               </Stack>
             );
           })}
@@ -4714,18 +4793,37 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         </Grid>
 
                         {/* Dynamic parameters for Gross */}
-                        {isGross && (
+                        {isGross && (() => {
+                          const otherOtVal = rule.multiplier ?? 2;
+                          const isOtherOtInvalid =
+                            Boolean(rule.enabled) &&
+                            (String(otherOtVal).trim() === '' ||
+                              Number.isNaN(Number(otherOtVal)) ||
+                              Number(otherOtVal) < 1);
+
+                          return (
                           <>
                             <Grid size={{ xs: 12, sm: 4 }}>
                               <TextField
                                 fullWidth
                                 type="number"
                                 label="OT Multiplier"
-                                value={rule.multiplier ?? 2}
-                                onChange={(e) => handleUpdateSingleOtherOvertimeRule(rule.id, 'multiplier', Number(e.target.value))}
+                                value={otherOtVal}
+                                onChange={(e) =>
+                                  handleUpdateSingleOtherOvertimeRule(
+                                    rule.id,
+                                    'multiplier',
+                                    e.target.value === '' ? '' : Number(e.target.value)
+                                  )
+                                }
                                 placeholder="2"
                                 disabled={!rule.enabled}
-                                helperText="e.g. 1.0 (Single Rate), 2.0 (Double Rate)"
+                                error={isOtherOtInvalid}
+                                helperText={
+                                  isOtherOtInvalid
+                                    ? 'OT Multiplier must be 1 or greater (cannot be 0).'
+                                    : 'e.g. 1.0 (Single Rate), 2.0 (Double Rate)'
+                                }
                                 slotProps={{
                                   input: {
                                     startAdornment: (
@@ -4735,7 +4833,7 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                                     ),
                                     endAdornment: <InputAdornment position="end">x</InputAdornment>,
                                   },
-                                  htmlInput: { min: 0.5, max: 5, step: 0.5 },
+                                  htmlInput: { min: 1, max: 5, step: 0.5 },
                                 }}
                               />
                             </Grid>
@@ -4778,7 +4876,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                               />
                             </Grid>
                           </>
-                        )}
+                          );
+                        })()}
 
                         {/* Dynamic parameters for Fixed Rate */}
                         {isFixed && (
@@ -5395,26 +5494,11 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
         {visitedTabs.employer_statutory && (
           <Box>
           {CATEGORIES.filter((cat) => cat.key !== 'general').map((cat, idx) => {
-            const rawStatutoryVal = getFieldVal(cat.key, 'enable_employer_statutory', null);
-            let employerStatutoryEnabled = true;
-            if (rawStatutoryVal !== null && rawStatutoryVal !== undefined && rawStatutoryVal !== '') {
-              employerStatutoryEnabled = isCheckEnabled(rawStatutoryVal);
-            } else {
-              try {
-                const saved = localStorage.getItem('salary_slip_employer_statutory_rules_enabled');
-                if (saved) {
-                  const parsed = JSON.parse(saved);
-                  if (parsed && parsed[cat.key] !== undefined) {
-                    employerStatutoryEnabled = isCheckEnabled(parsed[cat.key]);
-                  }
-                }
-              } catch {
-                // ignore
-              }
-            }
+            const rawStatutoryVal = getFieldVal(cat.key, 'enable_employer_statutory', 0);
+            const employerStatutoryEnabled = isCheckEnabled(rawStatutoryVal);
 
-            const bonusEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_bonus_provision', 1));
-            const elEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_el_provision', 1));
+            const bonusEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_bonus_provision', 0));
+            const elEnabled = isCheckEnabled(getFieldVal(cat.key, 'enable_el_provision', 0));
 
             return renderCategoryAccordion(
               cat,
@@ -5444,6 +5528,15 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                       onChange={(e) => {
                         const nextVal = e.target.checked ? 1 : 0;
                         setFieldVal(cat.key, 'enable_employer_statutory', nextVal);
+                        if (nextVal) {
+                          setFieldVal(cat.key, 'employer_pf_rate', '12');
+                          setFieldVal(cat.key, 'employer_pf_wage_ceiling', '15000');
+                          setFieldVal(cat.key, 'employer_pf_max_amount', '1800');
+                          setFieldVal(cat.key, 'pf_admin_rate', '0.5');
+                          setFieldVal(cat.key, 'edli_rate', '0.5');
+                          setFieldVal(cat.key, 'pf_admin_edli_basis', 'Statutory PF Wage (Capped at Ceiling)');
+                          setFieldVal(cat.key, 'employer_esi_rate', '3.25');
+                        }
                         try {
                           const saved = localStorage.getItem('salary_slip_employer_statutory_rules_enabled');
                           const parsed = saved ? JSON.parse(saved) : {};
@@ -5457,6 +5550,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                   </Stack>
                 </Stack>
 
+                {employerStatutoryEnabled && (
+                <>
                 <Divider />
 
                 <Box
@@ -5706,7 +5801,13 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                             <CustomSwitch
                               checked={bonusEnabled}
                               disabled={!employerStatutoryEnabled}
-                              onChange={(e) => setFieldVal(cat.key, 'enable_bonus_provision', e.target.checked ? 1 : 0)}
+                              onChange={(e) => {
+                                const enabled = e.target.checked ? 1 : 0;
+                                setFieldVal(cat.key, 'enable_bonus_provision', enabled);
+                                if (enabled) {
+                                  setFieldVal(cat.key, 'bonus_provision_rate', '8.33');
+                                }
+                              }}
                             />
                           </Stack>
                         </Stack>
@@ -5765,7 +5866,13 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                             <CustomSwitch
                               checked={elEnabled}
                               disabled={!employerStatutoryEnabled}
-                              onChange={(e) => setFieldVal(cat.key, 'enable_el_provision', e.target.checked ? 1 : 0)}
+                              onChange={(e) => {
+                                const enabled = e.target.checked ? 1 : 0;
+                                setFieldVal(cat.key, 'enable_el_provision', enabled);
+                                if (enabled) {
+                                  setFieldVal(cat.key, 'el_provision_days_per_year', '15.6');
+                                }
+                              }}
                             />
                           </Stack>
                         </Stack>
@@ -5823,20 +5930,26 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                                 variant="body2"
                                 sx={{
                                   fontWeight: 700,
-                                  color: isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 1)) ? '#059669' : 'text.secondary',
+                                  color: isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 0)) ? '#059669' : 'text.secondary',
                                 }}
                               >
-                                {isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 1)) ? 'Enabled' : 'Disabled'}
+                                {isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 0)) ? 'Enabled' : 'Disabled'}
                               </Typography>
                               <CustomSwitch
-                                checked={isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 1))}
+                                checked={isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 0))}
                                 disabled={!employerStatutoryEnabled}
-                                onChange={(e) => setFieldVal(cat.key, 'enable_tea_allowance', e.target.checked ? 1 : 0)}
+                                onChange={(e) => {
+                                  const enabled = e.target.checked ? 1 : 0;
+                                  setFieldVal(cat.key, 'enable_tea_allowance', enabled);
+                                  if (enabled) {
+                                    setFieldVal(cat.key, 'tea_allowance_per_day', cat.key.includes('staff') ? '14' : '5');
+                                  }
+                                }}
                               />
                             </Stack>
                           </Stack>
 
-                          {isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 1)) && (
+                          {isCheckEnabled(getFieldVal(cat.key, 'enable_tea_allowance', 0)) && (
                             <TextField
                               fullWidth
                               size="medium"
@@ -5893,20 +6006,26 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                                 variant="body2"
                                 sx={{
                                   fontWeight: 700,
-                                  color: isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 1)) ? '#059669' : 'text.secondary',
+                                  color: isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 0)) ? '#059669' : 'text.secondary',
                                 }}
                               >
-                                {isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 1)) ? 'Enabled' : 'Disabled'}
+                                {isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 0)) ? 'Enabled' : 'Disabled'}
                               </Typography>
                               <CustomSwitch
-                                checked={isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 1))}
+                                checked={isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 0))}
                                 disabled={!employerStatutoryEnabled}
-                                onChange={(e) => setFieldVal(cat.key, 'enable_lunch_allowance', e.target.checked ? 1 : 0)}
+                                onChange={(e) => {
+                                  const enabled = e.target.checked ? 1 : 0;
+                                  setFieldVal(cat.key, 'enable_lunch_allowance', enabled);
+                                  if (enabled) {
+                                    setFieldVal(cat.key, 'lunch_allowance_per_meal', '50');
+                                  }
+                                }}
                               />
                             </Stack>
                           </Stack>
 
-                          {isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 1)) && (
+                          {isCheckEnabled(getFieldVal(cat.key, 'enable_lunch_allowance', 0)) && (
                             <TextField
                               fullWidth
                               size="medium"
@@ -5935,6 +6054,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     </Grid>
                   </Grid>
                 </Box>
+                </>
+                )}
               </Stack>
             );
           })}
@@ -6648,18 +6769,36 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     variant="subtitle2"
                     sx={{
                       fontWeight: 700,
-                      color: isCheckEnabled(data.enable_lwf ?? 1) ? '#059669' : 'text.secondary',
+                      color: isCheckEnabled(data.enable_lwf ?? 0) ? '#059669' : 'text.secondary',
                     }}
                   >
-                    {isCheckEnabled(data.enable_lwf ?? 1) ? 'LWF Calculation Active' : 'Disabled'}
+                    {isCheckEnabled(data.enable_lwf ?? 0) ? 'LWF Calculation Active' : 'Disabled'}
                   </Typography>
                   <CustomSwitch
-                    checked={isCheckEnabled(data.enable_lwf ?? 1)}
-                    onChange={(e) => onChange('enable_lwf', e.target.checked ? 1 : 0)}
+                    checked={isCheckEnabled(data.enable_lwf ?? 0)}
+                    onChange={(e) => {
+                      const enabled = e.target.checked ? 1 : 0;
+                      onChange('enable_lwf', enabled);
+                      if (enabled) {
+                        onChange('lwf_deduction_component', 'Labour Welfare Fund');
+                        onChange('lwf_state', 'Tamil Nadu');
+                        onChange('lwf_deduction_month', 'December');
+                        onChange('lwf_remittance_deadline', '31st January');
+                        onChange('lwf_employee_contribution', 20);
+                        onChange('lwf_employer_contribution', 40);
+                        onChange('lwf_govt_contribution', 20);
+                        onChange('lwf_salary_ceiling', 25000);
+                        onChange('lwf_deduction_frequency', 'Annual (Once per Year)');
+                        onChange('lwf_applicable_categories', JSON.stringify(allEmployeeTypeOptions));
+                        onChange('lwf_wage_basis', JSON.stringify(['Basic Pay', 'DA', 'Other Allowance']));
+                      }
+                    }}
                   />
                 </Stack>
               </Stack>
 
+              {isCheckEnabled(data.enable_lwf ?? 0) && (
+              <>
               <Divider sx={{ mb: 3 }} />
 
               {/* Statutory Contributions Summary Banner */}
@@ -7187,6 +7326,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                   </Box>
                 </Grid>
               </Grid>
+              </>
+              )}
             </Card>
           </Stack>
         )}
@@ -7239,18 +7380,27 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     variant="subtitle2"
                     sx={{
                       fontWeight: 700,
-                      color: isCheckEnabled(data.enable_tds ?? 1) ? '#059669' : 'text.secondary',
+                      color: isCheckEnabled(data.enable_tds ?? 0) ? '#059669' : 'text.secondary',
                     }}
                   >
-                    {isCheckEnabled(data.enable_tds ?? 1) ? 'TDS Deductions Active' : 'TDS Disabled'}
+                    {isCheckEnabled(data.enable_tds ?? 0) ? 'TDS Deductions Active' : 'TDS Disabled'}
                   </Typography>
                   <CustomSwitch
-                    checked={isCheckEnabled(data.enable_tds ?? 1)}
-                    onChange={(e) => onChange('enable_tds', e.target.checked ? 1 : 0)}
+                    checked={isCheckEnabled(data.enable_tds ?? 0)}
+                    onChange={(e) => {
+                      const enabled = e.target.checked ? 1 : 0;
+                      if (enabled) {
+                        handleResetAllTdsDefaults();
+                      } else {
+                        onChange('enable_tds', 0);
+                      }
+                    }}
                   />
                 </Stack>
               </Stack>
 
+              {isCheckEnabled(data.enable_tds ?? 0) && (
+              <>
               <Divider sx={{ mb: 3 }} />
 
               {/* Company Tax Identifiers & General Settings */}
@@ -7807,6 +7957,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                   }}
                 />
               </Box>
+              </>
+              )}
             </Card>
           </Stack>
         )}

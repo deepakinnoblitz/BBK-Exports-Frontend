@@ -41,8 +41,6 @@ import SalaryStructureComponentFiltersDrawer from '../salary-structure-component
 const TABLE_HEAD = [
   { id: 'component_name', label: 'Component' },
   { id: 'type', label: 'Type', align: 'center' },
-  { id: 'is_default', label: 'Default', align: 'center' },
-  { id: 'percentage', label: 'Percentage', align: 'right' },
   { id: 'static_amount', label: 'Static Amount', align: 'right' },
   { id: 'actions', label: 'Actions', align: 'right' },
 ];

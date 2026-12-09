@@ -103,7 +103,7 @@ export function EmployeeDetailsDialog({ open, onClose, employeeId }: Props) {
     }, [open, employeeId]);
 
     const renderStatus = (status: string) => (
-        <Label variant="soft" color={status === 'Active' ? 'success' : 'error'}>
+        <Label variant="soft" color={status === 'Active' ? 'success' : status === 'Left' ? 'warning' : 'error'}>
             {status}
         </Label>
     );
@@ -278,7 +278,7 @@ export function EmployeeDetailsDialog({ open, onClose, employeeId }: Props) {
                                             <DetailItem label="Skill" value={employee.skill} icon="solar:star-fall-bold" />
                                             <DetailItem label="Skill Level" value={employee.skill_level} icon="solar:star-fall-bold" />
                                             <DetailItem label="Joining Date" value={employee.date_of_joining ? fDate(employee.date_of_joining, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
-                                            {(employee.status === 'Inactive' || employee.date_of_leaving) && (
+                                            {(employee.status === 'Inactive' || employee.status === 'Left' || employee.date_of_leaving) && (
                                                 <DetailItem label="Date of Leaving (DOL)" value={employee.date_of_leaving ? fDate(employee.date_of_leaving, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
                                             )}
                                             <DetailItem label="Date of Birth" value={employee.dob ? fDate(employee.dob, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />

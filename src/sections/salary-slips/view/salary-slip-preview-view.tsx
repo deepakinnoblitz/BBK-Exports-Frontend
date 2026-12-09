@@ -474,7 +474,7 @@ export function SalarySlipPreviewView() {
                 })();
                 const otHours = Number(data.ot_hours || 0);
 
-                const isOTEligible = (Boolean(matchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && (otHours > 0 || otAmount > 0);
+                const isOTEligible = (Boolean(matchedOtRule) || ((isWorker || isNorthIndian || isDriver) && !isStaff)) && otAmount > 0;
 
                 if (!isOTEligible) return null;
 

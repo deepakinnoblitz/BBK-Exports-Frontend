@@ -51,7 +51,7 @@ import { DashboardContent } from 'src/layouts/dashboard';
 import { runReport, getDailyAttendanceSummary } from 'src/api/reports';
 
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';   
+import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 
 import { useAuth } from 'src/auth/auth-context';
@@ -67,9 +67,9 @@ export function AttendanceReportView() {
     const theme = useTheme();
     const { user } = useAuth();
     const actionPerms =
-      user?.permissions?.actions?.my_attendance_report ||
-      user?.permissions?.actions?.attendance_report ||
-      user?.permissions?.actions?.report_attendance;
+        user?.permissions?.actions?.my_attendance_report ||
+        user?.permissions?.actions?.attendance_report ||
+        user?.permissions?.actions?.report_attendance;
     const hasCustomPerms = !!user?.permissions?.custom_permissions_assigned && !!actionPerms;
     const canExport = hasCustomPerms ? !!actionPerms?.export : true;
 
@@ -243,9 +243,12 @@ export function AttendanceReportView() {
         setOpenDetails(true);
     };
 
+    const getRowSelectionKey = (row: any) =>
+        row?.name ? String(row.name) : `${row?.employee || ''}_${row?.attendance_date || ''}_${row?.status || 'row'}`;
+
     const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (event.target.checked) {
-            const newSelected = visibleReportData.map((n) => n.name);
+            const newSelected = visibleReportData.map((n) => getRowSelectionKey(n));
             setSelected(newSelected);
             return;
         }
@@ -344,7 +347,7 @@ export function AttendanceReportView() {
             const from = dayjs(leave.from_date);
             const to = dayjs(leave.to_date);
             return (date.isSame(from, 'day') || date.isAfter(from, 'day')) &&
-                   (date.isSame(to, 'day') || date.isBefore(to, 'day'));
+                (date.isSame(to, 'day') || date.isBefore(to, 'day'));
         }) || null;
     }, [leaveApplications]);
 
@@ -576,7 +579,18 @@ export function AttendanceReportView() {
                 }
                 sheet.getRow(1).height = 25;
 
-                uniqueEmployees.forEach((emp) => {
+                const selectedEmployeeIds = selected.length > 0
+                    ? new Set(
+                        reportData
+                            .filter((row) => selected.includes(getRowSelectionKey(row)))
+                            .map((row) => row.employee)
+                    )
+                    : null;
+                const employeesToExport = selectedEmployeeIds
+                    ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+                    : uniqueEmployees;
+
+                employeesToExport.forEach((emp) => {
                     const rowData: any = {
                         employee_id: emp.id,
                         employee_name: emp.name
@@ -655,8 +669,10 @@ export function AttendanceReportView() {
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Attendance Report');
 
-            // Use all filtered data for export
-            const exportData = reportData;
+            // Export selected records when any are checked, otherwise export all filtered data
+            const exportData = selected.length > 0
+                ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+                : reportData;
 
             sheet.columns = [
                 { header: 'Date', key: 'date', width: 15 },
@@ -773,8 +789,10 @@ export function AttendanceReportView() {
         try {
             const doc = new jsPDF('landscape');
 
-            // Use all filtered data for export
-            const exportData = reportData;
+            // Export selected records when any are checked, otherwise export all filtered data
+            const exportData = selected.length > 0
+                ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+                : reportData;
 
             // Header
             doc.setFontSize(22);
@@ -1430,7 +1448,8 @@ export function AttendanceReportView() {
                                                         {visibleReportData
                                                             .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                                                             .map((row) => {
-                                                                const isSelected = selected.indexOf(row.name) !== -1;
+                                                                const rowKey = getRowSelectionKey(row);
+                                                                const isSelected = selected.indexOf(rowKey) !== -1;
                                                                 return (
                                                                     <TableRow
                                                                         key={`${row.name || 'missing'}_${row.employee}_${row.attendance_date}`}
@@ -1441,7 +1460,7 @@ export function AttendanceReportView() {
                                                                         <TableCell padding="checkbox">
                                                                             <Checkbox
                                                                                 checked={isSelected}
-                                                                                onClick={(event) => handleClick(event, row.name)}
+                                                                                onClick={(event) => handleClick(event, rowKey)}
                                                                             />
                                                                         </TableCell>
                                                                         <TableCell>{fDate(row.attendance_date, 'DD-MM-YYYY')}</TableCell>
@@ -1607,12 +1626,12 @@ export function AttendanceReportView() {
 
                         {currentView === 'calendar' && employee.length === 1 && (
                             <AttendanceCalendar
-                                 reportData={reportData}
-                                 employee={employee[0]}
-                                 fromDate={fromDate}
-                                 toDate={toDate}
-                                 onEventClick={handleViewDetails}
-                             />
+                                reportData={reportData}
+                                employee={employee[0]}
+                                fromDate={fromDate}
+                                toDate={toDate}
+                                onEventClick={handleViewDetails}
+                            />
                         )}
 
                         {currentView === 'muster' && (

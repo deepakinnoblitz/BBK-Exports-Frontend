@@ -192,7 +192,6 @@ export default function SalaryStructureComponentFiltersDrawer({
             <Scrollbar>
                 <Stack spacing={3} sx={{ p: 3 }}>
                     {renderType}
-                    {renderDefault}
                 </Stack>
             </Scrollbar>
 

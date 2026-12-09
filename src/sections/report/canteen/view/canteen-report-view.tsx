@@ -211,9 +211,12 @@ export function CanteenReportView() {
     setOpenDetails(true);
   };
 
+  const getRowSelectionKey = (row: any) =>
+    row?.name ? String(row.name) : `${row?.employee || ''}_${row?.canteen_date || ''}_${row?.meal_type || ''}_${row?.status || 'row'}`;
+
   const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.checked) {
-      const newSelected = reportData.map((n) => n.name);
+      const newSelected = reportData.map((n) => getRowSelectionKey(n));
       setSelected(newSelected);
       return;
     }
@@ -537,7 +540,18 @@ export function CanteenReportView() {
         }
         sheet.getRow(1).height = 25;
 
-        uniqueEmployees.forEach((emp) => {
+        const selectedEmployeeIds = selected.length > 0
+          ? new Set(
+              reportData
+                .filter((row) => selected.includes(getRowSelectionKey(row)))
+                .map((row) => row.employee)
+            )
+          : null;
+        const employeesToExport = selectedEmployeeIds
+          ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+          : uniqueEmployees;
+
+        employeesToExport.forEach((emp) => {
           const rowData: any = {
             employee_id: emp.id,
             employee_name: emp.name,
@@ -639,7 +653,9 @@ export function CanteenReportView() {
       // List View Export
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Canteen Report');
-      const exportData = reportData;
+      const exportData = selected.length > 0
+        ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+        : reportData;
 
       sheet.columns = [
         { header: 'Date', key: 'date', width: 15 },
@@ -754,7 +770,9 @@ export function CanteenReportView() {
     setExportingPdf(true);
     try {
       const doc = new jsPDF('landscape');
-      const exportData = reportData;
+      const exportData = selected.length > 0
+        ? reportData.filter((row) => selected.includes(getRowSelectionKey(row)))
+        : reportData;
 
       // Header
       doc.setFontSize(22);
@@ -1396,11 +1414,12 @@ export function CanteenReportView() {
                             {reportData
                               .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                               .map((row) => {
-                                const isSelected = selected.indexOf(row.name) !== -1;
+                                const rowKey = getRowSelectionKey(row);
+                                const isSelected = selected.indexOf(rowKey) !== -1;
                                 const mealBadge = getMealBadgeColors(row.meal_type);
                                 return (
                                   <TableRow
-                                    key={row.name}
+                                    key={rowKey}
                                     hover
                                     selected={isSelected}
                                     sx={{ '&:hover': { bgcolor: 'action.hover' } }}
@@ -1408,7 +1427,7 @@ export function CanteenReportView() {
                                     <TableCell padding="checkbox">
                                       <Checkbox
                                         checked={isSelected}
-                                        onClick={() => handleClick(row.name)}
+                                        onClick={() => handleClick(rowKey)}
                                       />
                                     </TableCell>
                                     <TableCell>{fDate(row.canteen_date, 'DD-MM-YYYY')}</TableCell>

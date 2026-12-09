@@ -244,6 +244,9 @@ export function EmployeeDashboardView() {
                                         } else if (record.status === 'Half Day') {
                                             eventTitle = 'Half Day';
                                             bgColor = '#FFAB00'; // Orange
+                                        } else if (record.status === 'Missing' && !data.hide_missing) {
+                                            eventTitle = 'Missing';
+                                            bgColor = '#FFC107'; // Amber/Yellow for Missing
                                         } else if (
                                             record.status === 'Not Marked' &&
                                             isPast &&
@@ -251,8 +254,8 @@ export function EmployeeDashboardView() {
                                             record.date >= joiningDate
                                         ) {
                                             // Working day after joining with no log entry
-                                            eventTitle = data.hide_missing ? 'Absent' : 'Unmarked';
-                                            bgColor = data.hide_missing ? '#FF5630' : '#9E9E9E';
+                                            eventTitle = 'Absent';
+                                            bgColor = '#FF5630';
                                         } else if (isPast) {
                                             // Default for past unmarked days (legacy logic)
                                             eventTitle = 'Absent';

@@ -43,6 +43,7 @@ export interface AttendanceTransferItem {
     source_in_time: string;
     source_out_time: string;
     source_working_hours: number;
+    working_hours_display?: string;
     target_attendance: string;
     previous_target_status: string;
     new_target_status: string;

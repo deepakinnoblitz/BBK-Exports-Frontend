@@ -178,13 +178,12 @@ export function CalendarAttendanceChart({ title, subheader, calendarData, joinin
         // Labels to show
         const labelItems = [
             { id: 'present', label: 'Present', value: breakdown.present, color: statusColors.present },
-            { id: 'on_leave', label: 'On Leave', value: breakdown.on_leave, color: statusColors.on_leave },
             { id: 'absent', label: 'Absent', value: breakdown.absent, color: statusColors.absent },
             { id: 'missing', label: 'Missing', value: breakdown.missing, color: statusColors.missing },
             { id: 'half_day', label: 'Half Day', value: breakdown.half_day, color: statusColors.half_day },
         ].filter(item => item.value > 0 && !(item.id === 'missing' && hideMissing));
 
-        const total = breakdown.present + breakdown.on_leave + breakdown.absent + breakdown.missing + breakdown.half_day || 1;
+        const total = breakdown.present + breakdown.absent + breakdown.missing + breakdown.half_day || 1;
         const cx = 250;
         const cy = 200;
         const radius = 105;
@@ -406,14 +405,13 @@ export function CalendarAttendanceChart({ title, subheader, calendarData, joinin
 
     // Dynamic Label Calculations for JSX
     const dynamicLabels = useMemo(() => {
-        const total = breakdown.present + breakdown.on_leave + breakdown.absent + breakdown.missing + breakdown.half_day || 1;
+        const total = breakdown.present + breakdown.absent + breakdown.missing + breakdown.half_day || 1;
         const cy = 200;
         const radius = 105;
         const startAngle = -Math.PI / 2;
 
         const labelItems = [
             { id: 'present', label: 'Present', value: breakdown.present, color: '#36B37E' },
-            { id: 'on_leave', label: 'On Leave', value: breakdown.on_leave, color: '#f59e0b' },
             { id: 'absent', label: 'Absent', value: breakdown.absent, color: '#F1373A' },
             { id: 'half_day', label: 'Half Day', value: breakdown.half_day, color: '#FFAB00' },
             { id: 'missing', label: 'Missing', value: breakdown.missing, color: '#FFAB00' },
@@ -525,7 +523,6 @@ export function CalendarAttendanceChart({ title, subheader, calendarData, joinin
                         >
                             {[
                                 { label: 'Present', value: breakdown.present, color: '#36B37E' },
-                                { label: 'On Leave', value: breakdown.on_leave, color: '#f59e0b' },
                                 { label: 'Absent', value: breakdown.absent, color: '#F1373A' },
                                 { label: 'Half Day', value: breakdown.half_day, color: '#FFAB00' },
                                 { label: 'Missing', value: breakdown.missing, color: '#FFAB00' },

@@ -85,6 +85,7 @@ import EmployeeTableFiltersDrawer from '../employee-table-filters-drawer';
 import { QualificationCreateDialog } from '../qualification-create-dialog';
 import { LineOrderDialog } from '../../master/line-order/line-order-dialog';
 import { DepartmentDialog } from '../../master/department/department-dialog';
+import { LineStatusDialog } from '../../master/line-status/line-status-dialog';
 import { BloodGroupDialog } from '../../master/blood-group/blood-group-dialog';
 import { DesignationDialog } from '../../master/designation/designation-dialog';
 import { EmployeeFaceEnrollmentDialog } from '../employee-face-enrollment-dialog';
@@ -123,149 +124,166 @@ const SalaryRow = memo(({
     onRowRemove: (index: number, type: 'Earning' | 'Deduction') => void;
     hasError: boolean;
     onCreateComponent?: (type: 'Earning' | 'Deduction', index: number, initialName?: string) => void;
-}) => (
-    <TableRow
-        sx={{
-            '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02) },
-            borderBottom: (theme) => `1px solid ${alpha(theme.palette.grey[500], 0.1)}`
-        }}
-    >
-        <TableCell sx={{ py: 1 }}>
-            <Autocomplete
-                fullWidth
-                size="small"
-                options={componentOptions}
-                value={row.component_name || ''}
-                filterOptions={(options, params) => {
-                    const filtered = filter(options, params);
-                    const { inputValue } = params;
-                    const isExisting = options.some(
-                        (opt: any) => (typeof opt === 'string' ? opt : opt?.component_name || '').toLowerCase().trim() === inputValue.toLowerCase().trim()
-                    );
-                    if (inputValue.trim() !== '' && !isExisting) {
-                        filtered.push(`__CREATE_NEW__:${inputValue.trim()}`);
-                    } else {
-                        filtered.push('__CREATE_NEW__:');
-                    }
-                    return filtered;
-                }}
-                getOptionLabel={(option) => {
-                    if (typeof option === 'string') {
-                        if (option.startsWith('__CREATE_NEW__:')) {
+}) => {
+    const amountInputRef = useRef<HTMLInputElement>(null);
+
+    return (
+        <TableRow
+            sx={{
+                '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.02) },
+                borderBottom: (theme) => `1px solid ${alpha(theme.palette.grey[500], 0.1)}`
+            }}
+        >
+            <TableCell sx={{ py: 1 }}>
+                <Autocomplete
+                    fullWidth
+                    size="small"
+                    options={componentOptions}
+                    value={row.component_name || ''}
+                    filterOptions={(options, params) => {
+                        const filtered = filter(options, params);
+                        const { inputValue } = params;
+                        const isExisting = options.some(
+                            (opt: any) => (typeof opt === 'string' ? opt : opt?.component_name || '').toLowerCase().trim() === inputValue.toLowerCase().trim()
+                        );
+                        if (inputValue.trim() !== '' && !isExisting) {
+                            filtered.push(`__CREATE_NEW__:${inputValue.trim()}`);
+                        } else {
+                            filtered.push('__CREATE_NEW__:');
+                        }
+                        return filtered;
+                    }}
+                    getOptionLabel={(option) => {
+                        if (typeof option === 'string') {
+                            if (option.startsWith('__CREATE_NEW__:')) {
+                                const val = option.replace('__CREATE_NEW__:', '');
+                                return val ? `+ Create Component "${val}"` : '+ Create New Component';
+                            }
+                            return option;
+                        }
+                        return '';
+                    }}
+                    onChange={(e, newValue) => {
+                        if (typeof newValue === 'string' && newValue.startsWith('__CREATE_NEW__:')) {
+                            const inputVal = newValue.replace('__CREATE_NEW__:', '');
+                            if (onCreateComponent) {
+                                onCreateComponent(type, index, inputVal);
+                            }
+                            return;
+                        }
+                        onRowChange(index, type, 'component_name', newValue || '');
+                    }}
+                    renderOption={(props, option) => {
+                        const { key, ...otherProps } = props;
+                        const isCreate = typeof option === 'string' && option.startsWith('__CREATE_NEW__:');
+                        if (isCreate) {
                             const val = option.replace('__CREATE_NEW__:', '');
-                            return val ? `+ Create Component "${val}"` : '+ Create New Component';
+                            return (
+                                <Box
+                                    key={key || 'create-component-option'}
+                                    component="li"
+                                    {...otherProps}
+                                    sx={{
+                                        color: 'primary.main',
+                                        fontWeight: 700,
+                                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+                                        borderTop: (theme) => `1px dashed ${alpha(theme.palette.primary.main, 0.3)}`,
+                                        py: 1,
+                                        px: 1.5,
+                                        mt: 0.5,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                        cursor: 'pointer',
+                                        '&:hover': {
+                                            bgcolor: (theme) => alpha(theme.palette.primary.main, 0.16),
+                                        },
+                                    }}
+                                >
+                                    <Iconify icon="solar:add-circle-bold" width={20} />
+                                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                                        {val ? `Create Component "${val}"` : 'Create New Component'}
+                                    </Typography>
+                                </Box>
+                            );
                         }
-                        return option;
-                    }
-                    return '';
-                }}
-                onChange={(e, newValue) => {
-                    if (typeof newValue === 'string' && newValue.startsWith('__CREATE_NEW__:')) {
-                        const inputVal = newValue.replace('__CREATE_NEW__:', '');
-                        if (onCreateComponent) {
-                            onCreateComponent(type, index, inputVal);
-                        }
-                        return;
-                    }
-                    onRowChange(index, type, 'component_name', newValue || '');
-                }}
-                renderOption={(props, option) => {
-                    const { key, ...otherProps } = props;
-                    const isCreate = typeof option === 'string' && option.startsWith('__CREATE_NEW__:');
-                    if (isCreate) {
-                        const val = option.replace('__CREATE_NEW__:', '');
                         return (
-                            <Box
-                                key={key || 'create-component-option'}
-                                component="li"
-                                {...otherProps}
-                                sx={{
-                                    color: 'primary.main',
-                                    fontWeight: 700,
-                                    bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                                    borderTop: (theme) => `1px dashed ${alpha(theme.palette.primary.main, 0.3)}`,
-                                    py: 1,
-                                    px: 1.5,
-                                    mt: 0.5,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    cursor: 'pointer',
-                                    '&:hover': {
-                                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.16),
-                                    },
-                                }}
-                            >
-                                <Iconify icon="solar:add-circle-bold" width={20} />
-                                <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
-                                    {val ? `Create Component "${val}"` : 'Create New Component'}
-                                </Typography>
+                            <Box key={key || (typeof option === 'string' ? option : 'option')} component="li" {...otherProps} sx={{ typography: 'body2' }}>
+                                {typeof option === 'string' ? option : ''}
                             </Box>
                         );
-                    }
-                    return (
-                        <Box key={key || (typeof option === 'string' ? option : 'option')} component="li" {...otherProps} sx={{ typography: 'body2' }}>
-                            {typeof option === 'string' ? option : ''}
-                        </Box>
-                    );
-                }}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        variant="standard"
-                        placeholder="Select Component"
-                        error={!row.component_name && hasError}
-                        InputProps={{
-                            ...params.InputProps,
-                            disableUnderline: true,
-                            sx: {
-                                typography: 'body2',
-                                fontWeight: 500,
-                                color: !row.component_name ? 'error.main' : 'inherit'
-                            }
-                        }}
-                    />
-                )}
-            />
-        </TableCell>
-        <TableCell align="right" sx={{ py: 1, px: 2 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: 140 }}>
-                    <Typography
-                        variant="body2"
-                        sx={{
-                            color: 'text.primary',
-                            fontWeight: 600,
-                            fontFamily: "Arial, 'sans-serif'",
-                            mr: 0.5
-                        }}
-                    >
-                        {hrSettings.currency_symbol}
-                    </Typography>
-                    <TextField
-                        size="small"
-                        type="number"
-                        variant="standard"
-                        value={row.amount || ''}
-                        placeholder="0"
-                        onChange={(e) => onRowChange(index, type, 'amount', parseFloat(e.target.value) || 0)}
-                        inputProps={{ sx: { textAlign: 'right', typography: 'body2', fontWeight: 600, p: 0, width: 110 } }}
-                        InputProps={{ disableUnderline: true }}
-                    />
-                </Stack>
-            </Box>
-        </TableCell>
-        <TableCell align="center" sx={{ py: 1 }}>
-            <IconButton
-                size="small"
-                onClick={() => onRowRemove(index, type)}
-                sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}
+                    }}
+                    renderInput={(params) => (
+                        <TextField
+                            {...params}
+                            variant="standard"
+                            placeholder="Select Component"
+                            error={!row.component_name && hasError}
+                            InputProps={{
+                                ...params.InputProps,
+                                disableUnderline: true,
+                                sx: {
+                                    typography: 'body2',
+                                    fontWeight: 500,
+                                    color: !row.component_name ? 'error.main' : 'inherit'
+                                }
+                            }}
+                        />
+                    )}
+                />
+            </TableCell>
+            <TableCell
+                align="right"
+                onClick={() => amountInputRef.current?.focus()}
+                sx={{ py: 1, px: 2, cursor: 'text' }}
             >
-                <Iconify icon="solar:trash-bin-trash-bold" width={18} />
-            </IconButton>
-        </TableCell>
-    </TableRow>
-));
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ width: 140 }}>
+                        <Typography
+                            variant="body2"
+                            sx={{
+                                color: 'text.primary',
+                                fontWeight: 600,
+                                fontFamily: "Arial, 'sans-serif'",
+                                userSelect: 'none',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {hrSettings.currency_symbol}
+                        </Typography>
+                        <TextField
+                            fullWidth
+                            size="small"
+                            type="number"
+                            variant="standard"
+                            inputRef={amountInputRef}
+                            value={row.amount === 0 || row.amount === '0' || row.amount === undefined || row.amount === null ? '' : row.amount}
+                            placeholder="0"
+                            onChange={(e) => {
+                                const cleaned = e.target.value.replace(/^0+(?=\d)/, '');
+                                onRowChange(index, type, 'amount', cleaned === '' ? 0 : cleaned);
+                            }}
+                            onBlur={() => {
+                                onRowChange(index, type, 'amount', parseFloat(String(row.amount || 0)) || 0);
+                            }}
+                            inputProps={{ min: 0, step: 'any', sx: { textAlign: 'right', typography: 'body2', fontWeight: 600, p: 0 } }}
+                            InputProps={{ disableUnderline: true }}
+                        />
+                    </Stack>
+                </Box>
+            </TableCell>
+            <TableCell align="center" sx={{ py: 1 }}>
+                <IconButton
+                    size="small"
+                    onClick={() => onRowRemove(index, type)}
+                    sx={{ color: 'text.disabled', '&:hover': { color: 'error.main' } }}
+                >
+                    <Iconify icon="solar:trash-bin-trash-bold" width={18} />
+                </IconButton>
+            </TableCell>
+        </TableRow>
+    );
+});
 
 SalaryRow.displayName = 'SalaryRow';
 
@@ -306,6 +324,10 @@ export function EmployeeView() {
     // Line Order Create Dialog State
     const [openLineOrderCreate, setOpenLineOrderCreate] = useState(false);
     const [lineOrderSearch, setLineOrderSearch] = useState('');
+
+    // Line Status Create Dialog State
+    const [openLineStatusCreate, setOpenLineStatusCreate] = useState(false);
+    const [lineStatusSearch, setLineStatusSearch] = useState('');
 
     // Shift Create Dialog State
     const [openShiftCreate, setOpenShiftCreate] = useState(false);
@@ -632,6 +654,13 @@ export function EmployeeView() {
                 })
                 .catch(console.error);
 
+            // Explicitly fetch options for line_status (Active only)
+            getDoctypeList('Line Status', ['name', 'line_status_name', 'status'], { status: 'Active' })
+                .then((options) => {
+                    setFieldOptions(prev => ({ ...prev, 'line_status': options }));
+                })
+                .catch(console.error);
+
             // Explicitly fetch options for shift (Active only)
             getDoctypeList('Shift', ['name', 'shift_name', 'status'], { status: 'Active' })
                 .then((options) => {
@@ -810,8 +839,8 @@ export function EmployeeView() {
             if (fieldname === 'status' && finalValue === 'Active') {
                 next.date_of_leaving = '';
             }
-            if (fieldname === 'production_type' && finalValue === 'Non Production') {
-                next.line_order = '';
+            if (fieldname === 'line_order' && !finalValue) {
+                next.line_status = '';
             }
             if (fieldname === 'employee_type' || fieldname === 'department') {
                 const isSec = String(next.employee_type || '').toLowerCase().includes('security') || String(next.department || '').toLowerCase().includes('security');
@@ -1328,9 +1357,9 @@ export function EmployeeView() {
             errors.bus_route_point = 'Bus Route Point is required when Bus - Travel Route is selected';
         }
 
-        if (formData.status === 'Inactive') {
+        if (formData.status === 'Inactive' || formData.status === 'Left') {
             if (!formData.date_of_leaving) {
-                errors.date_of_leaving = 'Date of Leaving (DOL) is required when status is Inactive';
+                errors.date_of_leaving = `Date of Leaving (DOL) is required when status is ${formData.status}`;
             } else if (formData.date_of_joining && new Date(formData.date_of_leaving) < new Date(formData.date_of_joining)) {
                 errors.date_of_leaving = 'Date of Leaving cannot be before Joining Date';
             }
@@ -3159,6 +3188,102 @@ export function EmployeeView() {
             );
         }
 
+        if (fieldname === 'line_status') {
+            return (
+                <Autocomplete
+                    fullWidth
+                    options={options}
+                    value={formData[fieldname] || null}
+                    onChange={(event, newValue: any) => {
+                        if (!newValue) {
+                            handleInputChange(fieldname, '');
+                            return;
+                        }
+                        if (newValue?.isNew || newValue === 'Create Line Status' || newValue?.name === 'Create Line Status' || newValue?.line_status_name === 'Create Line Status') {
+                            setOpenLineStatusCreate(true);
+                            setLineStatusSearch(newValue?.inputValue || '');
+                        } else {
+                            const value = typeof newValue === 'object' && newValue ? (newValue.line_status_name || newValue.name) : newValue;
+                            handleInputChange(fieldname, value || '');
+                        }
+                    }}
+                    filterOptions={(currentOptions, params) => {
+                        const filtered = filter(currentOptions, params);
+                        const { inputValue } = params;
+                        const hasCreateOption = filtered.some((option: any) =>
+                            (typeof option === 'string' ? option : (option.line_status_name || option.name)) === 'Create Line Status' || option.isNew
+                        );
+                        if (!hasCreateOption) {
+                            filtered.push({
+                                inputValue: inputValue || '',
+                                name: 'Create Line Status',
+                                line_status_name: 'Create Line Status',
+                                isNew: true,
+                            });
+                        }
+                        return filtered;
+                    }}
+                    renderOption={(props, option: any) => (
+                        <Box component="li" {...props} sx={{
+                            typography: 'body2',
+                            ...(option.isNew && {
+                                color: 'primary.main',
+                                fontWeight: 600,
+                                bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+                                borderTop: (theme) => `1px solid ${theme.palette.divider}`,
+                                mt: 0.5,
+                                py: 3, minHeight: '56px',
+                                '&:hover': {
+                                    bgcolor: (theme) => alpha(theme.palette.primary.main, 0.16),
+                                }
+                            })
+                        }}>
+                            {option.isNew ? (
+                                <Stack direction="row" alignItems="center" spacing={1.5}>
+                                    <Iconify icon={"solar:add-circle-bold" as any} width={18} />
+                                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Create Line Status</Typography>
+                                </Stack>
+                            ) : (
+                                typeof option === 'string' ? option : (option.line_status_name || option.name)
+                            )}
+                        </Box>
+                    )}
+                    getOptionLabel={(option: any) => {
+                        if (typeof option === 'string') return option;
+                        if (option?.line_status_name) return option.line_status_name;
+                        if (option?.name) return option.name;
+                        return '';
+                    }}
+                    isOptionEqualToValue={(option: any, value: any) => {
+                        if (!value) return false;
+                        const optionValue = typeof option === 'string' ? option : (option.line_status_name || option.name);
+                        return optionValue === value || option?.name === value;
+                    }}
+                    renderInput={(params) => (
+                        <TextField
+                            {...params}
+                            label={label}
+                            placeholder={`Select ${label}`}
+                            required={required}
+                            error={!!formErrors[fieldname]}
+                            helperText={formErrors[fieldname]}
+                            InputLabelProps={{ shrink: true }}
+                            sx={{
+                                '& .MuiFormLabel-asterisk': {
+                                    color: 'red',
+                                },
+                                ...extraProps.sx
+                            }}
+                        />
+                    )}
+                    freeSolo
+                    selectOnFocus
+                    clearOnBlur
+                    handleHomeEndKeys
+                />
+            );
+        }
+
         if (fieldname === 'shift') {
             return (
                 <Autocomplete
@@ -4314,14 +4439,15 @@ export function EmployeeView() {
                                                 {formData.skill && renderField('skill_level', 'Skill Level', 'autocomplete', skillLevels)}
                                             </Box>
                                             {renderField('production_type', 'Production Type', 'select', ['Production', 'Non Production'])}
-                                            {renderField('line_order', 'Line Order', 'link', fieldOptions['line_order'] || [])}
+                                            {renderField('line_order', 'Line', 'link', fieldOptions['line_order'] || [])}
+                                            {formData.line_order && renderField('line_status', 'Line Status', 'link', fieldOptions['line_status'] || [])}
                                             {renderField('shift', 'Shift', 'link', fieldOptions['shift'] || [])}
                                             {renderField('bus_travel_route', 'Bus - Travel Route', 'link', fieldOptions['bus_travel_route'] || [])}
                                             {formData.bus_travel_route && renderField('bus_route_point', 'Bus Route Point', 'autocomplete', busRoutePoints, {}, true)}
                                             {renderField('date_of_joining', 'Joining Date', 'date', [], {}, true)}
                                             {renderField('user', 'User Login (Email)', 'autocomplete', fieldOptions['user'] || [], {}, false)}
-                                            {renderField('status', 'Status', 'select', ['Active', 'Inactive'], {}, true)}
-                                            {formData.status === 'Inactive' && renderField('date_of_leaving', 'Date of Leaving (DOL)', 'date', [], {}, true)}
+                                            {renderField('status', 'Status', 'select', ['Active', 'Inactive', 'Left'], {}, true)}
+                                            {(formData.status === 'Inactive' || formData.status === 'Left') && renderField('date_of_leaving', 'Date of Leaving (DOL)', 'date', [], {}, true)}
                                             {renderField('skip_probation', 'Skip Probation', 'checkbox')}
                                         </Box>
                                     </>
@@ -4425,7 +4551,7 @@ export function EmployeeView() {
 
                             {currentTab === 3 && (
                                 <Box sx={{ py: 1 }}>
-                                    {formData.face_enrolled ?(
+                                    {formData.face_enrolled ? (
                                         <Card sx={{ p: 3, borderRadius: 2, border: (t) => `1px solid ${alpha(COMMON_COLORS.emerald.main, 0.3)}`, bgcolor: (t) => alpha(COMMON_COLORS.emerald.main, 0.02) }}>
                                             <Stack spacing={3}>
                                                 <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2}>
@@ -4766,7 +4892,7 @@ export function EmployeeView() {
             <DepartmentDialog
                 open={openDepartmentCreate}
                 onClose={() => setOpenDepartmentCreate(false)}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newDepartment) => {
                     handleInputChange('department', newDepartment);
                     try {
@@ -4786,7 +4912,7 @@ export function EmployeeView() {
                 open={openBloodGroupCreate}
                 onClose={() => setOpenBloodGroupCreate(false)}
                 initialName={bloodGroupSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newBloodGroup) => {
                     setFieldOptions(prev => {
                         const existing = prev['blood_group'] || [];
@@ -4849,7 +4975,7 @@ export function EmployeeView() {
                 open={openDesignationCreate}
                 onClose={() => setOpenDesignationCreate(false)}
                 initialName={designationSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newDesignation) => {
                     setFieldOptions(prev => {
                         const existing = prev['designation'] || [];
@@ -4878,7 +5004,7 @@ export function EmployeeView() {
                 open={openLineOrderCreate}
                 onClose={() => setOpenLineOrderCreate(false)}
                 initialName={lineOrderSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newLineOrder) => {
                     setFieldOptions(prev => {
                         const existing = prev['line_order'] || [];
@@ -4903,11 +5029,40 @@ export function EmployeeView() {
                 }}
             />
 
+            <LineStatusDialog
+                open={openLineStatusCreate}
+                onClose={() => setOpenLineStatusCreate(false)}
+                initialName={lineStatusSearch}
+                onSuccess={() => { }}
+                onCreated={async (newLineStatus) => {
+                    setFieldOptions(prev => {
+                        const existing = prev['line_status'] || [];
+                        const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.line_status_name || opt.name)) === newLineStatus);
+                        if (exists) return prev;
+                        return {
+                            ...prev,
+                            line_status: [...existing, { name: newLineStatus, line_status_name: newLineStatus }]
+                        };
+                    });
+                    handleInputChange('line_status', newLineStatus);
+                    try {
+                        const freshOptions = await getDoctypeList('Line Status', ['name', 'line_status_name', 'status'], { status: 'Active' });
+                        setFieldOptions(prev => ({
+                            ...prev,
+                            line_status: freshOptions
+                        }));
+                    } catch (err) {
+                        console.error('Failed to re-fetch line status options:', err);
+                    }
+                    setSnackbar({ open: true, message: 'Line Status created successfully', severity: 'success' });
+                }}
+            />
+
             <ShiftDialog
                 open={openShiftCreate}
                 onClose={() => setOpenShiftCreate(false)}
                 initialName={shiftSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newShift) => {
                     setFieldOptions(prev => {
                         const existing = prev['shift'] || [];
@@ -4936,7 +5091,7 @@ export function EmployeeView() {
                 open={openBusRouteCreate}
                 onClose={() => setOpenBusRouteCreate(false)}
                 initialName={busRouteSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newRoute) => {
                     setFieldOptions(prev => {
                         const existing = prev['bus_travel_route'] || [];
@@ -4966,7 +5121,7 @@ export function EmployeeView() {
                 open={openEmployeeTypeCreate}
                 onClose={() => setOpenEmployeeTypeCreate(false)}
                 initialName={employeeTypeSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newType) => {
                     setFieldOptions(prev => {
                         const existing = prev['employee_type'] || [];
@@ -4995,7 +5150,7 @@ export function EmployeeView() {
                 open={openSkillCreate}
                 onClose={() => setOpenSkillCreate(false)}
                 initialName={skillSearch}
-                onSuccess={() => {}}
+                onSuccess={() => { }}
                 onCreated={async (newSkill) => {
                     setFieldOptions(prev => {
                         const existing = prev['skill'] || [];
