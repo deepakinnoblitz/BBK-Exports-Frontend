@@ -51,7 +51,7 @@ import { DashboardContent } from 'src/layouts/dashboard';
 import { runReport, getDailyAttendanceSummary } from 'src/api/reports';
 
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';   
+import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 
 import { useAuth } from 'src/auth/auth-context';
@@ -67,9 +67,9 @@ export function AttendanceReportView() {
     const theme = useTheme();
     const { user } = useAuth();
     const actionPerms =
-      user?.permissions?.actions?.my_attendance_report ||
-      user?.permissions?.actions?.attendance_report ||
-      user?.permissions?.actions?.report_attendance;
+        user?.permissions?.actions?.my_attendance_report ||
+        user?.permissions?.actions?.attendance_report ||
+        user?.permissions?.actions?.report_attendance;
     const hasCustomPerms = !!user?.permissions?.custom_permissions_assigned && !!actionPerms;
     const canExport = hasCustomPerms ? !!actionPerms?.export : true;
 
@@ -347,7 +347,7 @@ export function AttendanceReportView() {
             const from = dayjs(leave.from_date);
             const to = dayjs(leave.to_date);
             return (date.isSame(from, 'day') || date.isAfter(from, 'day')) &&
-                   (date.isSame(to, 'day') || date.isBefore(to, 'day'));
+                (date.isSame(to, 'day') || date.isBefore(to, 'day'));
         }) || null;
     }, [leaveApplications]);
 
@@ -579,7 +579,18 @@ export function AttendanceReportView() {
                 }
                 sheet.getRow(1).height = 25;
 
-                uniqueEmployees.forEach((emp) => {
+                const selectedEmployeeIds = selected.length > 0
+                    ? new Set(
+                        reportData
+                            .filter((row) => selected.includes(getRowSelectionKey(row)))
+                            .map((row) => row.employee)
+                    )
+                    : null;
+                const employeesToExport = selectedEmployeeIds
+                    ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+                    : uniqueEmployees;
+
+                employeesToExport.forEach((emp) => {
                     const rowData: any = {
                         employee_id: emp.id,
                         employee_name: emp.name
@@ -1615,12 +1626,12 @@ export function AttendanceReportView() {
 
                         {currentView === 'calendar' && employee.length === 1 && (
                             <AttendanceCalendar
-                                 reportData={reportData}
-                                 employee={employee[0]}
-                                 fromDate={fromDate}
-                                 toDate={toDate}
-                                 onEventClick={handleViewDetails}
-                             />
+                                reportData={reportData}
+                                employee={employee[0]}
+                                fromDate={fromDate}
+                                toDate={toDate}
+                                onEventClick={handleViewDetails}
+                            />
                         )}
 
                         {currentView === 'muster' && (

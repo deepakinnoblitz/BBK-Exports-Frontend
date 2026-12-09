@@ -540,7 +540,18 @@ export function CanteenReportView() {
         }
         sheet.getRow(1).height = 25;
 
-        uniqueEmployees.forEach((emp) => {
+        const selectedEmployeeIds = selected.length > 0
+          ? new Set(
+              reportData
+                .filter((row) => selected.includes(getRowSelectionKey(row)))
+                .map((row) => row.employee)
+            )
+          : null;
+        const employeesToExport = selectedEmployeeIds
+          ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+          : uniqueEmployees;
+
+        employeesToExport.forEach((emp) => {
           const rowData: any = {
             employee_id: emp.id,
             employee_name: emp.name,

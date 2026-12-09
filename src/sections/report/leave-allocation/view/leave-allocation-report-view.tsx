@@ -490,7 +490,18 @@ export function LeaveAllocationReportView() {
             }
             sheet.getRow(1).height = 28;
 
-            uniqueEmployeesList.forEach((emp) => {
+            const selectedEmployeeIds = selected.length > 0
+                ? new Set(
+                    reportData
+                        .filter((row) => selected.includes(getRowSelectionKey(row)))
+                        .map((row) => row.employee)
+                )
+                : null;
+            const employeesToExport = selectedEmployeeIds
+                ? uniqueEmployeesList.filter((emp) => selectedEmployeeIds.has(emp.id))
+                : uniqueEmployeesList;
+
+            employeesToExport.forEach((emp) => {
                 const rowData: any = {
                     employee: emp.id,
                     employee_name: emp.name
