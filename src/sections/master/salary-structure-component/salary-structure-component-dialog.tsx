@@ -139,13 +139,16 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
                 return;
             }
 
+            const staticAmountNum =
+                staticAmount !== '' && !Number.isNaN(parseFloat(staticAmount)) ? parseFloat(staticAmount) : 0;
+
             const data: any = {
                 component_name: componentName.trim(),
                 type,
                 percentage: percentNum,
                 percentage_basis: percentNum > 0 ? percentageBasis : 'Full (Total Gross / CTC)',
                 selected_components: percentNum > 0 && percentageBasis === 'Selected Component(s)' ? JSON.stringify(selectedComponents) : '[]',
-                static_amount: percentNum > 0 ? 0 : (staticAmount !== '' && !Number.isNaN(parseFloat(staticAmount)) ? parseFloat(staticAmount) : 0),
+                static_amount: staticAmountNum,
             };
 
             if (id) {
@@ -224,97 +227,18 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
 
                         <TextField
                             fullWidth
-                            label="Percentage (%)"
+                            label="Static Amount"
                             type="number"
-                            value={percentage}
+                            value={staticAmount}
                             onChange={(e) => {
-                                const val = e.target.value;
-                                setPercentage(val);
-                                if (val.trim() !== '') {
-                                    setStaticAmount('');
-                                }
-                            }}
-                            onFocus={() => {
-                                setIsPercentageFocused(true);
-                                if (staticAmount) setStaticAmount('');
-                            }}
-                            onBlur={() => {
-                                setIsPercentageFocused(false);
+                                setStaticAmount(e.target.value);
                             }}
                             disabled={loading}
                             InputLabelProps={{ shrink: true }}
-                            inputProps={{ min: 0, max: 100, step: 0.01 }}
+                            inputProps={{ min: 0, step: 0.01 }}
                             helperText="Leave blank if not applicable"
+                            sx={{ gridColumn: '1 / -1' }}
                         />
-
-                        {hasPercentage ? (
-                            <TextField
-                                select
-                                fullWidth
-                                label="Percentage Basis"
-                                value={percentageBasis}
-                                onChange={(e) => setPercentageBasis(e.target.value)}
-                                disabled={loading}
-                                InputLabelProps={{ shrink: true }}
-                            >
-                                {BASIS_OPTIONS.map((opt) => (
-                                    <MenuItem key={opt} value={opt}>
-                                        {opt}
-                                    </MenuItem>
-                                ))}
-                            </TextField>
-                        ) : (
-                            <TextField
-                                fullWidth
-                                label="Static Amount"
-                                type="number"
-                                value={staticAmount}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setStaticAmount(val);
-                                    if (val.trim() !== '') {
-                                        setPercentage('');
-                                        setSelectedComponents([]);
-                                    }
-                                }}
-                                disabled={loading}
-                                InputLabelProps={{ shrink: true }}
-                                inputProps={{ min: 0, step: 0.01 }}
-                                helperText="Leave blank if not applicable"
-                            />
-                        )}
-
-                        {hasPercentage && percentageBasis === 'Selected Component(s)' && (
-                            <Box sx={{ gridColumn: '1 / -1' }}>
-                                <Autocomplete
-                                    multiple
-                                    options={availableEarningOptions.filter((opt) => opt !== componentName)}
-                                    value={selectedComponents}
-                                    onChange={(_, newValue) => setSelectedComponents(newValue)}
-                                    renderTags={(tagValue, getTagProps) =>
-                                        tagValue.map((option, index) => (
-                                            <Chip
-                                                label={option}
-                                                size="small"
-                                                color="primary"
-                                                variant="filled"
-                                                {...getTagProps({ index })}
-                                                key={option}
-                                            />
-                                        ))
-                                    }
-                                    renderInput={(params) => (
-                                        <TextField
-                                            {...params}
-                                            label="Base Earning Component(s) *"
-                                            placeholder="Select Base Components (e.g. Basic, DA)"
-                                            InputLabelProps={{ shrink: true }}
-                                            helperText="Deduction percentage will be calculated from the sum of these selected components"
-                                        />
-                                    )}
-                                />
-                            </Box>
-                        )}
                     </Box>
                 </Box>
             </DialogContent>

@@ -148,7 +148,7 @@ export function EmployeeTableRow({
             </TableCell>
 
             <TableCell>
-                <Label color={(row.status === 'Active' && 'success') || 'error'}>{row.status}</Label>
+                <Label color={row.status === 'Active' ? 'success' : row.status === 'Left' ? 'warning' : 'error'}>{row.status}</Label>
             </TableCell>
 
             <TableCell>

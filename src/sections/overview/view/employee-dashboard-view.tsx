@@ -254,8 +254,8 @@ export function EmployeeDashboardView() {
                                             record.date >= joiningDate
                                         ) {
                                             // Working day after joining with no log entry
-                                            eventTitle = data.hide_missing ? 'Absent' : 'Unmarked';
-                                            bgColor = data.hide_missing ? '#FF5630' : '#9E9E9E';
+                                            eventTitle = 'Absent';
+                                            bgColor = '#FF5630';
                                         } else if (isPast) {
                                             // Default for past unmarked days (legacy logic)
                                             eventTitle = 'Absent';

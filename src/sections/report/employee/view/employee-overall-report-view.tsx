@@ -58,7 +58,7 @@ import { EmployeeReportDetailsDialog } from '../employee-report-details-dialog';
 
 // ----------------------------------------------------------------------
 
-const STATUS_OPTIONS = ['Active', 'Inactive'];
+const STATUS_OPTIONS = ['Active', 'Inactive', 'Left'];
 
 import { useAuth } from 'src/auth/auth-context';
 
@@ -1564,6 +1564,12 @@ export function EmployeeOverallReportView() {
                     <Typography variant="body2" sx={{ fontWeight: 600, color: '#dc2626' }}>Inactive</Typography>
                   </Stack>
                 </MenuItem>
+                <MenuItem value="Left">
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f59e0b' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#d97706' }}>Left</Typography>
+                  </Stack>
+                </MenuItem>
               </Select>
             </FormControl>
 
@@ -1716,8 +1722,8 @@ export function EmployeeOverallReportView() {
                                   py: 0.5,
                                   borderRadius: 0.75,
                                   fontWeight: 'bold',
-                                  bgcolor: row.status === 'Active' ? 'success.lighter' : 'error.lighter',
-                                  color: row.status === 'Active' ? 'success.dark' : 'error.dark',
+                                  bgcolor: row.status === 'Active' ? 'success.lighter' : row.status === 'Left' ? 'warning.lighter' : 'error.lighter',
+                                  color: row.status === 'Active' ? 'success.dark' : row.status === 'Left' ? 'warning.dark' : 'error.dark',
                                 }}
                               >
                                 {row.status}

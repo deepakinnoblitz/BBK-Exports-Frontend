@@ -12,7 +12,7 @@ export interface Employee {
     phone?: string;
     department?: string;
     designation?: string;
-    status: 'Active' | 'Inactive';
+    status: 'Active' | 'Inactive' | 'Left';
     date_of_joining?: string;
     date_of_leaving?: string;
     personal_email?: string;
