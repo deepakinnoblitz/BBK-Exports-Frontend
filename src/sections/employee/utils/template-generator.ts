@@ -105,7 +105,7 @@ export const EMPLOYMENT_FIELDS = [
     { label: 'Bus Travel Route', key: 'bus_travel_route', sample: '', width: 18, type: 'text' },
     { label: 'Bus Route Point', key: 'bus_route_point', sample: '', width: 18, type: 'text' },
     { label: 'Joining Date * (DD-MM-YYYY)', key: 'date_of_joining', sample: '01-04-2024', width: 20, type: 'text' },
-    { label: 'Status * (Active/Inactive)', key: 'status', sample: 'Active', width: 16, type: 'text' },
+    { label: 'Status * (Active/Inactive/Left)', key: 'status', sample: 'Active', width: 18, type: 'text' },
     { label: 'Date of Leaving', key: 'date_of_leaving', sample: '', width: 18, type: 'text' },
     { label: 'Skip Probation (Yes/No)', key: 'skip_probation', sample: 'No', width: 16, type: 'text' },
     { label: 'User Login Email', key: 'user', sample: '', width: 24, type: 'text' },

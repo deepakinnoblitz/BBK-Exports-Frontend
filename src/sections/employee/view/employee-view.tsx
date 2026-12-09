@@ -1345,9 +1345,9 @@ export function EmployeeView() {
             errors.bus_route_point = 'Bus Route Point is required when Bus - Travel Route is selected';
         }
 
-        if (formData.status === 'Inactive') {
+        if (formData.status === 'Inactive' || formData.status === 'Left') {
             if (!formData.date_of_leaving) {
-                errors.date_of_leaving = 'Date of Leaving (DOL) is required when status is Inactive';
+                errors.date_of_leaving = `Date of Leaving (DOL) is required when status is ${formData.status}`;
             } else if (formData.date_of_joining && new Date(formData.date_of_leaving) < new Date(formData.date_of_joining)) {
                 errors.date_of_leaving = 'Date of Leaving cannot be before Joining Date';
             }
@@ -4337,8 +4337,8 @@ export function EmployeeView() {
                                             {formData.bus_travel_route && renderField('bus_route_point', 'Bus Route Point', 'autocomplete', busRoutePoints, {}, true)}
                                             {renderField('date_of_joining', 'Joining Date', 'date', [], {}, true)}
                                             {renderField('user', 'User Login (Email)', 'autocomplete', fieldOptions['user'] || [], {}, false)}
-                                            {renderField('status', 'Status', 'select', ['Active', 'Inactive'], {}, true)}
-                                            {formData.status === 'Inactive' && renderField('date_of_leaving', 'Date of Leaving (DOL)', 'date', [], {}, true)}
+                                            {renderField('status', 'Status', 'select', ['Active', 'Inactive', 'Left'], {}, true)}
+                                            {(formData.status === 'Inactive' || formData.status === 'Left') && renderField('date_of_leaving', 'Date of Leaving (DOL)', 'date', [], {}, true)}
                                             {renderField('skip_probation', 'Skip Probation', 'checkbox')}
                                         </Box>
                                     </>
