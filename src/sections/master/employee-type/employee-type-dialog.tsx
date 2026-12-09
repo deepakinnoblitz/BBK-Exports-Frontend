@@ -40,7 +40,7 @@ type Props = {
 export const EMPLOYEE_TYPE_OPTIONS = [
     'Staff',
     'Workers',
-    'North Indian',
+    'North Indian Worker',
     'Drivers',
     'Contractor',
     'House Keeping',
