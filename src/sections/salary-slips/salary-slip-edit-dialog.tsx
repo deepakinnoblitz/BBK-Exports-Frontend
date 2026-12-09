@@ -238,9 +238,9 @@ export function SalarySlipEditDialog({ open, onClose, slip, onSuccess }: Props) 
 
         const empType = (data.employee_type || '').toLowerCase();
         const isStaff = empType.includes('staff');
-        const isWorker = empType.includes('worker');
-        const isDriver = empType.includes('driver');
         const isNorthIndian = empType.includes('north indian');
+        const isWorker = empType.includes('worker') && !isNorthIndian;
+        const isDriver = empType.includes('driver');
 
         const otHours = getNum(data.ot_hours);
         let otAmount = 0;
@@ -308,8 +308,8 @@ export function SalarySlipEditDialog({ open, onClose, slip, onSuccess }: Props) 
                 if (cleanType.includes('non ctc') || cleanType.includes('non-ctc')) prefixes = ['staff_non_ctc_', 'staff_'];
                 else if (cleanType.includes('ctc')) prefixes = ['staff_ctc_', 'staff_'];
                 else prefixes = ['staff_non_ctc_', 'staff_ctc_', 'staff_'];
-            } else if (cleanType.includes('worker')) prefixes = ['workers_'];
-            else if (cleanType.includes('north indian')) prefixes = ['north_indian_'];
+            } else if (cleanType.includes('north indian')) prefixes = ['north_indian_'];
+            else if (cleanType.includes('worker')) prefixes = ['workers_'];
             else if (cleanType.includes('driver')) prefixes = ['drivers_'];
 
             for (const p of prefixes) {

@@ -345,9 +345,9 @@ export function SalarySlipPreviewDialog({ open, onClose, onConfirm, data }: Prop
             {(() => {
                 const empType = (data.employee_type || '').toLowerCase();
                 const isStaff = empType.includes('staff');
-                const isWorker = empType.includes('worker');
-                const isDriver = empType.includes('driver');
                 const isNorthIndian = empType.includes('north indian');
+                const isWorker = empType.includes('worker') && !isNorthIndian;
+                const isDriver = empType.includes('driver');
 
                 let matchedOtRule: any = null;
                 try {

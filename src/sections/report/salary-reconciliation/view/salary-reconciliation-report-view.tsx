@@ -49,7 +49,7 @@ import { SalaryHistoryDetailsDialog } from 'src/sections/employee/salary-history
 
 // ----------------------------------------------------------------------
 
-const DEFAULT_EMPLOYEE_TYPES = ['Staff', 'Worker', 'Security', 'North Indian', 'Driver'];
+const DEFAULT_EMPLOYEE_TYPES = ['Staff', 'Worker', 'Security', 'North Indian Worker', 'Driver'];
 
 const AMOUNT_BASIS_OPTIONS = [
     { value: 'net_pay', label: 'Net Salary (Disbursement)' },
