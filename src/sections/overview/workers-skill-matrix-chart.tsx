@@ -78,7 +78,7 @@ export function WorkersSkillMatrixChart({
     ...other
 }: Props) {
     const theme = useTheme();
-    const VISIBLE_COLUMNS = 6;
+    const VISIBLE_COLUMNS = 10;
     const [dimension, setDimension] = useState<'line' | 'department'>('line');
 
     // Horizontal drag-scroll & arrow navigation state
