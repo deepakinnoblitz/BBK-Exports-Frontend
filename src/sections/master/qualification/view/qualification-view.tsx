@@ -31,8 +31,8 @@ import { TableNoData } from '../../../lead/table-no-data';
 import { LeadTableHead } from '../../../lead/lead-table-head';
 import { QualificationDialog } from '../qualification-dialog';
 import { TableEmptyRows } from '../../../lead/table-empty-rows';
-import { LeadTableToolbar } from '../../../lead/lead-table-toolbar';
 import { QualificationTableRow } from '../qualification-table-row';
+import { LeadTableToolbar } from '../../../lead/lead-table-toolbar';
 
 // ----------------------------------------------------------------------
 

@@ -207,6 +207,7 @@ const validateImportEmployeeRow = (
         designation?: string[];
         employee_type?: string[];
         line_order?: string[];
+        line_status?: string[];
         shift?: string[];
         bus_travel_route?: string[];
         bus_route_point?: string[];
@@ -242,6 +243,7 @@ const validateImportEmployeeRow = (
             { key: 'designation', label: 'Designation', options: masterFieldOptions.designation },
             { key: 'employee_type', label: 'Employee Type', options: masterFieldOptions.employee_type },
             { key: 'line_order', label: 'Line Order', options: masterFieldOptions.line_order },
+            { key: 'line_status', label: 'Line Status', options: masterFieldOptions.line_status },
             { key: 'shift', label: 'Shift', options: masterFieldOptions.shift },
             { key: 'bus_travel_route', label: 'Bus Travel Route', options: masterFieldOptions.bus_travel_route },
             { key: 'skill', label: 'Skill', options: masterFieldOptions.skill },
@@ -427,6 +429,7 @@ const STANDARD_TARGET_FIELDS = [
     { value: 'country', label: 'Country' },
     { value: 'state', label: 'State' },
     { value: 'city', label: 'City' },
+    { value: 'full_address', label: 'Full Address' },
     { value: 'department', label: 'Department' },
     { value: 'designation', label: 'Designation' },
     { value: 'employee_type', label: 'Employee Type *', reqd: true },
@@ -434,6 +437,7 @@ const STANDARD_TARGET_FIELDS = [
     { value: 'skill_level', label: 'Skill Level' },
     { value: 'production_type', label: 'Production Type' },
     { value: 'line_order', label: 'Line Order' },
+    { value: 'line_status', label: 'Line Status' },
     { value: 'shift', label: 'Shift' },
     { value: 'bus_travel_route', label: 'Bus - Travel Route' },
     { value: 'bus_route_point', label: 'Bus Route Point' },
@@ -525,6 +529,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
         designation: string[];
         employee_type: string[];
         line_order: string[];
+        line_status: string[];
         shift: string[];
         bus_travel_route: string[];
         bus_route_point: string[];
@@ -542,6 +547,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
         designation: [],
         employee_type: [],
         line_order: [],
+        line_status: [],
         shift: [],
         bus_travel_route: [],
         bus_route_point: [],
@@ -569,12 +575,13 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 getDoctypeList('Qualification', ['name', 'qualification']),
                 getDoctypeList('Bank Account', ['name', 'bank_account_name', 'account_number', 'bank_name', 'branch', 'ifsc_code']),
                 getDoctypeList('Line Order', ['name']),
+                getDoctypeList('Line Status', ['name', 'line_status_name']),
                 getDoctypeList('Bus Travel Route', ['name', 'route_name']),
                 getDoctypeList('Bus Route Point', ['point_name', 'parent']),
                 getDoctypeList('User', ['name', 'email']),
                 getDoctypeList('Skill', ['name', 'skill_name']),
                 getDoctypeList('Skill Level', ['level_name', 'parent']),
-            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes, lineRes, routeRes, pointRes, userRes, skillRes, skillLevelRes]) => {
+            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes, lineRes, lineStatusRes, routeRes, pointRes, userRes, skillRes, skillLevelRes]) => {
                 const depts = deptRes.status === 'fulfilled' && Array.isArray(deptRes.value)
                     ? deptRes.value.map((d: any) => d.name).filter(Boolean)
                     : [];
@@ -599,6 +606,9 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                     : [];
                 const lines = lineRes.status === 'fulfilled' && Array.isArray(lineRes.value)
                     ? lineRes.value.map((l: any) => l.name).filter(Boolean)
+                    : [];
+                const lineStatuses = lineStatusRes.status === 'fulfilled' && Array.isArray(lineStatusRes.value)
+                    ? lineStatusRes.value.map((ls: any) => ls.line_status_name || ls.name).filter(Boolean)
                     : [];
                 const routes = routeRes.status === 'fulfilled' && Array.isArray(routeRes.value)
                     ? routeRes.value.flatMap((r: any) => [r.name, r.route_name]).filter(Boolean)
@@ -647,6 +657,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                     designation: Array.from(new Set(desigs)),
                     employee_type: Array.from(new Set(types)),
                     line_order: Array.from(new Set(lines)),
+                    line_status: Array.from(new Set(lineStatuses)),
                     shift: Array.from(new Set(shifts)),
                     bus_travel_route: Array.from(new Set(routes)),
                     bus_route_point: Array.from(new Set(allPoints)),
@@ -2542,6 +2553,15 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                         value={editForm.city || ''}
                                         onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
                                     />
+                                    <TextField
+                                        label="Full Address"
+                                        size="small"
+                                        multiline
+                                        rows={2}
+                                        value={editForm.full_address || ''}
+                                        onChange={(e) => setEditForm({ ...editForm, full_address: e.target.value })}
+                                        sx={{ gridColumn: '1 / -1' }}
+                                    />
                                 </Box>
                             </Box>
 
@@ -2842,6 +2862,35 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 helperText={
                                                     editForm.line_order?.trim() && !matchesMasterOption(editForm.line_order, fieldOptions.line_order)
                                                         ? `Line Order '${editForm.line_order.trim()}' not found in Masters`
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={fieldOptions.line_status}
+                                        value={editForm.line_status || ''}
+                                        onChange={(_, newValue: any) => {
+                                            setEditForm((prev: any) => ({ ...prev, line_status: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, line_status: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Line Status"
+                                                size="small"
+                                                placeholder="Select Line Status"
+                                                error={Boolean(editForm.line_status?.trim() && !matchesMasterOption(editForm.line_status, fieldOptions.line_status))}
+                                                helperText={
+                                                    editForm.line_status?.trim() && !matchesMasterOption(editForm.line_status, fieldOptions.line_status)
+                                                        ? `Line Status '${editForm.line_status.trim()}' not found in Masters`
                                                         : ''
                                                 }
                                             />
