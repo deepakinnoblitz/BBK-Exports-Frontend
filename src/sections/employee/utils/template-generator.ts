@@ -13,6 +13,7 @@ export interface TemplateMasterOptions {
     designation?: string[];
     employee_type?: string[];
     line_order?: string[];
+    line_status?: string[];
     shift?: string[];
     bus_travel_route?: string[];
     bus_route_point?: string[];
@@ -93,6 +94,7 @@ export const PERSONAL_FIELDS = [
     { label: 'Country', key: 'country', sample: 'India', width: 14, type: 'text' },
     { label: 'State', key: 'state', sample: 'Tamil Nadu', width: 16, type: 'text' },
     { label: 'City', key: 'city', sample: 'Chennai', width: 16, type: 'text' },
+    { label: 'Full Address', key: 'full_address', sample: '123 Anna Salai, Chennai', width: 28, type: 'text' },
 ];
 
 export const EMPLOYMENT_FIELDS = [
@@ -101,6 +103,7 @@ export const EMPLOYMENT_FIELDS = [
     { label: 'Employee Type *', key: 'employee_type', sample: 'Staff - CTC', width: 18, type: 'text' },
     { label: 'Production Type', key: 'production_type', sample: 'Production', width: 16, type: 'text' },
     { label: 'Line Order', key: 'line_order', sample: '', width: 14, type: 'text' },
+    { label: 'Line Status', key: 'line_status', sample: '', width: 16, type: 'text' },
     { label: 'Shift', key: 'shift', sample: 'General Shift', width: 16, type: 'text' },
     { label: 'Bus Travel Route', key: 'bus_travel_route', sample: '', width: 18, type: 'text' },
     { label: 'Bus Route Point', key: 'bus_route_point', sample: '', width: 18, type: 'text' },
@@ -148,6 +151,9 @@ export async function generateEmployeeExcelTemplate(options: TemplateOptions) {
         }
         if (!resolvedMasterOptions.line_order || resolvedMasterOptions.line_order.length === 0) {
             fetchTasks.push(fetchMasterList('Line Order').then((vals) => { resolvedMasterOptions.line_order = vals; }));
+        }
+        if (!resolvedMasterOptions.line_status || resolvedMasterOptions.line_status.length === 0) {
+            fetchTasks.push(fetchMasterList('Line Status').then((vals) => { resolvedMasterOptions.line_status = vals; }));
         }
         if (!resolvedMasterOptions.shift || resolvedMasterOptions.shift.length === 0) {
             fetchTasks.push(fetchMasterList('Shift').then((vals) => { resolvedMasterOptions.shift = vals; }));
@@ -524,6 +530,7 @@ export async function generateEmployeeExcelTemplate(options: TemplateOptions) {
             { key: 'designation', header: 'Designation' },
             { key: 'employee_type', header: 'Employee Type' },
             { key: 'line_order', header: 'Line' },
+            { key: 'line_status', header: 'Line Status' },
             { key: 'shift', header: 'Shift' },
             { key: 'bus_travel_route', header: 'Bus - Travel Route' },
             { key: 'bus_route_point', header: 'Bus Route Point' },
