@@ -4,12 +4,13 @@ import type { ChartOptions } from 'src/components/chart';
 import type { WorkforceLineItem } from 'src/api/dashboard';
 
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
 import CardHeader from '@mui/material/CardHeader';
 import Typography from '@mui/material/Typography';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -18,6 +19,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { fNumber } from 'src/utils/format-number';
 
+import { Iconify } from 'src/components/iconify';
 import { Chart, useChart } from 'src/components/chart';
 
 import { ChartEmptyState } from './chart-empty-state';
@@ -49,9 +51,18 @@ export function LineWiseChart({
     ...other
 }: Props) {
     const theme = useTheme();
+    const VISIBLE_LINES = 10;
     const [viewMode, setViewMode] = useState<'counts' | 'rate'>('counts');
     const [internalStart, setInternalStart] = useState<Dayjs>(dayjs());
     const [internalEnd, setInternalEnd] = useState<Dayjs>(dayjs());
+
+    // Horizontal drag-scroll & arrow navigation state
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const isDraggingRef = useRef(false);
+    const dragStartXRef = useRef(0);
+    const scrollStartLeftRef = useRef(0);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
 
     const activeStart = startDate || internalStart;
     const activeEnd = endDate || internalEnd;
@@ -110,6 +121,56 @@ export function LineWiseChart({
                 return lineA.localeCompare(lineB, undefined, { numeric: true, sensitivity: 'base' });
             }), [data]);
 
+    const hasOverflow = assignedData.length > VISIBLE_LINES;
+    const chartInnerWidth = hasOverflow
+        ? `${(assignedData.length / VISIBLE_LINES) * 100}%`
+        : '100%';
+
+    const updateScrollButtons = useCallback(() => {
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        setCanScrollLeft(el.scrollLeft > 2);
+        setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    }, []);
+
+    useEffect(() => {
+        const timer = setTimeout(updateScrollButtons, 50);
+        return () => clearTimeout(timer);
+    }, [assignedData.length, viewMode, updateScrollButtons]);
+
+    const handleScrollByPage = (direction: 'prev' | 'next') => {
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        const step = el.clientWidth || 400;
+        el.scrollBy({ left: direction === 'next' ? step : -step, behavior: 'smooth' });
+    };
+
+    const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0 || !hasOverflow) return;
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        isDraggingRef.current = true;
+        dragStartXRef.current = e.clientX;
+        scrollStartLeftRef.current = el.scrollLeft;
+        el.style.cursor = 'grabbing';
+    };
+
+    const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (!isDraggingRef.current) return;
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        const dx = e.clientX - dragStartXRef.current;
+        el.scrollLeft = scrollStartLeftRef.current - dx;
+    };
+
+    const handleMouseUpOrLeave = () => {
+        const el = scrollContainerRef.current;
+        isDraggingRef.current = false;
+        if (el) {
+            el.style.cursor = hasOverflow ? 'grab' : 'default';
+        }
+    };
+
     const categories = assignedData.map((d) => d.line);
 
     const countsSeries = [
@@ -155,15 +216,23 @@ export function LineWiseChart({
         [countsSeries]
     );
 
+    const computedColumnWidth = useMemo(() => {
+        if (assignedData.length === 1) return isRate ? '12%' : '18%';
+        if (assignedData.length === 2) return isRate ? '18%' : '26%';
+        return isRate ? '25%' : '38%';
+    }, [assignedData.length, isRate]);
+
     const chartOptions: ChartOptions = useChart({
         colors: chartColors,
         stroke: { show: true, width: 2, colors: ['transparent'] },
         grid: {
-            padding: { top: 20 },
+            padding: { top: 20, right: hasOverflow ? 16 : 0 },
         },
         xaxis: {
             categories,
             labels: {
+                rotate: 0,
+                trim: true,
                 style: {
                     fontSize: '12px',
                     fontWeight: 600,
@@ -186,7 +255,7 @@ export function LineWiseChart({
         },
         plotOptions: {
             bar: {
-                columnWidth: isRate ? '25%' : '38%',
+                columnWidth: computedColumnWidth,
                 borderRadius: 4,
                 dataLabels: {
                     position: 'top',
@@ -305,15 +374,85 @@ export function LineWiseChart({
                 }
             />
 
-            <Box sx={{ p: 2.5, pb: 1 }}>
+            <Box sx={{ p: 2.5, pb: 1, pr: hasOverflow ? 9 : 2.5, position: 'relative' }}>
                 {assignedData.length > 0 ? (
-                    <Chart
-                        type="bar"
-                        series={isRate ? rateSeries : countsSeries}
-                        options={chartOptions}
-                        slotProps={{ loading: { p: 2.5 } }}
-                        sx={{ height: 320 }}
-                    />
+                    <>
+                        <Box
+                            ref={scrollContainerRef}
+                            onScroll={updateScrollButtons}
+                            onMouseDown={handleMouseDown}
+                            onMouseMove={handleMouseMove}
+                            onMouseUp={handleMouseUpOrLeave}
+                            onMouseLeave={handleMouseUpOrLeave}
+                            sx={{
+                                width: '100%',
+                                overflowX: hasOverflow ? 'auto' : 'hidden',
+                                overflowY: 'hidden',
+                                cursor: hasOverflow ? 'grab' : 'default',
+                                userSelect: 'none',
+                                '&::-webkit-scrollbar': { display: 'none' },
+                                scrollbarWidth: 'none',
+                            }}
+                        >
+                            <Box sx={{ width: chartInnerWidth, minWidth: '100%' }}>
+                                <Chart
+                                    type="bar"
+                                    series={isRate ? rateSeries : countsSeries}
+                                    options={chartOptions}
+                                    slotProps={{ loading: { p: 2.5 } }}
+                                    sx={{ height: 320 }}
+                                />
+                            </Box>
+                        </Box>
+                        {hasOverflow && (
+                            <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{
+                                    position: 'absolute',
+                                    right: 12,
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    zIndex: 2,
+                                }}
+                            >
+                                <IconButton
+                                    size="small"
+                                    aria-label="Previous lines"
+                                    disabled={!canScrollLeft}
+                                    onClick={() => handleScrollByPage('prev')}
+                                    sx={{
+                                        width: 28,
+                                        height: 28,
+                                        bgcolor: 'background.paper',
+                                        border: (t) => `1px solid ${alpha(t.palette.grey[500], 0.24)}`,
+                                        boxShadow: (t) => t.customShadows?.z8,
+                                        '&:hover': { bgcolor: 'action.hover' },
+                                        '&.Mui-disabled': { opacity: 0.4, bgcolor: 'background.paper' },
+                                    }}
+                                >
+                                    <Iconify icon="eva:arrow-ios-forward-fill" width={16} sx={{ transform: 'rotate(180deg)' }} />
+                                </IconButton>
+                                <IconButton
+                                    size="small"
+                                    aria-label="Next lines"
+                                    disabled={!canScrollRight}
+                                    onClick={() => handleScrollByPage('next')}
+                                    sx={{
+                                        width: 28,
+                                        height: 28,
+                                        bgcolor: 'background.paper',
+                                        border: (t) => `1px solid ${alpha(t.palette.grey[500], 0.24)}`,
+                                        boxShadow: (t) => t.customShadows?.z8,
+                                        '&:hover': { bgcolor: 'action.hover' },
+                                        '&.Mui-disabled': { opacity: 0.4, bgcolor: 'background.paper' },
+                                    }}
+                                >
+                                    <Iconify icon="eva:arrow-ios-forward-fill" width={16} />
+                                </IconButton>
+                            </Stack>
+                        )}
+                    </>
                 ) : (
                     <ChartEmptyState
                         height={320}
