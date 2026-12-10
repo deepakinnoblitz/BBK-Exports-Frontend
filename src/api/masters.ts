@@ -2170,6 +2170,38 @@ export async function getQualification(name: string) {
     return (await res.json()).message;
 }
 
+export async function renameQualification(oldName: string, newName: string) {
+    const headers = await getAuthHeaders();
+    const res = await frappeRequest("/api/method/frappe.client.rename_doc", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+            doctype: "Qualification",
+            old_name: oldName,
+            new_name: newName,
+            merge: false
+        })
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(handleFrappeError(json, "Failed to rename qualification"));
+
+    try {
+        await frappeRequest("/api/method/frappe.client.set_value", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+                doctype: "Qualification",
+                name: newName,
+                fieldname: { qualification: newName }
+            })
+        });
+    } catch (touchErr) {
+        console.error("Error touching Qualification after rename:", touchErr);
+    }
+
+    return json.message;
+}
+
 // Line Order APIs
 export interface LineOrder {
     name: string;
