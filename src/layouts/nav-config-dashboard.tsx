@@ -244,6 +244,7 @@ export const hrNavData = [
       { title: 'Asset Category', path: '/asset-category' },
       { title: 'Criteria Category', path: '/performance-criteria-category' },
       { title: 'Blood Group', path: '/blood-group' },
+      { title: 'Qualification', path: '/qualification' },
       { title: 'Salary Component', path: '/salary-structure-component' },
       { title: 'Leave Type', path: '/leave-type' },
       { title: 'HR Document Category', path: '/hr-document-category' },
