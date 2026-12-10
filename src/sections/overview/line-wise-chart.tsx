@@ -51,7 +51,7 @@ export function LineWiseChart({
     ...other
 }: Props) {
     const theme = useTheme();
-    const VISIBLE_LINES = 5;
+    const VISIBLE_LINES = 10;
     const [viewMode, setViewMode] = useState<'counts' | 'rate'>('counts');
     const [internalStart, setInternalStart] = useState<Dayjs>(dayjs());
     const [internalEnd, setInternalEnd] = useState<Dayjs>(dayjs());
