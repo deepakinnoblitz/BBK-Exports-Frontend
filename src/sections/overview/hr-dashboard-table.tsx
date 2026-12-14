@@ -12,6 +12,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
+import Divider from '@mui/material/Divider';
 import { alpha } from '@mui/material/styles';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
@@ -22,6 +23,7 @@ import TextField from '@mui/material/TextField';
 import CardHeader from '@mui/material/CardHeader';
 import Typography from '@mui/material/Typography';
 import FormControl from '@mui/material/FormControl';
+import Autocomplete from '@mui/material/Autocomplete';
 import TableContainer from '@mui/material/TableContainer';
 import InputAdornment from '@mui/material/InputAdornment';
 import TablePagination from '@mui/material/TablePagination';
@@ -131,104 +133,244 @@ export function HRDashboardTable({ title, subheader, tableData, headLabel, empty
         setPage(0);
     };
 
+    const isFiltered = searchQuery.trim() !== '' || deptFilter !== 'all' || sortBy !== 'days_desc';
+
+    const handleResetFilters = () => {
+        setSearchQuery('');
+        setDeptFilter('all');
+        setSortBy('days_desc');
+        setPage(0);
+    };
+
     const paginatedData = processedData.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
     return (
         <Card {...other}>
-            <CardHeader 
-                title={
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                        <Typography variant="h6">{title}</Typography>
-                        {totalCount !== undefined && (
-                            <Chip label={enableControls ? processedData.length : totalCount} size="small" color="error" />
-                        )}
-                    </Stack>
-                } 
-                subheader={subheader} 
-                action={
-                    enableControls ? (
+            {enableControls ? (
+                <Box
+                    sx={{
+                        p: 2.5,
+                        m: 2,
+                        mb: 2,
+                        borderRadius: 2,
+                        background: 'linear-gradient(135deg, #f0f7ff 0%, #f7fbff 55%, #edf5ff 100%)',
+                        border: '1px solid rgba(59, 130, 246, 0.14)',
+                    }}
+                >
+                    {/* Top Row: Icon, Title + Count Pill, Subtitle & Reset */}
+                    <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        alignItems={{ xs: 'flex-start', sm: 'center' }}
+                        justifyContent="space-between"
+                        spacing={2}
+                        sx={{ mb: 2 }}
+                    >
+                        <Stack direction="row" spacing={1.75} alignItems="center">
+                            <Box>
+                                <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                                    <Typography variant="h6" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                                        {title}
+                                    </Typography>
+                                    {totalCount !== undefined && (
+                                        <Chip
+                                            label={processedData.length}
+                                            size="small"
+                                            sx={{
+                                                height: 22,
+                                                fontWeight: 700,
+                                                fontSize: '0.75rem',
+                                                bgcolor: '#ef4444',
+                                                color: '#fff',
+                                            }}
+                                        />
+                                    )}
+                                </Stack>
+                                {subheader && (
+                                    <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                                        {subheader}
+                                    </Typography>
+                                )}
+                            </Box>
+                        </Stack>
+
                         <Button
                             size="small"
                             variant="outlined"
-                            color="success"
-                            startIcon={<Iconify icon={"vscode-icons:file-type-excel" as any} width={16} />}
+                            startIcon={<Iconify icon={"solar:restart-bold" as any} width={16} />}
+                            onClick={handleResetFilters}
+                            disabled={!isFiltered}
+                            sx={{
+                                px: 1.75,
+                                py: 0.75,
+                                borderRadius: 1.5,
+                                fontWeight: 600,
+                                bgcolor: '#ecfdf5',
+                                borderColor: '#bbf7d0',
+                                color: '#15803d',
+                                '&:hover': {
+                                    bgcolor: '#dcfce7',
+                                    borderColor: '#86efac',
+                                },
+                                '&.Mui-disabled': {
+                                    bgcolor: 'rgba(255,255,255,0.6)',
+                                    borderColor: 'divider',
+                                },
+                            }}
+                        >
+                            Reset
+                        </Button>
+                    </Stack>
+
+                    {/* Bottom Row: Grouped White Pill (Search | Dept Autocomplete | Sort) + Export Excel */}
+                    <Stack
+                        direction={{ xs: 'column', md: 'row' }}
+                        alignItems={{ xs: 'stretch', md: 'center' }}
+                        justifyContent="space-between"
+                        spacing={1.5}
+                    >
+                        <Stack
+                            direction={{ xs: 'column', sm: 'row' }}
+                            alignItems={{ xs: 'stretch', sm: 'center' }}
+                            divider={<Divider orientation="vertical" flexItem sx={{ borderColor: '#e2e8f0' }} />}
+                            sx={{
+                                bgcolor: '#fff',
+                                borderRadius: 1.5,
+                                border: '1px solid #e2e8f0',
+                                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                                px: 1.25,
+                                py: 0.5,
+                                flexGrow: 1,
+                            }}
+                        >
+                            <TextField
+                                size="small"
+                                variant="standard"
+                                value={searchQuery}
+                                onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    setPage(0);
+                                }}
+                                placeholder="Search by name, Employee ID..."
+                                sx={{ flexGrow: 1, minWidth: 190, px: 0.5 }}
+                                InputProps={{
+                                    disableUnderline: true,
+                                    startAdornment: (
+                                        <InputAdornment position="start">
+                                            <Iconify icon="eva:search-fill" width={17} sx={{ color: 'text.disabled' }} />
+                                        </InputAdornment>
+                                    ),
+                                    sx: { fontSize: '0.875rem', py: 0.25 },
+                                }}
+                            />
+
+                            <Autocomplete
+                                size="small"
+                                disableClearable
+                                options={['All Departments', ...departmentOptions]}
+                                value={deptFilter === 'all' ? 'All Departments' : deptFilter}
+                                onChange={(_, newValue) => {
+                                    setDeptFilter(!newValue || newValue === 'All Departments' ? 'all' : newValue);
+                                    setPage(0);
+                                }}
+                                sx={{ minWidth: 205, px: 1 }}
+                                renderInput={(params) => (
+                                    <TextField
+                                        {...params}
+                                        variant="standard"
+                                        placeholder="All Departments"
+                                        InputProps={{
+                                            ...params.InputProps,
+                                            disableUnderline: true,
+                                            startAdornment: (
+                                                <InputAdornment position="start" sx={{ mr: 0.5 }}>
+                                                    <Iconify icon={"ic:round-filter-list" as any} width={17} sx={{ color: 'text.secondary' }} />
+                                                </InputAdornment>
+                                            ),
+                                            sx: { fontSize: '0.875rem', fontWeight: 500, py: 0.25 },
+                                        }}
+                                    />
+                                )}
+                            />
+
+                            <FormControl size="small" variant="standard" sx={{ minWidth: 235, px: 1, display: 'flex', justifyContent: 'center' }}>
+                                <Select
+                                    disableUnderline
+                                    value={sortBy}
+                                    onChange={(e) => {
+                                        setSortBy(e.target.value as any);
+                                        setPage(0);
+                                    }}
+                                    sx={{
+                                        fontSize: '0.875rem',
+                                        fontWeight: 500,
+                                        '& .MuiSelect-select': {
+                                            py: 0.5,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            textAlign: 'center',
+                                        },
+                                    }}
+                                >
+                                    <MenuItem value="days_desc">Sort: Highest Absent Days First</MenuItem>
+                                    <MenuItem value="days_asc">Sort: Lowest Absent Days First</MenuItem>
+                                    <MenuItem value="id_asc">Sort: Employee ID: A to Z</MenuItem>
+                                    <MenuItem value="id_desc">Sort: Employee ID: Z to A</MenuItem>
+                                    <MenuItem value="name_asc">Sort: Name: A to Z</MenuItem>
+                                </Select>
+                            </FormControl>
+                        </Stack>
+
+                        <Button
+                            variant="contained"
+                            startIcon={<Iconify icon={"vscode-icons:file-type-excel" as any} width={17} />}
                             onClick={handleExportExcel}
                             disabled={processedData.length === 0}
-                            sx={{ fontWeight: 600 }}
+                            sx={{
+                                px: 2.25,
+                                py: 1,
+                                borderRadius: 1.5,
+                                fontWeight: 700,
+                                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                color: '#fff',
+                                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.28)',
+                                flexShrink: 0,
+                                '&:hover': {
+                                    background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                    boxShadow: '0 6px 16px rgba(16, 185, 129, 0.36)',
+                                },
+                            }}
                         >
                             Export Excel
                         </Button>
-                    ) : viewAllPath ? (
-                        <Button
-                            component={RouterLink}
-                            href={viewAllPath}
-                            size="small"
-                            color="inherit"
-                            endIcon={<Iconify icon="eva:arrow-ios-forward-fill" width={18} sx={{ ml: -0.5 }} />}
-                        >
-                            View all
-                        </Button>
-                    ) : null
-                }
-                sx={{ mb: enableControls ? 2 : 3 }} 
-            />
-
-            {enableControls && (
-                <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={1.5}
-                    alignItems={{ xs: 'stretch', sm: 'center' }}
-                    sx={{ px: 3, pb: 2 }}
-                >
-                    <TextField
-                        size="small"
-                        value={searchQuery}
-                        onChange={(e) => {
-                            setSearchQuery(e.target.value);
-                            setPage(0);
-                        }}
-                        placeholder="Search by name, Employee ID, department..."
-                        sx={{ flexGrow: 1, minWidth: 220 }}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <Iconify icon="eva:search-fill" width={18} sx={{ color: 'text.disabled' }} />
-                                </InputAdornment>
-                            ),
-                        }}
-                    />
-                    <FormControl size="small" sx={{ minWidth: 180 }}>
-                        <Select
-                            value={deptFilter}
-                            onChange={(e) => {
-                                setDeptFilter(e.target.value);
-                                setPage(0);
-                            }}
-                        >
-                            <MenuItem value="all">All Departments</MenuItem>
-                            {departmentOptions.map((dept) => (
-                                <MenuItem key={dept} value={dept}>
-                                    {dept}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                    <FormControl size="small" sx={{ minWidth: 230 }}>
-                        <Select
-                            value={sortBy}
-                            onChange={(e) => {
-                                setSortBy(e.target.value as any);
-                                setPage(0);
-                            }}
-                        >
-                            <MenuItem value="days_desc">Sort: Highest Absent Days First</MenuItem>
-                            <MenuItem value="days_asc">Sort: Lowest Absent Days First</MenuItem>
-                            <MenuItem value="id_asc">Sort: Employee ID: A to Z</MenuItem>
-                            <MenuItem value="id_desc">Sort: Employee ID: Z to A</MenuItem>
-                            <MenuItem value="name_asc">Sort: Name: A to Z</MenuItem>
-                        </Select>
-                    </FormControl>
-                </Stack>
+                    </Stack>
+                </Box>
+            ) : (
+                <CardHeader
+                    title={
+                        <Stack direction="row" alignItems="center" spacing={1}>
+                            <Typography variant="h6">{title}</Typography>
+                            {totalCount !== undefined && (
+                                <Chip label={totalCount} size="small" color="error" />
+                            )}
+                        </Stack>
+                    }
+                    subheader={subheader}
+                    action={
+                        viewAllPath && (
+                            <Button
+                                component={RouterLink}
+                                href={viewAllPath}
+                                size="small"
+                                color="inherit"
+                                endIcon={<Iconify icon="eva:arrow-ios-forward-fill" width={18} sx={{ ml: -0.5 }} />}
+                            >
+                                View all
+                            </Button>
+                        )
+                    }
+                    sx={{ mb: 3 }}
+                />
             )}
 
             <TableContainer sx={{ overflow: 'unset' }}>
