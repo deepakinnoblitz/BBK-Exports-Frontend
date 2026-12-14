@@ -58,6 +58,8 @@ export function HRDashboardView() {
         holidays: [],
         pending_leaves_list: [],
         pending_requests_list: [],
+        consecutive_absent_count: 0,
+        consecutive_absent_list: [],
         missing_attendance_chart: [],
         weekly_present_chart: [],
         weekly_present_absent: []
@@ -481,6 +483,27 @@ export function HRDashboardView() {
                             { id: 'total_days', label: 'Days' },
                         ]}
                         emptyMessage="No pending leaves"
+                    />
+                </Grid>
+
+                {/* Continuous Absent (> 2 Days, Without Leave Application) */}
+                <Grid size={{ xs: 12 }}>
+                    <HRDashboardTable
+                        title="Continuous Absent (> 2 Days)"
+                        subheader="Active employees absent for more than 2 consecutive days from today without a Leave Application"
+                        tableData={data.consecutive_absent_list || []}
+                        totalCount={data.consecutive_absent_count ?? 0}
+                        loading={loading}
+                        enableControls
+                        headLabel={[
+                            { id: 'index', label: 'S.No' },
+                            { id: 'employee_name', label: 'Employee Name' },
+                            { id: 'employee_id', label: 'Employee ID' },
+                            { id: 'department', label: 'Department' },
+                            { id: 'absent_from', label: 'Absent Since' },
+                            { id: 'consecutive_absent_days', label: 'Days' },
+                        ]}
+                        emptyMessage="No employees continuously absent for more than 2 days"
                     />
                 </Grid>
 
