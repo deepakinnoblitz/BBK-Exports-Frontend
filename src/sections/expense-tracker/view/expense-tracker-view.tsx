@@ -51,7 +51,7 @@ const SORT_OPTIONS = [
 
 export default function ExpenseTrackerView() {
     const { user } = useAuth();
-    const actionPerms = user?.permissions?.actions?.company_expenses || user?.permissions?.actions?.expenses || user?.permissions?.actions?.crm_expenses;
+    const actionPerms = user?.permissions?.actions?.expense_tracker || user?.permissions?.actions?.company_expenses || user?.permissions?.actions?.expenses || user?.permissions?.actions?.crm_expenses;
     const hasCustomPerms = Boolean(user?.permissions?.custom_permissions_assigned && actionPerms);
     const canCreateExpense = hasCustomPerms ? !!actionPerms?.create : true;
     const canEditExpense = hasCustomPerms ? !!actionPerms?.edit : true;

@@ -136,6 +136,17 @@ export function SalarySlipSettingsView() {
       return;
     }
 
+    const rawNorthIndianOt = formData?.north_indian_ot_rate ?? '100';
+    const northIndianOtNum = Number(rawNorthIndianOt);
+    if (String(rawNorthIndianOt).trim() === '' || Number.isNaN(northIndianOtNum) || northIndianOtNum <= 0) {
+      setSnackbar({
+        open: true,
+        message: 'North Indian Worker OT Fixed Rate must be greater than 0.',
+        severity: 'error',
+      });
+      return;
+    }
+
     try {
       const rawOtherRules = formData?.other_overtime_rules;
       const parsedOtherRules = Array.isArray(rawOtherRules)
@@ -151,6 +162,20 @@ export function SalarySlipSettingsView() {
           setSnackbar({
             open: true,
             message: `${invalidRule.employee_type || 'Other Employee'} OT Multiplier must be 1 or greater (cannot be 0).`,
+            severity: 'error',
+          });
+          return;
+        }
+        const invalidFixedRule = parsedOtherRules.find((r: any) => {
+          if (!r || r.calculation_type !== 'fixed') return false;
+          const str = String(r.fixed_rate ?? '').trim();
+          const num = Number(r.fixed_rate);
+          return str === '' || Number.isNaN(num) || num <= 0;
+        });
+        if (invalidFixedRule) {
+          setSnackbar({
+            open: true,
+            message: `${invalidFixedRule.employee_type || 'Other Employee'} Fixed Rate per Hour must be greater than 0.`,
             severity: 'error',
           });
           return;
