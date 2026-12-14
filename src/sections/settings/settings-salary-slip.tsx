@@ -4547,31 +4547,45 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                     );
                   })()}
 
-                  {cat.key === 'north_indian' && (
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="North Indian Worker OT Fixed Rate"
-                        value={data.north_indian_ot_rate ?? '100'}
-                        onChange={(e) => onChange('north_indian_ot_rate', e.target.value)}
-                        placeholder="100"
-                        disabled={!otEnabled}
-                        helperText="Fixed hourly rate for North Indian Workers (OT Hours × Rate)."
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Typography component="span" sx={{ fontFamily: "Arial, 'sans-serif'", fontWeight: 700, fontSize: '0.875rem', color: 'text.secondary', ml: 1, mr: 0.5 }}>₹</Typography>
-                              </InputAdornment>
-                            ),
-                            endAdornment: <InputAdornment position="end">/hr</InputAdornment>,
-                          },
-                          htmlInput: { min: 0, step: 10 },
-                        }}
-                      />
-                    </Grid>
-                  )}
+                  {cat.key === 'north_indian' && (() => {
+                    const northIndianOtVal = data.north_indian_ot_rate ?? '100';
+                    const isNorthIndianOtInvalid =
+                      otEnabled &&
+                      (String(northIndianOtVal).trim() === '' ||
+                        Number.isNaN(Number(northIndianOtVal)) ||
+                        Number(northIndianOtVal) <= 0);
+
+                    return (
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                          fullWidth
+                          type="number"
+                          label="North Indian Worker OT Fixed Rate"
+                          value={northIndianOtVal}
+                          onChange={(e) => onChange('north_indian_ot_rate', e.target.value)}
+                          placeholder="100"
+                          disabled={!otEnabled}
+                          error={isNorthIndianOtInvalid}
+                          helperText={
+                            isNorthIndianOtInvalid
+                              ? 'North Indian Worker OT Fixed Rate must be greater than 0.'
+                              : 'Fixed hourly rate for North Indian Workers (OT Hours × Rate).'
+                          }
+                          slotProps={{
+                            input: {
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <Typography component="span" sx={{ fontFamily: "Arial, 'sans-serif'", fontWeight: 700, fontSize: '0.875rem', color: 'text.secondary', ml: 1, mr: 0.5 }}>₹</Typography>
+                                </InputAdornment>
+                              ),
+                              endAdornment: <InputAdornment position="end">/hr</InputAdornment>,
+                            },
+                            htmlInput: { min: 1, step: 10 },
+                          }}
+                        />
+                      </Grid>
+                    );
+                  })()}
                 </Grid>
                 </>
                 )}
@@ -4694,8 +4708,8 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                           <Chip
                             label={
                               isFixed
-                                ? `₹${rule.fixed_rate || 100}/hr (Fixed Rate)`
-                                : `${rule.multiplier || 2}× Rate (Via Gross)`
+                                ? `₹${rule.fixed_rate ?? 100}/hr (Fixed Rate)`
+                                : `${rule.multiplier ?? 2}× Rate (Via Gross)`
                             }
                             size="small"
                             variant="outlined"
@@ -4881,31 +4895,51 @@ export function SettingsSalarySlip({ data, onChange }: Props) {
                         })()}
 
                         {/* Dynamic parameters for Fixed Rate */}
-                        {isFixed && (
-                          <Grid size={{ xs: 12, sm: 6 }}>
-                            <TextField
-                              fullWidth
-                              type="number"
-                              label="Fixed Rate per Hour"
-                              value={rule.fixed_rate ?? 100}
-                              onChange={(e) => handleUpdateSingleOtherOvertimeRule(rule.id, 'fixed_rate', Number(e.target.value))}
-                              placeholder="100"
-                              disabled={!rule.enabled}
-                              helperText="Fixed amount paid per overtime hour (OT Hours × Rate)"
-                              slotProps={{
-                                input: {
-                                  startAdornment: (
-                                    <InputAdornment position="start">
-                                      <Typography component="span" sx={{ fontFamily: "Arial, 'sans-serif'", fontWeight: 700, fontSize: '0.875rem', color: 'text.secondary', ml: 1, mr: 0.5 }}>₹</Typography>
-                                    </InputAdornment>
-                                  ),
-                                  endAdornment: <InputAdornment position="end">/hr</InputAdornment>,
-                                },
-                                htmlInput: { min: 0, step: 10 },
-                              }}
-                            />
-                          </Grid>
-                        )}
+                        {isFixed && (() => {
+                          const fixedRateVal = rule.fixed_rate ?? 100;
+                          const isFixedRateInvalid =
+                            Boolean(rule.enabled) &&
+                            (String(fixedRateVal).trim() === '' ||
+                              Number.isNaN(Number(fixedRateVal)) ||
+                              Number(fixedRateVal) <= 0);
+
+                          return (
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                              <TextField
+                                fullWidth
+                                type="number"
+                                label="Fixed Rate per Hour"
+                                value={fixedRateVal}
+                                onChange={(e) =>
+                                  handleUpdateSingleOtherOvertimeRule(
+                                    rule.id,
+                                    'fixed_rate',
+                                    e.target.value === '' ? '' : Number(e.target.value)
+                                  )
+                                }
+                                placeholder="100"
+                                disabled={!rule.enabled}
+                                error={isFixedRateInvalid}
+                                helperText={
+                                  isFixedRateInvalid
+                                    ? 'Fixed Rate per Hour must be greater than 0.'
+                                    : 'Fixed amount paid per overtime hour (OT Hours × Rate)'
+                                }
+                                slotProps={{
+                                  input: {
+                                    startAdornment: (
+                                      <InputAdornment position="start">
+                                        <Typography component="span" sx={{ fontFamily: "Arial, 'sans-serif'", fontWeight: 700, fontSize: '0.875rem', color: 'text.secondary', ml: 1, mr: 0.5 }}>₹</Typography>
+                                      </InputAdornment>
+                                    ),
+                                    endAdornment: <InputAdornment position="end">/hr</InputAdornment>,
+                                  },
+                                  htmlInput: { min: 1, step: 10 },
+                                }}
+                              />
+                            </Grid>
+                          );
+                        })()}
 
                         {/* Live Formula Preview */}
                         <Grid size={{ xs: 12 }}>
