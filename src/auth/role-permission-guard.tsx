@@ -33,36 +33,39 @@ export function RolePermissionGuard({ children, actionKey }: RolePermissionGuard
 
     if (hasCustomPerms) {
         const actionPerms = user?.permissions?.actions?.[actionKey];
-        if (actionPerms !== undefined && !actionPerms.view) {
-            return <Navigate to="/access-denied" replace />;
-        }
-    } else {
-        const roles = user?.roles || [];
-        const isAdmin = roles.some((role) => ['Administrator', 'System Manager'].includes(role));
-
-        if (!isAdmin) {
-            const pathname = location.pathname;
-
-            // Check if current path belongs to HR Nav Config
-            const isHRPath = matchNavPath(hrNavData, pathname);
-            // Check if current path belongs to CRM Nav Config
-            const isCRMPath = matchNavPath(crmAndSalesNavData, pathname);
-            // Check if current path belongs to Employee Nav Config
-            const isEmployeePath = matchNavPath(employeeNavData, pathname);
-
-            const hasHRRole = roles.includes('HR');
-            const hasCRMRole = roles.includes('CRM And Sales');
-            const hasEmployeeRole = roles.includes('Employee');
-
-            if (isEmployeePath && (hasEmployeeRole || hasHRRole || hasCRMRole)) {
-                // Allowed - employee path accessed by user with valid module role
-            } else if (isHRPath && !hasHRRole) {
-                return <Navigate to="/access-denied" replace />;
-            } else if (isCRMPath && !hasCRMRole) {
-                return <Navigate to="/access-denied" replace />;
-            } else if (isEmployeePath && !hasEmployeeRole && !hasHRRole && !hasCRMRole) {
+        if (actionPerms !== undefined) {
+            if (!actionPerms.view) {
                 return <Navigate to="/access-denied" replace />;
             }
+            return <>{children}</>;
+        }
+    }
+
+    const roles = user?.roles || [];
+    const isAdmin = roles.some((role) => ['Administrator', 'System Manager'].includes(role));
+
+    if (!isAdmin) {
+        const pathname = location.pathname;
+
+        // Check if current path belongs to HR Nav Config
+        const isHRPath = matchNavPath(hrNavData, pathname);
+        // Check if current path belongs to CRM Nav Config
+        const isCRMPath = matchNavPath(crmAndSalesNavData, pathname);
+        // Check if current path belongs to Employee Nav Config
+        const isEmployeePath = matchNavPath(employeeNavData, pathname);
+
+        const hasHRRole = roles.includes('HR');
+        const hasCRMRole = roles.includes('CRM And Sales');
+        const hasEmployeeRole = roles.includes('Employee');
+
+        if (isEmployeePath && (hasEmployeeRole || hasHRRole || hasCRMRole)) {
+            // Allowed - employee path accessed by user with valid module role
+        } else if (isHRPath && !hasHRRole) {
+            return <Navigate to="/access-denied" replace />;
+        } else if (isCRMPath && !hasCRMRole) {
+            return <Navigate to="/access-denied" replace />;
+        } else if (isEmployeePath && !hasEmployeeRole && !hasHRRole && !hasCRMRole) {
+            return <Navigate to="/access-denied" replace />;
         }
     }
 
