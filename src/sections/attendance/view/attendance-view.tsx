@@ -252,6 +252,35 @@ export function AttendanceView() {
         return null;
     };
 
+    const clampInTimeToShift = (inTime?: string, outTime?: string, shiftObj?: any) => {
+        if (!inTime || inTime === '00:00:00' || !shiftObj?.start_time) return inTime || '';
+        const inDt = dayjs(`2000-01-01 ${inTime}`);
+        const sStart = dayjs(`2000-01-01 ${shiftObj.start_time}`);
+        if (!inDt.isValid() || !sStart.isValid()) return inTime;
+
+        const normalizedStart = sStart.format('HH:mm:ss');
+        if (shiftObj.end_time) {
+            const sEnd = dayjs(`2000-01-01 ${shiftObj.end_time}`);
+            if (sEnd.isValid()) {
+                const isOvernight = sEnd.isBefore(sStart);
+                if (!isOvernight) {
+                    const outDt = outTime && outTime !== '00:00:00' ? dayjs(`2000-01-01 ${outTime}`) : null;
+                    if (
+                        inDt.isBefore(sStart) &&
+                        (!outDt || !outDt.isValid() || outDt.isAfter(sStart) || outDt.isBefore(inDt))
+                    ) {
+                        return normalizedStart;
+                    }
+                } else if (inDt.isAfter(sEnd) && inDt.isBefore(sStart)) {
+                    return normalizedStart;
+                }
+                return inTime;
+            }
+        }
+
+        return inDt.isBefore(sStart) ? normalizedStart : inTime;
+    };
+
     const calculateHoursAndOvertime = (inTime?: string, outTime?: string, shiftObj?: any) => {
         if (!inTime || !outTime || inTime === '00:00:00' || outTime === '00:00:00') {
             return {
@@ -259,10 +288,12 @@ export function AttendanceView() {
                 workingHoursDecimal: 0,
                 officialOvertime: '0:00',
                 unofficialOvertime: '0:00',
+                computedStatus: undefined as string | undefined,
             };
         }
 
-        const start = dayjs(`2000-01-01 ${inTime}`);
+        const effectiveIn = clampInTimeToShift(inTime, outTime, shiftObj);
+        const start = dayjs(`2000-01-01 ${effectiveIn}`);
         let end = dayjs(`2000-01-01 ${outTime}`);
 
         if (!start.isValid() || !end.isValid()) {
@@ -271,6 +302,7 @@ export function AttendanceView() {
                 workingHoursDecimal: 0,
                 officialOvertime: '0:00',
                 unofficialOvertime: '0:00',
+                computedStatus: undefined as string | undefined,
             };
         }
 
@@ -286,6 +318,7 @@ export function AttendanceView() {
                 workingHoursDecimal: 0,
                 officialOvertime: '0:00',
                 unofficialOvertime: '0:00',
+                computedStatus: undefined as string | undefined,
             };
         }
 
@@ -346,26 +379,65 @@ export function AttendanceView() {
             unofficialOvertime = `${otHours}:${otMins.toString().padStart(2, '0')}`;
         }
 
+        let computedStatus: string = 'Present';
+        const minHdHours = parseFloat(shiftObj?.min_hours_for_half_day) || 0;
+        const minHdMinutes = Math.floor(minHdHours * 60);
+        const hdType = shiftObj?.half_day_threshold_type || 'By Working Hours';
+
+        if (minHdMinutes > 0 && netWorkingMinutes < minHdMinutes) {
+            computedStatus = 'Absent';
+        } else if (hdType === 'By Timing' && shiftObj?.half_day_cutoff_time) {
+            let cutoffDt = dayjs(`2000-01-01 ${shiftObj.half_day_cutoff_time}`);
+            if (cutoffDt.isValid()) {
+                if (shiftObj?.start_time) {
+                    const sStartTmp = dayjs(`2000-01-01 ${shiftObj.start_time}`);
+                    if (sStartTmp.isValid() && cutoffDt.isBefore(sStartTmp)) {
+                        cutoffDt = cutoffDt.add(1, 'day');
+                    }
+                }
+                if (!end.isAfter(cutoffDt) || !start.isBefore(cutoffDt)) {
+                    computedStatus = 'Half Day';
+                } else {
+                    computedStatus = 'Present';
+                }
+            }
+        } else {
+            const rawMaxHd = parseFloat(shiftObj?.half_day_working_hours);
+            const maxHdHours = !Number.isNaN(rawMaxHd) && rawMaxHd > 0 ? rawMaxHd : 4.0;
+            const maxHdMinutes = Math.floor(maxHdHours * 60);
+            computedStatus = netWorkingMinutes < maxHdMinutes ? 'Half Day' : 'Present';
+        }
+
         return {
             workingHoursDisplay,
             workingHoursDecimal,
             officialOvertime,
             unofficialOvertime,
+            computedStatus,
         };
     };
 
     const applyWorkingHours = (targetForm: Record<string, any>, shiftDoc: any) => {
-        if (!targetForm.in_time || !targetForm.out_time) {
-            return targetForm;
+        const clampedInTime = targetForm.in_time
+            ? clampInTimeToShift(targetForm.in_time, targetForm.out_time, shiftDoc)
+            : targetForm.in_time;
+
+        if (!clampedInTime || !targetForm.out_time) {
+            return clampedInTime !== targetForm.in_time
+                ? { ...targetForm, in_time: clampedInTime }
+                : targetForm;
         }
-        const { workingHoursDisplay, workingHoursDecimal, officialOvertime, unofficialOvertime } =
-            calculateHoursAndOvertime(targetForm.in_time, targetForm.out_time, shiftDoc);
+
+        const { workingHoursDisplay, workingHoursDecimal, officialOvertime, unofficialOvertime, computedStatus } =
+            calculateHoursAndOvertime(clampedInTime, targetForm.out_time, shiftDoc);
         return {
             ...targetForm,
+            in_time: clampedInTime,
             working_hours_display: workingHoursDisplay,
             working_hours_decimal: workingHoursDecimal,
             official_overtime: officialOvertime,
             unofficial_overtime: unofficialOvertime,
+            ...(!targetForm.leave_type && computedStatus ? { status: computedStatus } : {}),
         };
     };
 
