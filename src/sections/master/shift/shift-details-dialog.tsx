@@ -295,6 +295,16 @@ export function ShiftDetailsDialog({ open, onClose, shiftId }: Props) {
                     icon="solar:clock-circle-bold"
                   />
                 )}
+                <DetailItem
+                  label="Half Day Lunch"
+                  value={shift.exclude_lunch_for_half_day ? 'Exclude' : 'Include'}
+                  icon="solar:cup-bold"
+                />
+                <DetailItem
+                  label="Half Day Break"
+                  value={shift.exclude_break_for_half_day ? 'Exclude' : 'Include'}
+                  icon="solar:cup-bold"
+                />
               </Box>
             </Box>
 
