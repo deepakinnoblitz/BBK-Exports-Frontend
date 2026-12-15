@@ -294,8 +294,8 @@ export function EmployeeView() {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
     const [filterName, setFilterName] = useState('');
-    const [order, setOrder] = useState<'asc' | 'desc'>('desc');
-    const [orderBy, setOrderBy] = useState('modified');
+    const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+    const [orderBy, setOrderBy] = useState('name');
     const [selected, setSelected] = useState<string[]>([]);
 
     const { user } = useAuth();
@@ -4103,6 +4103,8 @@ export function EmployeeView() {
     };
 
     const sortOptions = [
+        { value: 'id_asc', label: 'Employee ID: A to Z' },
+        { value: 'id_desc', label: 'Employee ID: Z to A' },
         { value: 'newest', label: 'Newest First' },
         { value: 'oldest', label: 'Oldest First' },
         { value: 'name_asc', label: 'Name: A to Z' },
@@ -4110,17 +4112,26 @@ export function EmployeeView() {
     ];
 
     const getSortByValue = () => {
+        if (orderBy === 'name') {
+            return order === 'asc' ? 'id_asc' : 'id_desc';
+        }
         if (orderBy === 'modified') {
             return order === 'desc' ? 'newest' : 'oldest';
         }
         if (orderBy === 'employee_name') {
             return order === 'asc' ? 'name_asc' : 'name_desc';
         }
-        return 'name_asc';
+        return 'id_asc';
     };
 
     const handleSortChange = (value: string) => {
-        if (value === 'newest') {
+        if (value === 'id_asc') {
+            setOrderBy('name');
+            setOrder('asc');
+        } else if (value === 'id_desc') {
+            setOrderBy('name');
+            setOrder('desc');
+        } else if (value === 'newest') {
             setOrderBy('modified');
             setOrder('desc');
         } else if (value === 'oldest') {

@@ -93,6 +93,7 @@ export function AttendanceReportView() {
     const [openExportDialog, setOpenExportDialog] = useState(false);
     const [exportType, setExportType] = useState<'excel' | 'pdf'>('excel');
     const [selectedExportView, setSelectedExportView] = useState<'list' | 'muster' | 'daily'>('list');
+    const [musterTimingOption, setMusterTimingOption] = useState<'with_timing' | 'without_timing'>('with_timing');
     const [preparing, setPreparing] = useState(false);
 
     const isSingleDay = Boolean(fromDate && toDate && fromDate.isSame(toDate, 'day'));
@@ -553,6 +554,7 @@ export function AttendanceReportView() {
             }
 
             if (viewToExport === 'muster') {
+                const withTiming = musterTimingOption === 'with_timing';
                 const workbook = new ExcelJS.Workbook();
                 const sheet = workbook.addWorksheet('Muster Roll Report');
 
@@ -565,7 +567,7 @@ export function AttendanceReportView() {
                     columns.push({
                         header: date.format('DD MMM (ddd)'),
                         key: date.format('YYYY-MM-DD'),
-                        width: 20
+                        width: withTiming ? 20 : 11
                     });
                 });
 
@@ -600,7 +602,7 @@ export function AttendanceReportView() {
                     });
 
                     const excelRow = sheet.addRow(rowData);
-                    excelRow.height = 60;
+                    excelRow.height = withTiming ? 60 : 24;
 
                     for (let i = 3; i <= columns.length; i++) {
                         const cell = excelRow.getCell(i);
@@ -609,8 +611,10 @@ export function AttendanceReportView() {
                         cell.alignment = { vertical: 'middle', horizontal: 'center' };
 
                         if (cellStatus === 'P') {
-                            const times = getAttendanceTimes(emp.id, date);
-                            cell.value = `${times.inTime}\nto\n${times.outTime}`;
+                            if (withTiming) {
+                                const times = getAttendanceTimes(emp.id, date);
+                                cell.value = `${times.inTime}\nto\n${times.outTime}`;
+                            }
                             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2F0D9' } };
                             cell.font = { color: { argb: 'FF385723' }, bold: true };
                             cell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
@@ -618,8 +622,10 @@ export function AttendanceReportView() {
                             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
                             cell.font = { color: { argb: 'FFC65911' }, bold: true };
                         } else if (cellStatus === 'HD') {
-                            const times = getAttendanceTimes(emp.id, date);
-                            cell.value = `${times.inTime}\nto\n${times.outTime}`;
+                            if (withTiming) {
+                                const times = getAttendanceTimes(emp.id, date);
+                                cell.value = `${times.inTime}\nto\n${times.outTime}`;
+                            }
                             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
                             cell.font = { color: { argb: 'FF7F6000' }, bold: true };
                             cell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
@@ -787,6 +793,120 @@ export function AttendanceReportView() {
     const handleExportPdf = async (targetView?: 'list' | 'muster') => {
         setExportingPdf(true);
         try {
+            if (targetView === 'muster') {
+                const withTiming = musterTimingOption === 'with_timing';
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    format: dates.length > 14 ? 'a3' : 'a4',
+                });
+
+                doc.setFontSize(18);
+                doc.setTextColor(14, 165, 233);
+                doc.setFont('helvetica', 'bold');
+                doc.text(
+                    `Muster Roll Report (${withTiming ? 'With Timing' : 'Without Timing'})`,
+                    14,
+                    16
+                );
+
+                doc.setFontSize(9);
+                doc.setTextColor(120);
+                doc.setFont('helvetica', 'normal');
+                const rangeText = fromDate && toDate
+                    ? `Period: ${fromDate.format('DD-MM-YYYY')} to ${toDate.format('DD-MM-YYYY')}  |  `
+                    : '';
+                doc.text(`${rangeText}Generated on: ${dayjs().format('DD MMM YYYY, h:mm A')}`, 14, 22);
+
+                const selectedEmployeeIds = selected.length > 0
+                    ? new Set(
+                        reportData
+                            .filter((row) => selected.includes(getRowSelectionKey(row)))
+                            .map((row) => row.employee)
+                    )
+                    : null;
+                const employeesToExport = selectedEmployeeIds
+                    ? uniqueEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+                    : uniqueEmployees;
+
+                const headRow = [
+                    'Emp ID',
+                    'Employee',
+                    ...dates.map((d) => (withTiming ? d.format('DD MMM\n(ddd)') : d.format('DD\nMMM'))),
+                ];
+
+                const statusMatrix: string[][] = [];
+                const bodyRows = employeesToExport.map((emp) => {
+                    const rowStatuses: string[] = [];
+                    const cells = dates.map((date) => {
+                        const cellStatus = getAttendanceStatus(emp.id, date);
+                        rowStatuses.push(cellStatus);
+                        if (withTiming && (cellStatus === 'P' || cellStatus === 'HD')) {
+                            const times = getAttendanceTimes(emp.id, date);
+                            return `${times.inTime}\nto\n${times.outTime}`;
+                        }
+                        return cellStatus;
+                    });
+                    statusMatrix.push(rowStatuses);
+                    return [emp.id, emp.name, ...cells];
+                });
+
+                const compactFont = dates.length > 20 ? 5.5 : dates.length > 12 ? 6.5 : 7.5;
+                autoTable(doc, {
+                    startY: 27,
+                    head: [headRow],
+                    body: bodyRows,
+                    theme: 'grid',
+                    margin: { left: 8, right: 8 },
+                    headStyles: {
+                        fillColor: [14, 165, 233],
+                        textColor: [255, 255, 255],
+                        fontStyle: 'bold',
+                        halign: 'center',
+                        valign: 'middle',
+                        fontSize: withTiming ? Math.min(7, compactFont + 0.5) : compactFont,
+                        cellPadding: withTiming ? 1.5 : 1.2,
+                    },
+                    styles: {
+                        fontSize: withTiming ? Math.max(5.5, compactFont - 0.5) : compactFont,
+                        cellPadding: withTiming ? 1.5 : 1.2,
+                        overflow: 'linebreak',
+                        lineWidth: 0.15,
+                        lineColor: [60, 60, 60],
+                        valign: 'middle',
+                        halign: 'center',
+                    },
+                    columnStyles: {
+                        0: { halign: 'center', cellWidth: dates.length > 20 ? 18 : 22 },
+                        1: { halign: 'left', cellWidth: dates.length > 20 ? 28 : 36 },
+                    },
+                    didParseCell: (hookData) => {
+                        if (hookData.section !== 'body' || hookData.column.index < 2) return;
+                        const statusVal = statusMatrix[hookData.row.index]?.[hookData.column.index - 2];
+                        if (statusVal === 'P') {
+                            hookData.cell.styles.fillColor = [226, 240, 217];
+                            hookData.cell.styles.textColor = [56, 87, 35];
+                            hookData.cell.styles.fontStyle = 'bold';
+                        } else if (statusVal === 'A') {
+                            hookData.cell.styles.fillColor = [252, 228, 214];
+                            hookData.cell.styles.textColor = [198, 89, 17];
+                            hookData.cell.styles.fontStyle = 'bold';
+                        } else if (statusVal === 'HD') {
+                            hookData.cell.styles.fillColor = [255, 242, 204];
+                            hookData.cell.styles.textColor = [127, 96, 0];
+                            hookData.cell.styles.fontStyle = 'bold';
+                        } else if (statusVal === 'H') {
+                            hookData.cell.styles.fillColor = [242, 242, 242];
+                            hookData.cell.styles.textColor = [89, 89, 89];
+                            hookData.cell.styles.fontStyle = 'bold';
+                        }
+                    },
+                });
+
+                doc.save(`Muster_Roll_Report_${dayjs().format('YYYY-MM-DD')}.pdf`);
+                enqueueSnackbar('Muster Roll PDF exported successfully!', { variant: 'success' });
+                return;
+            }
+
             const doc = new jsPDF('landscape');
 
             // Export selected records when any are checked, otherwise export all filtered data
@@ -1968,10 +2088,7 @@ export function AttendanceReportView() {
                     </DialogTitle>
                     <DialogContent sx={{ py: 1.5 }}>
                         <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
-                            {selectedExportView === 'muster'
-                                ? 'Please choose which data view you would like to export (Muster Roll is only available in Excel format):'
-                                : `Please choose which data view you would like to export to ${exportType === 'excel' ? 'Excel' : 'PDF'}:`
-                            }
+                            {`Please choose which data view you would like to export to ${exportType === 'excel' ? 'Excel' : 'PDF'}:`}
                         </Typography>
                         <RadioGroup
                             value={selectedExportView}
@@ -1999,26 +2116,65 @@ export function AttendanceReportView() {
                                     alignItems: 'flex-start'
                                 }}
                             />
-                            {exportType !== 'pdf' && (
-                                <FormControlLabel
-                                    value="muster"
-                                    control={<Radio color="primary" />}
-                                    label={
-                                        <Box sx={{ ml: 0.5 }}>
-                                            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-                                                <Iconify icon={"material-symbols:grid-on" as any} width={18} sx={{ color: 'text.secondary' }} />
-                                                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Muster Roll View</Typography>
-                                            </Stack>
-                                            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-                                                Exports grid-based color-coded attendance grid with detailed in/out times, absent markers, and merged holidays for the selected dates (Excel format only).
-                                            </Typography>
-                                        </Box>
-                                    }
+                            <FormControlLabel
+                                value="muster"
+                                control={<Radio color="primary" />}
+                                label={
+                                    <Box sx={{ ml: 0.5 }}>
+                                        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
+                                            <Iconify icon={"material-symbols:grid-on" as any} width={18} sx={{ color: 'text.secondary' }} />
+                                            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Muster Roll View</Typography>
+                                        </Stack>
+                                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                                            Exports grid-based color-coded attendance grid with optional in/out times, absent markers, and holidays for the selected dates (Excel & PDF).
+                                        </Typography>
+                                    </Box>
+                                }
+                                sx={{
+                                    alignItems: 'flex-start',
+                                    mb: selectedExportView === 'muster' ? 1.5 : 2.5
+                                }}
+                            />
+                            {selectedExportView === 'muster' && (
+                                <Box
                                     sx={{
-                                        alignItems: 'flex-start',
-                                        mb: 2.5
+                                        ml: 4,
+                                        mb: 2.5,
+                                        p: 1.75,
+                                        borderRadius: 1.5,
+                                        bgcolor: (t) => alpha(t.palette.primary.main, 0.04),
+                                        border: (t) => `1px solid ${alpha(t.palette.primary.main, 0.16)}`,
                                     }}
-                                />
+                                >
+                                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary', display: 'block', mb: 1 }}>
+                                        Muster Roll Day Cell Format
+                                    </Typography>
+                                    <RadioGroup
+                                        row
+                                        value={musterTimingOption}
+                                        onChange={(e) => setMusterTimingOption(e.target.value as 'with_timing' | 'without_timing')}
+                                        sx={{ gap: 2 }}
+                                    >
+                                        <FormControlLabel
+                                            value="with_timing"
+                                            control={<Radio size="small" color="primary" />}
+                                            label={
+                                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                                    With Timing in Day Cell
+                                                </Typography>
+                                            }
+                                        />
+                                        <FormControlLabel
+                                            value="without_timing"
+                                            control={<Radio size="small" color="primary" />}
+                                            label={
+                                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                                    Without Timing
+                                                </Typography>
+                                            }
+                                        />
+                                    </RadioGroup>
+                                </Box>
                             )}
                             {isSingleDay && exportType !== 'pdf' && (
                                 <FormControlLabel
@@ -2091,20 +2247,36 @@ export function AttendanceReportView() {
                                 Export Daily Report Excel
                             </Button>
                         ) : (
-                            <Button
-                                variant="contained"
-                                onClick={() => {
-                                    setOpenExportDialog(false);
-                                    handleExport('muster');
-                                }}
-                                sx={{
-                                    bgcolor: COMMON_COLORS.primaryButton.bg,
-                                    color: COMMON_COLORS.primaryButton.color,
-                                    '&:hover': { bgcolor: COMMON_COLORS.primaryButton.hoverBg }
-                                }}
-                            >
-                                Export Excel
-                            </Button>
+                            <>
+                                <Button
+                                    variant="contained"
+                                    onClick={() => {
+                                        setOpenExportDialog(false);
+                                        handleExport('muster');
+                                    }}
+                                    sx={{
+                                        bgcolor: COMMON_COLORS.primaryButton.bg,
+                                        color: COMMON_COLORS.primaryButton.color,
+                                        '&:hover': { bgcolor: COMMON_COLORS.primaryButton.hoverBg }
+                                    }}
+                                >
+                                    Export Excel
+                                </Button>
+                                <Button
+                                    variant="contained"
+                                    onClick={() => {
+                                        setOpenExportDialog(false);
+                                        handleExportPdf('muster');
+                                    }}
+                                    sx={{
+                                        bgcolor: '#f43f5e',
+                                        color: 'common.white',
+                                        '&:hover': { bgcolor: '#e11d48' }
+                                    }}
+                                >
+                                    Export PDF
+                                </Button>
+                            </>
                         )}
                     </DialogActions>
                 </Dialog>
