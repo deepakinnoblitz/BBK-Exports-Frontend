@@ -365,19 +365,18 @@ const matchMasterBankAccount = (
 
     const targetAcctNo = String(bankDetails?.account_number || '').trim().toLowerCase();
     const targetAcctName = String(bankDetails?.bank_account_name || '').trim().toLowerCase();
-    const targetIfsc = String(bankDetails?.ifsc_code || '').trim().toLowerCase();
     const targetRaw = String(bankAccountField || '').trim().toLowerCase();
 
-    // 1. Match by account number or name
+    // 1. Strict account_number priority: never fall back to name/IFSC when an account number is supplied
     if (targetAcctNo) {
         const found = masterAccounts.find((acc: any) => {
             const accNum = String(acc.account_number || acc.name || '').trim().toLowerCase();
             return accNum === targetAcctNo;
         });
-        if (found) return found;
+        return found || null;
     }
 
-    // 2. Match by bank_account_name
+    // 2. Match by bank_account_name only when no account_number is supplied
     if (targetAcctName) {
         const found = masterAccounts.find((acc: any) => {
             const nameStr = String(acc.bank_account_name || '').trim().toLowerCase();
@@ -386,21 +385,12 @@ const matchMasterBankAccount = (
         if (found) return found;
     }
 
-    // 3. Match by raw field bank_account
+    // 3. Match by raw field bank_account only when no account_number is supplied
     if (targetRaw) {
         const found = masterAccounts.find((acc: any) => {
             const accNum = String(acc.account_number || acc.name || '').trim().toLowerCase();
             const nameStr = String(acc.bank_account_name || '').trim().toLowerCase();
             return accNum === targetRaw || nameStr === targetRaw;
-        });
-        if (found) return found;
-    }
-
-    // 4. Match by IFSC
-    if (targetIfsc) {
-        const found = masterAccounts.find((acc: any) => {
-            const ifscStr = String(acc.ifsc_code || '').trim().toLowerCase();
-            return ifscStr === targetIfsc;
         });
         if (found) return found;
     }
@@ -447,7 +437,7 @@ const STANDARD_TARGET_FIELDS = [
     { value: 'bank_account', label: 'Bank Account' },
     { value: 'pf_number', label: 'PF Number' },
     { value: 'uan_number', label: 'UAN Number' },
-    { value: 'esi_no', label: 'ESI No' },
+    { value: 'esi_no', label: 'ESI Number' },
     { value: 'pan_number', label: 'PAN Number' },
     { value: 'ctc', label: 'CTC (Yearly)' },
 ];
@@ -1007,8 +997,9 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
 
                     // 5. Exact or prefix match with standard employee fields
                     const matchedStd = STANDARD_TARGET_FIELDS.find((f) => {
-                        const cleanLabel = f.label.toLowerCase().replace(/[*_()]/g, ' ').replace(/\s+/g, ' ').trim();
-                        return cleanH === f.value || cleanH === cleanLabel || cleanH.startsWith(f.value) || cleanH.startsWith(cleanLabel);
+                        const cleanLabel = f.label.toLowerCase().replace(/[-*_()/]/g, ' ').replace(/\s+/g, ' ').trim();
+                        const normH = cleanH.replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+                        return normH === f.value || normH === cleanLabel || normH.startsWith(f.value) || normH.startsWith(cleanLabel);
                     });
 
                     if (matchedStd) {
@@ -1044,6 +1035,12 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                         initialMap[idx] = 'sex';
                     } else if (cleanH === 'ctc' || cleanH.includes('ctc')) {
                         initialMap[idx] = 'ctc';
+                    } else if (cleanH === 'bus travel route' || cleanH === 'bus - travel route') {
+                        initialMap[idx] = 'bus_travel_route';
+                    } else if (cleanH === 'esi no' || cleanH === 'esi number') {
+                        initialMap[idx] = 'esi_no';
+                    } else if (cleanH === 'pf no' || cleanH === 'pf number') {
+                        initialMap[idx] = 'pf_number';
                     } else if (
                         cleanH.includes('pf') || cleanH.includes('esi') || cleanH.includes('professional tax') ||
                         cleanH.includes('loan') || cleanH.includes('recovery') || cleanH.includes('insurance') ||
