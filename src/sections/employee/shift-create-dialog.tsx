@@ -3,6 +3,7 @@ import type { Dayjs } from 'dayjs';
 import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import MenuItem from '@mui/material/MenuItem';
@@ -42,6 +43,10 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
     const [allowOvertime, setAllowOvertime] = useState(false);
     const [overtimeHours, setOvertimeHours] = useState<number | string>('');
     const [minOvertimeMinutes, setMinOvertimeMinutes] = useState<number | string>(0);
+    const [halfDayThresholdType, setHalfDayThresholdType] = useState<'By Working Hours' | 'By Timing'>('By Working Hours');
+    const [minHoursForHalfDay, setMinHoursForHalfDay] = useState<number | string>(0);
+    const [halfDayWorkingHours, setHalfDayWorkingHours] = useState<number | string>(4);
+    const [halfDayCutoffTime, setHalfDayCutoffTime] = useState<Dayjs | null>(null);
     const [description, setDescription] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -56,6 +61,10 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
             setAllowOvertime(false);
             setOvertimeHours('');
             setMinOvertimeMinutes(0);
+            setHalfDayThresholdType('By Working Hours');
+            setMinHoursForHalfDay(0);
+            setHalfDayWorkingHours(4);
+            setHalfDayCutoffTime(null);
             setDescription('');
             setError('');
         }
@@ -79,6 +88,10 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
                 allow_overtime: allowOvertime ? 1 : 0,
                 overtime_hours: allowOvertime && overtimeHours !== '' ? Number(overtimeHours) : 0,
                 min_overtime_minutes: allowOvertime && minOvertimeMinutes !== '' ? Number(minOvertimeMinutes) : 0,
+                half_day_threshold_type: halfDayThresholdType,
+                min_hours_for_half_day: minHoursForHalfDay !== '' ? Number(minHoursForHalfDay) : 0,
+                half_day_working_hours: halfDayThresholdType === 'By Working Hours' && halfDayWorkingHours !== '' ? Number(halfDayWorkingHours) : 4,
+                half_day_cutoff_time: halfDayThresholdType === 'By Timing' && halfDayCutoffTime ? halfDayCutoffTime.format('HH:mm:ss') : undefined,
                 description: description.trim() || undefined,
                 status: 'Active'
             });
@@ -233,6 +246,71 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
                             />
                         </Box>
                     )}
+
+                    <Box sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+                        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700 }}>
+                            Half Day Threshold
+                        </Typography>
+                        <Stack spacing={2}>
+                            <TextField
+                                select
+                                fullWidth
+                                label="Half Day Threshold Type"
+                                value={halfDayThresholdType}
+                                onChange={(e) => setHalfDayThresholdType(e.target.value as 'By Working Hours' | 'By Timing')}
+                                disabled={loading}
+                                InputLabelProps={{ shrink: true }}
+                            >
+                                <MenuItem value="By Working Hours">By Working Hours</MenuItem>
+                                <MenuItem value="By Timing">By Timing (Cutoff Time)</MenuItem>
+                            </TextField>
+
+                            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+                                <TextField
+                                    fullWidth
+                                    type="number"
+                                    label="Min Hours for Half Day"
+                                    placeholder="e.g. 3"
+                                    value={minHoursForHalfDay}
+                                    onChange={(e) => setMinHoursForHalfDay(e.target.value)}
+                                    disabled={loading}
+                                    InputLabelProps={{ shrink: true }}
+                                    inputProps={{ min: 0, step: 0.5 }}
+                                    helperText="Below this = Absent (0 = no min)"
+                                />
+                                {halfDayThresholdType === 'By Working Hours' ? (
+                                    <TextField
+                                        fullWidth
+                                        type="number"
+                                        label="Max Hours for Half Day"
+                                        placeholder="e.g. 4"
+                                        value={halfDayWorkingHours}
+                                        onChange={(e) => setHalfDayWorkingHours(e.target.value)}
+                                        disabled={loading}
+                                        InputLabelProps={{ shrink: true }}
+                                        inputProps={{ min: 0.5, step: 0.5 }}
+                                        helperText="Below this = Half Day, ≥ this = Present"
+                                    />
+                                ) : (
+                                    <LocalizationProvider dateAdapter={AdapterDayjs}>
+                                        <TimePicker
+                                            label="Half Day Cutoff Time"
+                                            value={halfDayCutoffTime}
+                                            onChange={(newValue) => setHalfDayCutoffTime(newValue)}
+                                            disabled={loading}
+                                            slotProps={{
+                                                textField: {
+                                                    fullWidth: true,
+                                                    InputLabelProps: { shrink: true },
+                                                    helperText: 'e.g. 12:30 PM (Out ≤ or In ≥ cutoff)',
+                                                },
+                                            }}
+                                        />
+                                    </LocalizationProvider>
+                                )}
+                            </Box>
+                        </Stack>
+                    </Box>
 
                     <TextField
                         fullWidth

@@ -2409,6 +2409,10 @@ export interface Shift {
     allow_overtime?: number | boolean;
     overtime_hours?: number;
     min_overtime_minutes?: number;
+    half_day_threshold_type?: 'By Working Hours' | 'By Timing';
+    min_hours_for_half_day?: number;
+    half_day_working_hours?: number;
+    half_day_cutoff_time?: string;
     description?: string;
     break_duration?: number;
     enable_auto_attendance?: boolean;
