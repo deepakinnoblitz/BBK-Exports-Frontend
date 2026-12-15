@@ -47,8 +47,8 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
     const [minHoursForHalfDay, setMinHoursForHalfDay] = useState<number | string>(0);
     const [halfDayWorkingHours, setHalfDayWorkingHours] = useState<number | string>(4);
     const [halfDayCutoffTime, setHalfDayCutoffTime] = useState<Dayjs | null>(null);
-    const [excludeLunchForHalfDay, setExcludeLunchForHalfDay] = useState(false);
-    const [excludeBreakForHalfDay, setExcludeBreakForHalfDay] = useState(false);
+    const [includeLunchForHalfDay, setIncludeLunchForHalfDay] = useState(false);
+    const [includeBreakForHalfDay, setIncludeBreakForHalfDay] = useState(false);
     const [description, setDescription] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -67,8 +67,8 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
             setMinHoursForHalfDay(0);
             setHalfDayWorkingHours(4);
             setHalfDayCutoffTime(null);
-            setExcludeLunchForHalfDay(false);
-            setExcludeBreakForHalfDay(false);
+            setIncludeLunchForHalfDay(false);
+            setIncludeBreakForHalfDay(false);
             setDescription('');
             setError('');
         }
@@ -96,8 +96,8 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
                 min_hours_for_half_day: minHoursForHalfDay !== '' ? Number(minHoursForHalfDay) : 0,
                 half_day_working_hours: halfDayThresholdType === 'By Working Hours' && halfDayWorkingHours !== '' ? Number(halfDayWorkingHours) : 4,
                 half_day_cutoff_time: halfDayThresholdType === 'By Timing' && halfDayCutoffTime ? halfDayCutoffTime.format('HH:mm:ss') : undefined,
-                exclude_lunch_for_half_day: excludeLunchForHalfDay ? 1 : 0,
-                exclude_break_for_half_day: excludeBreakForHalfDay ? 1 : 0,
+                include_lunch_for_half_day: includeLunchForHalfDay ? 1 : 0,
+                include_break_for_half_day: includeBreakForHalfDay ? 1 : 0,
                 description: description.trim() || undefined,
                 status: 'Active'
             });
@@ -320,14 +320,14 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
                                 <FormControlLabel
                                     control={
                                         <CustomSwitch
-                                            checked={excludeLunchForHalfDay}
-                                            onChange={(e) => setExcludeLunchForHalfDay(e.target.checked)}
+                                            checked={includeLunchForHalfDay}
+                                            onChange={(e) => setIncludeLunchForHalfDay(e.target.checked)}
                                             disabled={loading}
                                         />
                                     }
                                     label={
                                         <Typography variant="body2" sx={{ fontWeight: 500, ml: 1 }}>
-                                            Exclude Lunch (Half Day)
+                                            Include Lunch (Half Day)
                                         </Typography>
                                     }
                                     sx={{ m: 0 }}
@@ -335,14 +335,14 @@ export function ShiftCreateDialog({ open, onClose, onCreate, currentShiftName = 
                                 <FormControlLabel
                                     control={
                                         <CustomSwitch
-                                            checked={excludeBreakForHalfDay}
-                                            onChange={(e) => setExcludeBreakForHalfDay(e.target.checked)}
+                                            checked={includeBreakForHalfDay}
+                                            onChange={(e) => setIncludeBreakForHalfDay(e.target.checked)}
                                             disabled={loading}
                                         />
                                     }
                                     label={
                                         <Typography variant="body2" sx={{ fontWeight: 500, ml: 1 }}>
-                                            Exclude Break (Half Day)
+                                            Include Break (Half Day)
                                         </Typography>
                                     }
                                     sx={{ m: 0 }}

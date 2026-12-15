@@ -179,6 +179,12 @@ export function AttendanceView() {
             'allow_overtime',
             'overtime_hours',
             'min_overtime_minutes',
+            'half_day_threshold_type',
+            'min_hours_for_half_day',
+            'half_day_working_hours',
+            'half_day_cutoff_time',
+            'include_lunch_for_half_day',
+            'include_break_for_half_day',
         ]).then(setShiftList).catch(console.error);
     }, []);
 
@@ -330,9 +336,9 @@ export function AttendanceView() {
         const netWorkingMinutes =
             totalMinutes > totalBreakMinutes ? totalMinutes - totalBreakMinutes : totalMinutes;
 
-        const exclLunchHd = Boolean(shiftObj?.exclude_lunch_for_half_day);
-        const exclBreakHd = Boolean(shiftObj?.exclude_break_for_half_day);
-        const hdBreakMinutes = (exclLunchHd ? 0 : lunchMinutes) + (exclBreakHd ? 0 : breakMinutes);
+        const inclLunchHd = Boolean(shiftObj?.include_lunch_for_half_day);
+        const inclBreakHd = Boolean(shiftObj?.include_break_for_half_day);
+        const hdBreakMinutes = (inclLunchHd ? lunchMinutes : 0) + (inclBreakHd ? breakMinutes : 0);
         const hdNetMinutes = totalMinutes > hdBreakMinutes ? totalMinutes - hdBreakMinutes : totalMinutes;
 
         // Overtime calculation (matches Frappe backend logic)
