@@ -2413,6 +2413,8 @@ export interface Shift {
     min_hours_for_half_day?: number;
     half_day_working_hours?: number;
     half_day_cutoff_time?: string;
+    exclude_lunch_for_half_day?: number | boolean;
+    exclude_break_for_half_day?: number | boolean;
     description?: string;
     break_duration?: number;
     enable_auto_attendance?: boolean;
