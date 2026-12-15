@@ -323,17 +323,17 @@ export function AttendanceView() {
         }
 
         // Deduct lunch & break hours from elapsed time
-        const totalBreakMinutes = shiftObj
-            ? parseShiftDurationMinutes(shiftObj.lunch_hours) + parseShiftDurationMinutes(shiftObj.break_hours)
-            : 0;
+        const lunchMinutes = shiftObj ? parseShiftDurationMinutes(shiftObj.lunch_hours) : 0;
+        const breakMinutes = shiftObj ? parseShiftDurationMinutes(shiftObj.break_hours) : 0;
+        const totalBreakMinutes = lunchMinutes + breakMinutes;
 
         const netWorkingMinutes =
             totalMinutes > totalBreakMinutes ? totalMinutes - totalBreakMinutes : totalMinutes;
 
-        const regHours = Math.floor(netWorkingMinutes / 60);
-        const regMinutes = netWorkingMinutes % 60;
-        const workingHoursDecimal = parseFloat((netWorkingMinutes / 60).toFixed(2));
-        const workingHoursDisplay = `${regHours}:${regMinutes.toString().padStart(2, '0')}`;
+        const exclLunchHd = Boolean(shiftObj?.exclude_lunch_for_half_day);
+        const exclBreakHd = Boolean(shiftObj?.exclude_break_for_half_day);
+        const hdBreakMinutes = (exclLunchHd ? 0 : lunchMinutes) + (exclBreakHd ? 0 : breakMinutes);
+        const hdNetMinutes = totalMinutes > hdBreakMinutes ? totalMinutes - hdBreakMinutes : totalMinutes;
 
         // Overtime calculation (matches Frappe backend logic)
         let officialOvertime = '0:00';
@@ -380,13 +380,12 @@ export function AttendanceView() {
         }
 
         let computedStatus: string = 'Present';
+        let displayMinutes = netWorkingMinutes;
         const minHdHours = parseFloat(shiftObj?.min_hours_for_half_day) || 0;
         const minHdMinutes = Math.floor(minHdHours * 60);
         const hdType = shiftObj?.half_day_threshold_type || 'By Working Hours';
 
-        if (minHdMinutes > 0 && netWorkingMinutes < minHdMinutes) {
-            computedStatus = 'Absent';
-        } else if (hdType === 'By Timing' && shiftObj?.half_day_cutoff_time) {
+        if (hdType === 'By Timing' && shiftObj?.half_day_cutoff_time) {
             let cutoffDt = dayjs(`2000-01-01 ${shiftObj.half_day_cutoff_time}`);
             if (cutoffDt.isValid()) {
                 if (shiftObj?.start_time) {
@@ -396,17 +395,30 @@ export function AttendanceView() {
                     }
                 }
                 if (!end.isAfter(cutoffDt) || !start.isBefore(cutoffDt)) {
-                    computedStatus = 'Half Day';
+                    displayMinutes = hdNetMinutes;
+                    computedStatus = minHdMinutes > 0 && hdNetMinutes < minHdMinutes ? 'Absent' : 'Half Day';
                 } else {
-                    computedStatus = 'Present';
+                    displayMinutes = netWorkingMinutes;
+                    computedStatus = minHdMinutes > 0 && netWorkingMinutes < minHdMinutes ? 'Absent' : 'Present';
                 }
             }
         } else {
             const rawMaxHd = parseFloat(shiftObj?.half_day_working_hours);
             const maxHdHours = !Number.isNaN(rawMaxHd) && rawMaxHd > 0 ? rawMaxHd : 4.0;
             const maxHdMinutes = Math.floor(maxHdHours * 60);
-            computedStatus = netWorkingMinutes < maxHdMinutes ? 'Half Day' : 'Present';
+            if (netWorkingMinutes >= maxHdMinutes) {
+                displayMinutes = netWorkingMinutes;
+                computedStatus = minHdMinutes > 0 && netWorkingMinutes < minHdMinutes ? 'Absent' : 'Present';
+            } else {
+                displayMinutes = hdNetMinutes;
+                computedStatus = minHdMinutes > 0 && hdNetMinutes < minHdMinutes ? 'Absent' : 'Half Day';
+            }
         }
+
+        const regHours = Math.floor(displayMinutes / 60);
+        const regMinutes = displayMinutes % 60;
+        const workingHoursDecimal = parseFloat((displayMinutes / 60).toFixed(2));
+        const workingHoursDisplay = `${regHours}:${regMinutes.toString().padStart(2, '0')}`;
 
         return {
             workingHoursDisplay,
