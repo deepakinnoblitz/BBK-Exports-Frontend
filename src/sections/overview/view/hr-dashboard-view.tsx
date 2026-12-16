@@ -15,6 +15,7 @@ import {
     fetchHRDashboardData,
     fetchUpcomingRenewals,
     fetchWorkforceAnalytics,
+    fetchFactoryManpowerDetails,
     fetchWeeklyPresentChartData,
     type WorkforceAnalyticsData,
     fetchMissingAttendanceChartData,
@@ -31,6 +32,7 @@ import { ShiftWiseChart } from '../shift-wise-chart';
 import { HRAnnouncements } from '../hr-announcements';
 import { HRSummaryWidget } from '../hr-summary-widget';
 import { HRDashboardTable } from '../hr-dashboard-table';
+import { FactoryManpowerCard } from '../factory-manpower-card';
 import { DepartmentWiseChart } from '../department-wise-chart';
 import { DateRangeFilterButton } from '../date-range-filter-button';
 import { WorkersSkillMatrixChart } from '../workers-skill-matrix-chart';
@@ -78,6 +80,68 @@ export function HRDashboardView() {
     const [lineWiseStartDate, setLineWiseStartDate] = useState<Dayjs>(dayjs());
     const [lineWiseEndDate, setLineWiseEndDate] = useState<Dayjs>(dayjs());
     const [lineWiseLoading, setLineWiseLoading] = useState(false);
+
+    const [manpowerStartDate, setManpowerStartDate] = useState<Dayjs>(dayjs());
+    const [manpowerEndDate, setManpowerEndDate] = useState<Dayjs>(dayjs());
+    const [manpowerLines, setManpowerLines] = useState<string[]>([]);
+    const [manpowerSkills, setManpowerSkills] = useState<string[]>([]);
+    const [manpowerEmployeeTypes, setManpowerEmployeeTypes] = useState<string[]>([]);
+    const [manpowerLoading, setManpowerLoading] = useState(false);
+
+    const reloadFactoryManpower = async (
+        start: Dayjs,
+        end: Dayjs,
+        lines: string[],
+        skills: string[],
+        employeeTypes: string[]
+    ) => {
+        setManpowerLoading(true);
+        try {
+            const result = await fetchFactoryManpowerDetails({
+                start_date: start.format('YYYY-MM-DD'),
+                end_date: end.format('YYYY-MM-DD'),
+                line: lines,
+                skill: skills,
+                employee_type: employeeTypes,
+            });
+            setData((prev: any) => ({ ...prev, factory_manpower: result }));
+        } catch (error) {
+            console.error('Failed to update factory manpower details:', error);
+        } finally {
+            setManpowerLoading(false);
+        }
+    };
+
+    const handleManpowerDateChange = (start: Dayjs, end: Dayjs) => {
+        setManpowerStartDate(start);
+        setManpowerEndDate(end);
+        reloadFactoryManpower(start, end, manpowerLines, manpowerSkills, manpowerEmployeeTypes);
+    };
+
+    const handleManpowerResetDate = () => {
+        const today = dayjs();
+        setManpowerStartDate(today);
+        setManpowerEndDate(today);
+        setManpowerLines([]);
+        setManpowerSkills([]);
+        setManpowerEmployeeTypes([]);
+        reloadFactoryManpower(today, today, [], [], []);
+    };
+
+    const handleManpowerLineChange = (lines: string[]) => {
+        setManpowerLines(lines);
+        reloadFactoryManpower(manpowerStartDate, manpowerEndDate, lines, manpowerSkills, manpowerEmployeeTypes);
+    };
+
+    const handleManpowerSkillChange = (skills: string[]) => {
+        setManpowerSkills(skills);
+        reloadFactoryManpower(manpowerStartDate, manpowerEndDate, manpowerLines, skills, manpowerEmployeeTypes);
+    };
+
+    const handleManpowerEmployeeTypeChange = (employeeTypes: string[]) => {
+        setManpowerEmployeeTypes(employeeTypes);
+        reloadFactoryManpower(manpowerStartDate, manpowerEndDate, manpowerLines, manpowerSkills, employeeTypes);
+    };
 
     const handleAttendanceDateChange = async (start: Dayjs, end: Dayjs, presetKey?: string) => {
         setAttendanceStartDate(start);
@@ -370,6 +434,24 @@ export function HRDashboardView() {
                         preset={attendancePreset}
                         onDateChange={handleAttendanceDateChange}
                         onResetDate={handleAttendanceResetDate}
+                    />
+                </Grid>
+
+                {/* Overall Factory Manpower Details */}
+                <Grid size={{ xs: 12 }}>
+                    <FactoryManpowerCard
+                        data={data.factory_manpower}
+                        loading={loading || chartLoading || manpowerLoading}
+                        startDate={manpowerStartDate}
+                        endDate={manpowerEndDate}
+                        selectedLines={manpowerLines}
+                        selectedSkills={manpowerSkills}
+                        selectedEmployeeTypes={manpowerEmployeeTypes}
+                        onDateChange={handleManpowerDateChange}
+                        onResetDate={handleManpowerResetDate}
+                        onLineChange={handleManpowerLineChange}
+                        onSkillChange={handleManpowerSkillChange}
+                        onEmployeeTypeChange={handleManpowerEmployeeTypeChange}
                     />
                 </Grid>
 
