@@ -191,6 +191,7 @@ const collectSheetFieldCounts = (rows: any[]) => {
 const ALLOWED_GENDER_OPTIONS = ['Male', 'Female', 'Other'];
 const ALLOWED_MARITAL_STATUS_OPTIONS = ['Single', 'Married', 'Other'];
 const ALLOWED_PRODUCTION_TYPE_OPTIONS = ['Production', 'Non Production'];
+const ALLOWED_WEEKLY_OFF_OPTIONS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const matchesMasterOption = (val: string, options: string[]): boolean => {
     const normalized = val.trim().toLowerCase();
@@ -286,6 +287,7 @@ const validateImportEmployeeRow = (
             { key: 'sex', label: 'Gender', allowed: ALLOWED_GENDER_OPTIONS },
             { key: 'marital_status', label: 'Marital Status', allowed: ALLOWED_MARITAL_STATUS_OPTIONS },
             { key: 'production_type', label: 'Production Type', allowed: ALLOWED_PRODUCTION_TYPE_OPTIONS },
+            { key: 'weekly_off', label: 'Weekly Off', allowed: ALLOWED_WEEKLY_OFF_OPTIONS },
         ];
 
         for (const check of selectChecks) {
@@ -429,6 +431,7 @@ const STANDARD_TARGET_FIELDS = [
     { value: 'line_order', label: 'Line Order' },
     { value: 'line_status', label: 'Line Status' },
     { value: 'shift', label: 'Shift' },
+    { value: 'weekly_off', label: 'Weekly Off' },
     { value: 'bus_travel_route', label: 'Bus - Travel Route' },
     { value: 'bus_route_point', label: 'Bus Route Point' },
     { value: 'date_of_leaving', label: 'Date of Leaving' },
@@ -2830,6 +2833,35 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 helperText={
                                                     editForm.production_type?.trim() && !matchesMasterOption(editForm.production_type, ALLOWED_PRODUCTION_TYPE_OPTIONS)
                                                         ? 'Allowed: Production, Non Production'
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={ALLOWED_WEEKLY_OFF_OPTIONS}
+                                        value={editForm.weekly_off || ''}
+                                        onChange={(_, newValue) => {
+                                            setEditForm((prev: any) => ({ ...prev, weekly_off: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, weekly_off: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Weekly Off"
+                                                size="small"
+                                                placeholder="Select Weekly Off"
+                                                error={Boolean(editForm.weekly_off?.trim() && !matchesMasterOption(editForm.weekly_off, ALLOWED_WEEKLY_OFF_OPTIONS))}
+                                                helperText={
+                                                    editForm.weekly_off?.trim() && !matchesMasterOption(editForm.weekly_off, ALLOWED_WEEKLY_OFF_OPTIONS)
+                                                        ? 'Allowed: Sunday to Saturday'
                                                         : ''
                                                 }
                                             />

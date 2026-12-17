@@ -206,6 +206,7 @@ export const hrNavData = [
     icon: <CgNotes size={20} />,
     children: [
       { title: 'Attendance Report', path: '/reports/attendance' },
+      { title: 'Overtime Report', path: '/reports/overtime' },
       { title: 'Canteen Report', path: '/reports/canteen' },
       { title: 'Shift Report', path: '/reports/shift' },
       { title: 'Line Report', path: '/reports/line' },
