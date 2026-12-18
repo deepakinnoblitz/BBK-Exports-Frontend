@@ -287,7 +287,7 @@ export function AttendanceView() {
         return inDt.isBefore(sStart) ? normalizedStart : inTime;
     };
 
-    const calculateHoursAndOvertime = (inTime?: string, outTime?: string, shiftObj?: any) => {
+    const calculateHoursAndOvertime = (inTime?: string, outTime?: string, shiftObj?: any, isPermission?: boolean) => {
         if (!inTime || !outTime || inTime === '00:00:00' || outTime === '00:00:00') {
             return {
                 workingHoursDisplay: '0:00',
@@ -400,7 +400,7 @@ export function AttendanceView() {
                         cutoffDt = cutoffDt.add(1, 'day');
                     }
                 }
-                if (!end.isAfter(cutoffDt) || !start.isBefore(cutoffDt)) {
+                if ((!end.isAfter(cutoffDt) || !start.isBefore(cutoffDt)) && !isPermission) {
                     displayMinutes = hdNetMinutes;
                     computedStatus = minHdMinutes > 0 && hdNetMinutes < minHdMinutes ? 'Absent' : 'Half Day';
                 } else {
@@ -412,7 +412,7 @@ export function AttendanceView() {
             const rawMaxHd = parseFloat(shiftObj?.half_day_working_hours);
             const maxHdHours = !Number.isNaN(rawMaxHd) && rawMaxHd > 0 ? rawMaxHd : 4.0;
             const maxHdMinutes = Math.floor(maxHdHours * 60);
-            if (netWorkingMinutes >= maxHdMinutes) {
+            if (netWorkingMinutes >= maxHdMinutes || isPermission) {
                 displayMinutes = netWorkingMinutes;
                 computedStatus = minHdMinutes > 0 && netWorkingMinutes < minHdMinutes ? 'Absent' : 'Present';
             } else {
@@ -447,7 +447,7 @@ export function AttendanceView() {
         }
 
         const { workingHoursDisplay, workingHoursDecimal, officialOvertime, unofficialOvertime, computedStatus } =
-            calculateHoursAndOvertime(clampedInTime, targetForm.out_time, shiftDoc);
+            calculateHoursAndOvertime(clampedInTime, targetForm.out_time, shiftDoc, Boolean(targetForm.is_permission));
         return {
             ...targetForm,
             in_time: clampedInTime,
@@ -546,18 +546,23 @@ export function AttendanceView() {
                 next.manual = value ? 1 : 0;
             }
 
+            if (fieldname === 'is_permission') {
+                next.is_permission = value ? 1 : 0;
+            }
+
             if (fieldname === 'employee') {
                 const emp = employeeOptions.find((e) => e.name === value);
                 // Clear stale shift synchronously if newly selected employee has no default shift
                 next.shift = emp?.shift || '';
             }
 
-            // Recalculate working hours immediately on employee, date, or time change
+            // Recalculate working hours immediately on employee, date, time, or permission change
             if (
                 fieldname === 'in_time' ||
                 fieldname === 'out_time' ||
                 fieldname === 'employee' ||
-                fieldname === 'attendance_date'
+                fieldname === 'attendance_date' ||
+                fieldname === 'is_permission'
             ) {
                 const shiftDoc = getShiftDoc(next.employee, next.shift, next.attendance_date);
                 return applyWorkingHours(next, shiftDoc);
@@ -1584,6 +1589,18 @@ export function AttendanceView() {
                             )}
 
                             {renderField('manual', 'Manual', 'checkbox')}
+                            
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={Boolean(formData.is_permission)}
+                                        onChange={(e) => handleInputChange('is_permission', e.target.checked ? 1 : 0)}
+                                        disabled={formData.status === 'Absent'}
+                                    />
+                                }
+                                label="Is Permission (Prevent Half Day)"
+                                sx={{ mt: -1.5, mb: -1 }}
+                            />
 
                             <Box sx={{ mt: 1 }}>
                                 {loadingDoc ? (
