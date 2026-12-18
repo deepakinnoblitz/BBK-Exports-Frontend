@@ -128,6 +128,10 @@ export function AttendanceView() {
         targetStatus: 'Absent' | 'Missing';
         hasPunches: boolean;
     } | null>(null);
+    const [shortHoursAbsentConfirm, setShortHoursAbsentConfirm] = useState<{
+        workingHours: string;
+        minHours: number;
+    } | null>(null);
 
     // Permissions State
     const [permissions, setPermissions] = useState<{ read: boolean; write: boolean; delete: boolean }>({
@@ -455,7 +459,9 @@ export function AttendanceView() {
             working_hours_decimal: workingHoursDecimal,
             official_overtime: officialOvertime,
             unofficial_overtime: unofficialOvertime,
-            ...(!targetForm.leave_type && computedStatus ? { status: computedStatus } : {}),
+            ...(!targetForm.leave_type && computedStatus && computedStatus !== 'Absent'
+                ? { status: computedStatus }
+                : {}),
         };
     };
 
@@ -712,12 +718,38 @@ export function AttendanceView() {
         return null;
     };
 
-    const handleCreate = async () => {
+    const handleCreate = async (forceStatusOverride?: 'Absent') => {
         setTouched(true);
         const error = validateForm();
         if (error) {
             setSnackbar({ open: true, message: error, severity: 'error' });
             return;
+        }
+
+        if (
+            !forceStatusOverride &&
+            !formData.leave_type &&
+            formData.status !== 'Absent' &&
+            formData.in_time &&
+            formData.out_time &&
+            formData.in_time !== '00:00:00' &&
+            formData.out_time !== '00:00:00'
+        ) {
+            const activeShiftDoc = getShiftDoc(formData.employee, formData.shift, formData.attendance_date);
+            const minHdHours = parseFloat(activeShiftDoc?.min_hours_for_half_day) || 0;
+            const { workingHoursDisplay, computedStatus } = calculateHoursAndOvertime(
+                formData.in_time,
+                formData.out_time,
+                activeShiftDoc,
+                Boolean(formData.is_permission)
+            );
+            if (computedStatus === 'Absent') {
+                setShortHoursAbsentConfirm({
+                    workingHours: workingHoursDisplay,
+                    minHours: minHdHours,
+                });
+                return;
+            }
         }
 
         try {
@@ -745,6 +777,7 @@ export function AttendanceView() {
             );
             const payload = {
                 ...formData,
+                ...(forceStatusOverride ? { status: forceStatusOverride } : {}),
                 manual: 1,
                 attendance_source: 'Manual',
                 attendance_punches: sanitizedPunches,
@@ -1459,18 +1492,32 @@ export function AttendanceView() {
 
                             <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: '1fr 1fr' }} gap={2}>
                                 {renderField('in_time', 'In Time', 'time', [], {
-                                    disabled: formData.status === 'Absent',
+                                    disabled:
+                                        formData.status === 'Absent' &&
+                                        !formData.in_time &&
+                                        !formData.out_time &&
+                                        !(formData.attendance_punches?.length > 0),
                                     helperText:
-                                        formData.status === 'Absent'
+                                        formData.status === 'Absent' &&
+                                        !formData.in_time &&
+                                        !formData.out_time &&
+                                        !(formData.attendance_punches?.length > 0)
                                             ? 'Not applicable for Absent'
                                             : formData.status === 'Missing' && !formData.in_time && !formData.out_time
                                             ? 'Enter In Time or Out Time'
                                             : undefined,
                                 })}
                                 {renderField('out_time', 'Out Time', 'time', [], {
-                                    disabled: formData.status === 'Absent',
+                                    disabled:
+                                        formData.status === 'Absent' &&
+                                        !formData.in_time &&
+                                        !formData.out_time &&
+                                        !(formData.attendance_punches?.length > 0),
                                     helperText:
-                                        formData.status === 'Absent'
+                                        formData.status === 'Absent' &&
+                                        !formData.in_time &&
+                                        !formData.out_time &&
+                                        !(formData.attendance_punches?.length > 0)
                                             ? 'Not applicable for Absent'
                                             : formData.status === 'Missing' && !formData.in_time && !formData.out_time
                                             ? 'Enter In Time or Out Time'
@@ -1588,6 +1635,34 @@ export function AttendanceView() {
                                 </Box>
                             )}
 
+                            {(() => {
+                                if (
+                                    !formData.leave_type &&
+                                    formData.status !== 'Absent' &&
+                                    formData.in_time &&
+                                    formData.out_time &&
+                                    formData.in_time !== '00:00:00' &&
+                                    formData.out_time !== '00:00:00'
+                                ) {
+                                    const sDoc = getShiftDoc(formData.employee, formData.shift, formData.attendance_date);
+                                    const minHd = parseFloat(sDoc?.min_hours_for_half_day) || 0;
+                                    const { workingHoursDisplay, computedStatus } = calculateHoursAndOvertime(
+                                        formData.in_time,
+                                        formData.out_time,
+                                        sDoc,
+                                        Boolean(formData.is_permission)
+                                    );
+                                    if (computedStatus === 'Absent') {
+                                        return (
+                                            <Alert severity="warning" sx={{ py: 0.5, fontSize: '0.8rem' }}>
+                                                Worked hours ({workingHoursDisplay}) are below the shift minimum ({minHd} hrs). Add remaining punches or confirm Absent on save.
+                                            </Alert>
+                                        );
+                                    }
+                                }
+                                return null;
+                            })()}
+
                             {renderField('manual', 'Manual', 'checkbox')}
                             
                             <FormControlLabel
@@ -1595,7 +1670,6 @@ export function AttendanceView() {
                                     <Checkbox
                                         checked={Boolean(formData.is_permission)}
                                         onChange={(e) => handleInputChange('is_permission', e.target.checked ? 1 : 0)}
-                                        disabled={formData.status === 'Absent'}
                                     />
                                 }
                                 label="Is Permission (Prevent Half Day)"
@@ -1609,7 +1683,7 @@ export function AttendanceView() {
                                     </Box>
                                 ) : (
                                     <BiometricPunchesTable
-                                        editable={formData.status !== 'Absent'}
+                                        editable
                                         punches={formData.attendance_punches || []}
                                         attendanceDate={formData.attendance_date}
                                         onPunchesChange={handlePunchesChange}
@@ -1621,7 +1695,7 @@ export function AttendanceView() {
                 </DialogContent>
 
                 <DialogActions sx={{ p: 2 }}>
-                    <Button variant="contained" onClick={handleCreate} disabled={creating || resolvingShift} sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}>
+                    <Button variant="contained" onClick={() => handleCreate()} disabled={creating || resolvingShift} sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}>
                         {creating ? 'Saving...' : (currentAttendanceId ? 'Update Record' : 'Save Record')}
                     </Button>
                 </DialogActions>
@@ -1662,6 +1736,31 @@ export function AttendanceView() {
                     >
                         Delete
                     </LoadingButton>
+                }
+            />
+
+            <ConfirmDialog
+                open={Boolean(shortHoursAbsentConfirm)}
+                onClose={() => setShortHoursAbsentConfirm(null)}
+                title="Confirm Status Change to Absent"
+                content={
+                    shortHoursAbsentConfirm
+                        ? `Working hours (${shortHoursAbsentConfirm.workingHours}) are below the shift minimum (${shortHoursAbsentConfirm.minHours} hrs). Do you want to change the status to Absent and save, or continue editing punches?`
+                        : ''
+                }
+                action={
+                    <Button
+                        onClick={() => {
+                            setShortHoursAbsentConfirm(null);
+                            setFormData((prev: Record<string, any>) => ({ ...prev, status: 'Absent' }));
+                            handleCreate('Absent');
+                        }}
+                        color="error"
+                        variant="contained"
+                        sx={{ borderRadius: 1.5 }}
+                    >
+                        Change to Absent & Save
+                    </Button>
                 }
             />
 
@@ -1773,6 +1872,31 @@ export function AttendanceView() {
                             </Button>
                         </>
                     )
+                }
+            />
+
+            <ConfirmDialog
+                open={Boolean(shortHoursAbsentConfirm)}
+                onClose={() => setShortHoursAbsentConfirm(null)}
+                title="Confirm Status Change to Absent"
+                content={
+                    shortHoursAbsentConfirm
+                        ? `Working hours (${shortHoursAbsentConfirm.workingHours}) are below the shift minimum (${shortHoursAbsentConfirm.minHours} hrs). Do you want to change the status to Absent and save, or continue editing punches?`
+                        : ''
+                }
+                action={
+                    <Button
+                        onClick={() => {
+                            setShortHoursAbsentConfirm(null);
+                            setFormData((prev: Record<string, any>) => ({ ...prev, status: 'Absent' }));
+                            handleCreate('Absent');
+                        }}
+                        color="error"
+                        variant="contained"
+                        sx={{ borderRadius: 1.5 }}
+                    >
+                        Change to Absent & Save
+                    </Button>
                 }
             />
 
