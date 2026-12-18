@@ -842,6 +842,8 @@ export interface LeaveType {
     leave_type_name: string;
     is_paid?: number;
     is_permission?: number;
+    excess_permission_action?: 'None' | 'Hours Deduction';
+    permission_deduction_component?: string;
     max_leaves?: number;
     status?: 'Active' | 'Inactive';
     carry_forward?: number;
