@@ -25,6 +25,8 @@ export function LeaveTypeDetailsDialog({ open, onClose, row }: Props) {
     leave_type_name,
     is_paid,
     is_permission,
+    excess_permission_action,
+    permission_deduction_component,
     max_leaves,
     status,
     carry_forward,
@@ -103,6 +105,22 @@ export function LeaveTypeDetailsDialog({ open, onClose, row }: Props) {
                   >
                       <DetailItem label="Is Paid" value={is_paid ? 'Yes' : 'No'} icon={<FaMoneyBill size={18} />} />
                       <DetailItem label="Is Permission" value={is_permission ? 'Yes' : 'No'} icon={<Iconify icon={"solar:clock-circle-bold" as any} width={18} />} />
+                      {!!is_permission && !!is_paid && (
+                          <>
+                              <DetailItem
+                                  label="Excess Permission Action"
+                                  value={excess_permission_action || 'Hours Deduction'}
+                                  icon={<Iconify icon={"solar:settings-bold" as any} width={18} />}
+                              />
+                              {(excess_permission_action || 'Hours Deduction') === 'Hours Deduction' && (
+                                  <DetailItem
+                                      label="Permission Deduction Component"
+                                      value={permission_deduction_component || 'Permission Deduction (Default)'}
+                                      icon={<Iconify icon={"solar:tag-bold" as any} width={18} />}
+                                  />
+                              )}
+                          </>
+                      )}
                       <DetailItem label="Max Leaves" value={max_leaves ?? '-'} icon={<FaSortNumericUp size={18} />} />
                       <DetailItem label="Carry Forward" value={carry_forward ? 'Yes' : 'No'} icon={<FaArrowRight size={18} />} />
                       <DetailItem label="Reset Frequency" value={reset_frequency || '-'} icon={<FaSyncAlt size={18} />} />

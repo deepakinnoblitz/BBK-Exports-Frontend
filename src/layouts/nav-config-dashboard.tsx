@@ -206,6 +206,7 @@ export const hrNavData = [
     icon: <CgNotes size={20} />,
     children: [
       { title: 'Attendance Report', path: '/reports/attendance' },
+      { title: 'Overtime Report', path: '/reports/overtime' },
       { title: 'Canteen Report', path: '/reports/canteen' },
       { title: 'Shift Report', path: '/reports/shift' },
       { title: 'Line Report', path: '/reports/line' },
@@ -244,7 +245,6 @@ export const hrNavData = [
       { title: 'Asset Category', path: '/asset-category' },
       { title: 'Criteria Category', path: '/performance-criteria-category' },
       { title: 'Blood Group', path: '/blood-group' },
-      { title: 'Qualification', path: '/qualification' },
       { title: 'Salary Component', path: '/salary-structure-component' },
       { title: 'Leave Type', path: '/leave-type' },
       { title: 'HR Document Category', path: '/hr-document-category' },
