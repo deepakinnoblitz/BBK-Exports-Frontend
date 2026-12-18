@@ -154,6 +154,38 @@ export async function fetchTodayActivities(): Promise<TodayActivities> {
         };
     }
 }
+export interface FactoryManpowerClassification {
+    label: string;
+    total: number;
+    present: number;
+    absent: number;
+}
+
+export interface FactoryManpowerLineItem {
+    line: string;
+    total: number;
+    present: number;
+    absent: number;
+}
+
+export interface FactoryManpowerData {
+    filter_start_date?: string;
+    filter_end_date?: string;
+    total_manpower: number;
+    assigned_manpower?: number;
+    overall_present: number;
+    overall_absent: number;
+    classifications: FactoryManpowerClassification[];
+    other: {
+        total: number;
+        present: number;
+        absent: number;
+    };
+    line_wise?: FactoryManpowerLineItem[];
+    lines?: string[];
+    employee_types?: string[];
+}
+
 export interface HRDashboardData {
     announcements: Array<{ title: string; message: string; posting_date: string }>;
     total_employees: number;
@@ -164,6 +196,7 @@ export interface HRDashboardData {
     today_absent?: number;
     today_missing?: number;
     missing_attendance: number;
+    factory_manpower?: FactoryManpowerData;
     weekly_present_absent?: Array<{ date: string; day: string; present: number; half_day?: number; absent: number; missing?: number }>;
     todays_leaves: Array<{ employee_name: string; employee: string }>;
     todays_birthdays: Array<{ employee_name: string; employee: string }>;
@@ -332,6 +365,44 @@ export async function fetchHRDashboardData(startDate?: string, endDate?: string)
     if (!res.ok) {
         const error = await res.json();
         throw new Error(handleFrappeError(error, 'Failed to fetch HR dashboard data'));
+    }
+
+    const data = await res.json();
+    return data.message;
+}
+
+export async function fetchFactoryManpowerDetails(filters?: {
+    start_date?: string;
+    end_date?: string;
+    line?: string[] | string;
+    skill?: string[] | string;
+    employee_type?: string[] | string;
+}): Promise<FactoryManpowerData> {
+    const params = new URLSearchParams();
+    if (filters?.start_date) params.append('start_date', filters.start_date);
+    if (filters?.end_date) params.append('end_date', filters.end_date);
+    if (Array.isArray(filters?.line)) {
+        if (filters.line.length > 0) params.append('line', JSON.stringify(filters.line));
+    } else if (filters?.line) {
+        params.append('line', filters.line);
+    }
+    if (Array.isArray(filters?.skill)) {
+        if (filters.skill.length > 0) params.append('skill', JSON.stringify(filters.skill));
+    } else if (filters?.skill) {
+        params.append('skill', filters.skill);
+    }
+    if (Array.isArray(filters?.employee_type)) {
+        if (filters.employee_type.length > 0) params.append('employee_type', JSON.stringify(filters.employee_type));
+    } else if (filters?.employee_type) {
+        params.append('employee_type', filters.employee_type);
+    }
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+
+    const res = await frappeRequest(`/api/method/company.company.frontend_api.get_factory_manpower_details${queryString}`);
+
+    if (!res.ok) {
+        const error = await res.json();
+        throw new Error(handleFrappeError(error, 'Failed to fetch factory manpower details'));
     }
 
     const data = await res.json();

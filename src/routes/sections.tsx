@@ -150,6 +150,7 @@ export const InvoiceCollectionReportPage = lazy(() => import('src/pages/reports/
 export const PurchaseCollectionReportPage = lazy(() => import('src/pages/reports/purchase-settlement-report'));
 export const TimesheetReportPage = lazy(() => import('src/pages/reports/timesheet'));
 export const AttendanceReportPage = lazy(() => import('src/pages/reports/attendance'));
+export const OvertimeReportPage = lazy(() => import('src/pages/reports/overtime'));
 export const CanteenReportPage = lazy(() => import('src/pages/reports/canteen'));
 export const ShiftReportPage = lazy(() => import('src/pages/reports/shift'));
 export const LineReportPage = lazy(() => import('src/pages/reports/line'));
@@ -233,7 +234,6 @@ export const SalaryStructureComponentPage = lazy(() => import('src/pages/salary-
 export const LeaveTypePage = lazy(() => import('src/pages/leave-type'));
 export const HRDocumentCategoryPage = lazy(() => import('src/pages/hr-document-category'));
 export const BloodGroupPage = lazy(() => import('src/pages/blood-group'));
-export const QualificationPage = lazy(() => import('src/pages/qualification'));
 export const LineOrderPage = lazy(() => import('src/pages/line-order'));
 export const LineStatusPage = lazy(() => import('src/pages/line-status'));
 export const LineRosterPage = lazy(() => import('src/pages/line-roster'));
@@ -524,7 +524,6 @@ export const routesSection: RouteObject[] = [
       { path: 'salary-structure-component', element: <RolePermissionGuard actionKey="master_salary_component"><SalaryStructureComponentPage /></RolePermissionGuard> },
       { path: 'leave-type', element: <RolePermissionGuard actionKey="master_leave_type"><LeaveTypePage /></RolePermissionGuard> },
       { path: 'blood-group', element: <RolePermissionGuard actionKey="master_blood_group"><BloodGroupPage /></RolePermissionGuard> },
-      { path: 'qualification', element: <RolePermissionGuard actionKey="master_blood_group"><QualificationPage /></RolePermissionGuard> },
       { path: 'line-order', element: <RolePermissionGuard actionKey="master_line_order"><LineOrderPage /></RolePermissionGuard> },
       { path: 'line-status', element: <RolePermissionGuard actionKey="master_line_order"><LineStatusPage /></RolePermissionGuard> },
       { path: 'line-roster', element: <RolePermissionGuard actionKey="line_roster"><LineRosterPage /></RolePermissionGuard> },
@@ -625,6 +624,7 @@ export const routesSection: RouteObject[] = [
           { path: 'purchase-settlement', element: <RolePermissionGuard actionKey="report_purchase_settlement"><PurchaseCollectionReportPage /></RolePermissionGuard> },
           { path: 'timesheet', element: <RolePermissionGuard actionKey="report_timesheet"><TimesheetReportPage /></RolePermissionGuard> },
           { path: 'attendance', element: <RolePermissionGuard actionKey="report_attendance"><AttendanceReportPage /></RolePermissionGuard> },
+          { path: 'overtime', element: <RolePermissionGuard actionKey="report_attendance"><OvertimeReportPage /></RolePermissionGuard> },
           { path: 'canteen', element: <RolePermissionGuard actionKey="report_canteen"><CanteenReportPage /></RolePermissionGuard> },
           { path: 'shift', element: <RolePermissionGuard actionKey="shift_roster"><ShiftReportPage /></RolePermissionGuard> },
           { path: 'line', element: <RolePermissionGuard actionKey="line_roster"><LineReportPage /></RolePermissionGuard> },

@@ -1,5 +1,6 @@
 import type { 
-    LeaveType
+    LeaveType,
+    SalaryStructureComponent
 } from 'src/api/masters';
 
 import { useState, useEffect } from 'react';
@@ -31,12 +32,15 @@ import {
     getLeaveType, 
     createLeaveType, 
     updateLeaveType, 
-    renameLeaveType
+    renameLeaveType,
+    fetchSalaryStructureComponents
 } from 'src/api/masters';
 
 import { Iconify } from 'src/components/iconify';
 
 import { CustomSwitch } from 'src/sections/email-settings/view/email-settings-view';
+
+import { SalaryStructureComponentDialog } from '../salary-structure-component/salary-structure-component-dialog';
 
 // ----------------------------------------------------------------------
 
@@ -80,6 +84,24 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
     const [leaveTypeName, setLeaveTypeName] = useState('');
     const [isPaid, setIsPaid] = useState(false);
     const [isPermission, setIsPermission] = useState(false);
+    const [excessPermissionAction, setExcessPermissionAction] = useState<'None' | 'Hours Deduction'>('Hours Deduction');
+    const [permissionDeductionComponent, setPermissionDeductionComponent] = useState<string>('');
+    const [deductionComponents, setDeductionComponents] = useState<SalaryStructureComponent[]>([]);
+    const [createComponentDialogOpen, setCreateComponentDialogOpen] = useState(false);
+    const [createComponentInitialName, setCreateComponentInitialName] = useState('');
+
+    const loadDeductionComponents = async () => {
+        try {
+            const res = await fetchSalaryStructureComponents({
+                page: 1,
+                page_size: 200,
+                filters: [['Salary Structure Component', 'type', '=', 'Deduction']],
+            });
+            setDeductionComponents(res?.data || []);
+        } catch {
+            setDeductionComponents([]);
+        }
+    };
     const [maxLeaves, setMaxLeaves] = useState<number | string>('');
     const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
     const [carryForward, setCarryForward] = useState(false);
@@ -117,6 +139,8 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
         setLeaveTypeName('');
         setIsPaid(false);
         setIsPermission(false);
+        setExcessPermissionAction('Hours Deduction');
+        setPermissionDeductionComponent('');
         setMaxLeaves('');
         setStatus('Active');
         setCarryForward(false);
@@ -166,6 +190,7 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
 
         if (open) {
             resetForm();
+            loadDeductionComponents();
             if (id) {
                 setFetching(true);
                 getLeaveType(id)
@@ -174,6 +199,8 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
                         setLeaveTypeName(data.leave_type_name || data.name || '');
                         setIsPaid(!!data.is_paid);
                         setIsPermission(!!data.is_permission);
+                        setExcessPermissionAction((data.excess_permission_action as any) || 'Hours Deduction');
+                        setPermissionDeductionComponent(data.permission_deduction_component || '');
                         setMaxLeaves(data.max_leaves ?? '');
                         setStatus(data.status || 'Active');
                         setCarryForward(!!data.carry_forward);
@@ -289,6 +316,11 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
                 leave_type_name: leaveTypeName,
                 is_paid: isPaid ? 1 : 0,
                 is_permission: isPermission ? 1 : 0,
+                excess_permission_action: isPermission && isPaid ? excessPermissionAction : 'Hours Deduction',
+                permission_deduction_component:
+                    isPermission && isPaid && excessPermissionAction === 'Hours Deduction'
+                        ? permissionDeductionComponent
+                        : '',
                 max_leaves:
                     typeof maxLeaves === "number"
                         ? maxLeaves
@@ -350,6 +382,7 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
     };
 
     return (
+        <>
         <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" PaperProps={{ sx: { borderRadius: 2, boxShadow: (themeVar) => themeVar.customShadows.z24, } }}>
             <DialogTitle sx={{ m: 0, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Typography variant="h6">{id ? 'Edit Leave Type' : 'New Leave Type'}</Typography>
@@ -458,6 +491,129 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
                         }}
                         />
                     </Stack>
+
+                    {isPermission && isPaid && (
+                        <Box
+                            sx={{
+                                px: 2,
+                                pt: 3,
+                                pb: 2,
+                                borderRadius: 1.5,
+                                border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
+                                bgcolor: (theme) => alpha(theme.palette.primary.main, 0.03),
+                                display: 'grid',
+                                gridTemplateColumns: { xs: '1fr', sm: excessPermissionAction === 'Hours Deduction' ? '1fr 1fr' : '1fr' },
+                                gap: 2,
+                            }}
+                        >
+                            <FormControl fullWidth disabled={loading}>
+                                <InputLabel id="excess-permission-action-label" shrink>Excess Permission Action</InputLabel>
+                                <Select
+                                    labelId="excess-permission-action-label"
+                                    value={excessPermissionAction}
+                                    onChange={(e) => setExcessPermissionAction(e.target.value as 'None' | 'Hours Deduction')}
+                                    label="Excess Permission Action"
+                                >
+                                    <MenuItem value="None">None</MenuItem>
+                                    <MenuItem value="Hours Deduction">Hours Deduction</MenuItem>
+                                </Select>
+                            </FormControl>
+
+                            {excessPermissionAction === 'Hours Deduction' && (
+                                <Autocomplete
+                                    options={deductionComponents.map((c) => c.component_name || c.name || '').filter(Boolean)}
+                                    value={
+                                        deductionComponents.find(
+                                            (c) => c.name === permissionDeductionComponent || c.component_name === permissionDeductionComponent
+                                        )?.component_name ||
+                                        permissionDeductionComponent ||
+                                        null
+                                    }
+                                    filterOptions={(options, params) => {
+                                        const inputVal = (params.inputValue || '').trim();
+                                        const filtered = options.filter((opt) =>
+                                            opt.toLowerCase().includes(inputVal.toLowerCase())
+                                        );
+                                        if (inputVal && !options.some((opt) => opt.toLowerCase() === inputVal.toLowerCase())) {
+                                            filtered.push(`__CREATE_NEW__:${inputVal}`);
+                                        } else {
+                                            filtered.push('__CREATE_NEW__:');
+                                        }
+                                        return filtered;
+                                    }}
+                                    getOptionLabel={(opt) => {
+                                        if (typeof opt === 'string' && opt.startsWith('__CREATE_NEW__:')) {
+                                            const val = opt.replace('__CREATE_NEW__:', '');
+                                            return val ? `+ Create Component "${val}"` : '+ Create New Component';
+                                        }
+                                        return opt || '';
+                                    }}
+                                    onChange={(_e, newVal) => {
+                                        if (typeof newVal === 'string' && newVal.startsWith('__CREATE_NEW__:')) {
+                                            const initialVal = newVal.replace('__CREATE_NEW__:', '');
+                                            setCreateComponentInitialName(initialVal);
+                                            setCreateComponentDialogOpen(true);
+                                            return;
+                                        }
+                                        const matched = deductionComponents.find(
+                                            (c) => c.component_name === newVal || c.name === newVal
+                                        );
+                                        setPermissionDeductionComponent(matched ? (matched.name || matched.component_name) : (newVal || ''));
+                                    }}
+                                    renderOption={(props, option) => {
+                                        const { key, ...otherProps } = props as any;
+                                        const isCreate = typeof option === 'string' && option.startsWith('__CREATE_NEW__:');
+                                        if (isCreate) {
+                                            const val = option.replace('__CREATE_NEW__:', '');
+                                            return (
+                                                <Box
+                                                    key={key || 'create-component-option'}
+                                                    component="li"
+                                                    {...otherProps}
+                                                    sx={{
+                                                        color: 'primary.main',
+                                                        fontWeight: 700,
+                                                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+                                                        borderTop: (theme) => `1px dashed ${alpha(theme.palette.primary.main, 0.3)}`,
+                                                        py: 1,
+                                                        px: 1.5,
+                                                        mt: 0.5,
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: 1,
+                                                        cursor: 'pointer',
+                                                        '&:hover': {
+                                                            bgcolor: (theme) => alpha(theme.palette.primary.main, 0.16),
+                                                        },
+                                                    }}
+                                                >
+                                                    <Iconify icon="solar:add-circle-bold" width={20} />
+                                                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                                                        {val ? `Create Component "${val}"` : 'Create New Component'}
+                                                    </Typography>
+                                                </Box>
+                                            );
+                                        }
+                                        return (
+                                            <Box key={key || option} component="li" {...otherProps} sx={{ typography: 'body2' }}>
+                                                {option}
+                                            </Box>
+                                        );
+                                    }}
+                                    disabled={loading}
+                                    renderInput={(params) => (
+                                        <TextField
+                                            {...params}
+                                            label="Permission Deduction Component"
+                                            placeholder="Select Deduction Component"
+                                            helperText="Defaults to 'Permission Deduction' if left blank"
+                                            InputLabelProps={{ shrink: true }}
+                                        />
+                                    )}
+                                />
+                            )}
+                        </Box>
+                    )}
 
                     {restrictDuringProbation && (
                     <TextField
@@ -853,5 +1009,19 @@ export function LeaveTypeDialog({ open, onClose, onSuccess, id }: Props) {
                 </Alert>
             </Snackbar>
         </Dialog>
+
+        <SalaryStructureComponentDialog
+            open={createComponentDialogOpen}
+            onClose={() => setCreateComponentDialogOpen(false)}
+            defaultType="Deduction"
+            defaultName={createComponentInitialName}
+            onSuccess={async (createdName) => {
+                await loadDeductionComponents();
+                if (createdName) {
+                    setPermissionDeductionComponent(createdName);
+                }
+            }}
+        />
+    </>
     );
 }

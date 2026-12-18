@@ -22,6 +22,7 @@ export async function runReport(reportName: string, filters: any = {}) {
     return data.message;
 }
 
+
 export async function getReportFilters(reportName: string) {
     const res = await frappeRequest(`/api/method/frappe.desk.query_report.get_script?report_name=${reportName}`);
 
@@ -33,6 +34,7 @@ export async function getReportFilters(reportName: string) {
     const data = await res.json();
     return data.message;
 }
+
 
 export async function getDailyAttendanceSummary(date: string, loadAll: boolean = false) {
     const headers = await getAuthHeaders();
@@ -54,6 +56,7 @@ export async function getDailyAttendanceSummary(date: string, loadAll: boolean =
     const data = await res.json();
     return data.message;
 }
+
 
 export async function getDailyAttendanceByDepartment(date: string, department: string) {
     const headers = await getAuthHeaders();
@@ -77,3 +80,102 @@ export async function getDailyAttendanceByDepartment(date: string, department: s
 }
 
 
+
+
+
+export interface OvertimeReportSummary {
+    total_employees_with_ot: number;
+    ot_records_count: number;
+    total_official_ot_minutes: number;
+    total_extra_ot_minutes: number;
+    total_official_ot_display: string;
+    total_extra_ot_display: string;
+}
+
+export interface OvertimeEmployeeSummaryRow {
+    employee: string;
+    employee_name: string;
+    employee_type: string;
+    department: string;
+    line_order: string;
+    ot_days: number;
+    official_ot_minutes: number;
+    extra_ot_minutes: number;
+    official_ot_display: string;
+    extra_ot_display: string;
+}
+
+export interface OvertimeDetailedLogRow {
+    name: string;
+    attendance_date: string;
+    employee: string;
+    employee_name: string;
+    employee_type: string;
+    department: string;
+    line_order: string;
+    shift: string;
+    in_time: string;
+    out_time: string;
+    working_hours_display: string;
+    official_overtime: string;
+    unofficial_overtime: string;
+    official_ot_minutes: number;
+    extra_ot_minutes: number;
+    status: string;
+}
+
+export interface OvertimeReportResponse {
+    from_date: string;
+    to_date: string;
+    summary: OvertimeReportSummary;
+    employee_summary: OvertimeEmployeeSummaryRow[];
+    detailed_logs: OvertimeDetailedLogRow[];
+}
+
+export async function fetchOvertimeReport(params?: {
+    from_date?: string;
+    to_date?: string;
+    employee?: string[];
+    employee_type?: string;
+    department?: string;
+    line_order?: string;
+    shift?: string;
+    min_ot?: string;
+    max_ot?: string;
+}): Promise<OvertimeReportResponse> {
+    const query = new URLSearchParams();
+    if (params?.from_date) query.append('from_date', params.from_date);
+    if (params?.to_date) query.append('to_date', params.to_date);
+    if (params?.employee && params.employee.length > 0) {
+        query.append('employee', JSON.stringify(params.employee));
+    }
+    if (params?.employee_type && params.employee_type !== 'all') {
+        query.append('employee_type', params.employee_type);
+    }
+    if (params?.department && params.department !== 'all') {
+        query.append('department', params.department);
+    }
+    if (params?.line_order && params.line_order !== 'all') {
+        query.append('line_order', params.line_order);
+    }
+    if (params?.shift && params.shift !== 'all') {
+        query.append('shift', params.shift);
+    }
+    if (params?.min_ot) {
+        query.append('min_ot', params.min_ot);
+    }
+    if (params?.max_ot) {
+        query.append('max_ot', params.max_ot);
+    }
+
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const res = await frappeRequest(`/api/method/company.company.frontend_api.get_overtime_report${qs}`);
+
+    if (!res.ok) {
+        const json = await res.json();
+        throw new Error(handleFrappeError(json, 'Failed to fetch overtime report'));
+    }
+
+    const data = await res.json();
+    return data.message;
+}
