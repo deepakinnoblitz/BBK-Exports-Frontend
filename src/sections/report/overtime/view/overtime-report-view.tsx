@@ -243,27 +243,33 @@ export function OvertimeReportView() {
     setPage(0);
   };
 
-  const sortedSummary = useMemo(() => {
-    const list = [...employeeSummary];
+  const sortedLogs = useMemo(() => {
+    const list = [...detailedLogs];
     if (sortBy === 'ot_desc') {
-      list.sort((a, b) => b.extra_ot_minutes + b.official_ot_minutes - (a.extra_ot_minutes + a.official_ot_minutes));
+      list.sort((a, b) => {
+        const diff = b.extra_ot_minutes + b.official_ot_minutes - (a.extra_ot_minutes + a.official_ot_minutes);
+        return diff !== 0 ? diff : b.attendance_date.localeCompare(a.attendance_date);
+      });
     } else if (sortBy === 'ot_asc') {
-      list.sort((a, b) => a.extra_ot_minutes + a.official_ot_minutes - (b.extra_ot_minutes + b.official_ot_minutes));
+      list.sort((a, b) => {
+        const diff = a.extra_ot_minutes + a.official_ot_minutes - (b.extra_ot_minutes + b.official_ot_minutes);
+        return diff !== 0 ? diff : b.attendance_date.localeCompare(a.attendance_date);
+      });
     } else if (sortBy === 'name_asc') {
-      list.sort((a, b) => a.employee_name.localeCompare(b.employee_name));
+      list.sort((a, b) => a.employee_name.localeCompare(b.employee_name) || b.attendance_date.localeCompare(a.attendance_date));
     } else if (sortBy === 'name_desc') {
-      list.sort((a, b) => b.employee_name.localeCompare(a.employee_name));
+      list.sort((a, b) => b.employee_name.localeCompare(a.employee_name) || b.attendance_date.localeCompare(a.attendance_date));
     }
     return list;
-  }, [employeeSummary, sortBy]);
+  }, [detailedLogs, sortBy]);
 
   const paginatedRows = useMemo(
-    () => sortedSummary.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-    [sortedSummary, page, rowsPerPage]
+    () => sortedLogs.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
+    [sortedLogs, page, rowsPerPage]
   );
 
   const handleExportExcel = async () => {
-    if (sortedSummary.length === 0) return;
+    if (sortedLogs.length === 0) return;
     setExportingExcel(true);
     try {
       const workbook = new ExcelJS.Workbook();
@@ -272,13 +278,19 @@ export function OvertimeReportView() {
 
       const headers = [
         'S.No',
+        'Date',
         'Employee ID',
         'Employee Name',
         'Employee Type',
         'Department',
         'Line',
+        'Shift',
+        'In Time',
+        'Out Time',
+        'Working Hours',
         'Official OT (hrs)',
         ...(isSystemManager ? ['Extra OT (hrs)'] : []),
+        'Status',
       ];
       const headerRow = sheet.addRow(headers);
       headerRow.height = 28;
@@ -294,17 +306,23 @@ export function OvertimeReportView() {
         };
       });
 
-      const centeredCols = new Set([1, 2, 7, 8]);
-      sortedSummary.forEach((r, idx) => {
+      const centeredCols = new Set([1, 2, 3, 9, 10, 11, 12, ...(isSystemManager ? [13, 14] : [13])]);
+      sortedLogs.forEach((r, idx) => {
         const row = sheet.addRow([
           idx + 1,
+          r.attendance_date ? dayjs(r.attendance_date).format('DD-MM-YYYY') : '-',
           r.employee,
           r.employee_name,
           r.employee_type || '-',
           r.department || '-',
           r.line_order || '-',
-          r.official_ot_display,
-          ...(isSystemManager ? [r.extra_ot_display] : []),
+          r.shift || '-',
+          r.in_time || '-',
+          r.out_time || '-',
+          r.working_hours_display || '0:00',
+          r.official_overtime,
+          ...(isSystemManager ? [r.unofficial_overtime] : []),
+          r.status || '-',
         ]);
         row.height = 21;
         row.eachCell((cell, colNumber) => {
@@ -324,7 +342,7 @@ export function OvertimeReportView() {
         });
       });
 
-      const colWidths = [8, 16, 26, 18, 20, 14, 18, ...(isSystemManager ? [16] : [])];
+      const colWidths = [8, 14, 16, 26, 16, 18, 12, 18, 12, 12, 15, 16, ...(isSystemManager ? [16] : []), 12];
       colWidths.forEach((w, i) => {
         sheet.getColumn(i + 1).width = w;
       });
@@ -341,7 +359,7 @@ export function OvertimeReportView() {
   };
 
   const handleExportPdf = async () => {
-    if (sortedSummary.length === 0) return;
+    if (sortedLogs.length === 0) return;
     setExportingPdf(true);
     try {
       const doc = new jsPDF({ orientation: 'landscape' });
@@ -358,23 +376,29 @@ export function OvertimeReportView() {
         startY: 28,
         head: [[
           'S.No',
+          'Date',
           'Employee ID',
           'Employee Name',
-          'Type',
-          'Department',
-          'Line',
+          'Shift',
+          'In Time',
+          'Out Time',
+          'Work Hrs',
           'Official OT',
           ...(isSystemManager ? ['Extra OT'] : []),
+          'Status',
         ]],
-        body: sortedSummary.map((r, idx) => [
+        body: sortedLogs.map((r, idx) => [
           idx + 1,
+          r.attendance_date ? dayjs(r.attendance_date).format('DD-MM-YYYY') : '-',
           r.employee,
           r.employee_name,
-          r.employee_type || '-',
-          r.department || '-',
-          r.line_order || '-',
-          r.official_ot_display,
-          ...(isSystemManager ? [r.extra_ot_display] : []),
+          r.shift || '-',
+          r.in_time || '-',
+          r.out_time || '-',
+          r.working_hours_display || '0:00',
+          r.official_overtime,
+          ...(isSystemManager ? [r.unofficial_overtime] : []),
+          r.status || '-',
         ]),
         styles: { fontSize: 8 },
       });
@@ -528,7 +552,7 @@ export function OvertimeReportView() {
                     )
                   }
                   onClick={handleExportExcel}
-                  disabled={sortedSummary.length === 0 || exportingExcel}
+                  disabled={sortedLogs.length === 0 || exportingExcel}
                   sx={{
                     background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                     color: '#fff',
@@ -565,7 +589,7 @@ export function OvertimeReportView() {
                     )
                   }
                   onClick={handleExportPdf}
-                  disabled={sortedSummary.length === 0 || exportingPdf}
+                  disabled={sortedLogs.length === 0 || exportingPdf}
                   sx={{
                     background: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)',
                     color: '#fff',
@@ -937,27 +961,33 @@ export function OvertimeReportView() {
                 <TableHead>
                   <TableRow sx={{ bgcolor: '#f4f6f8' }}>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>S.No</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Date</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee Type</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Department</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Line</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Shift</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>In Time</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Out Time</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Working Hours</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary' }}>Official OT</TableCell>
                     {isSystemManager && (
                       <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary' }}>Extra OT</TableCell>
                     )}
+                    <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary' }}>Status</TableCell>
                     <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary' }}>Action</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={isSystemManager ? 8 : 7} align="center" sx={{ py: 10 }}>
+                      <TableCell colSpan={isSystemManager ? 14 : 13} align="center" sx={{ py: 10 }}>
                         <CircularProgress sx={{ color: '#059669' }} />
                       </TableCell>
                     </TableRow>
                   ) : paginatedRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={isSystemManager ? 8 : 7} align="center" sx={{ py: 8 }}>
+                      <TableCell colSpan={isSystemManager ? 14 : 13} align="center" sx={{ py: 8 }}>
                         <Typography variant="body2" color="text.secondary">
                           No overtime records found for the selected filters.
                         </Typography>
@@ -965,8 +995,11 @@ export function OvertimeReportView() {
                     </TableRow>
                   ) : (
                     paginatedRows.map((row, idx) => (
-                      <TableRow key={row.employee} hover>
+                      <TableRow key={row.name} hover>
                         <TableCell>{page * rowsPerPage + idx + 1}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {row.attendance_date ? dayjs(row.attendance_date).format('DD-MM-YYYY') : '-'}
+                        </TableCell>
                         <TableCell>
                           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                             {row.employee_name}
@@ -978,29 +1011,42 @@ export function OvertimeReportView() {
                         <TableCell>{row.employee_type || '-'}</TableCell>
                         <TableCell>{row.department || '-'}</TableCell>
                         <TableCell>{row.line_order || '-'}</TableCell>
+                        <TableCell>{row.shift || '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.in_time || '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.out_time || '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.working_hours_display || '0:00'} hrs</TableCell>
                         <TableCell align="right">
                           <Label color="secondary" variant="soft">
-                            {row.official_ot_display} hrs
+                            {row.official_overtime} hrs
                           </Label>
                         </TableCell>
                         {isSystemManager && (
                           <TableCell align="right">
                             <Label color="warning" variant="soft">
-                              {row.extra_ot_display} hrs
+                              {row.unofficial_overtime} hrs
                             </Label>
                           </TableCell>
                         )}
+                        <TableCell align="center">
+                          <Label
+                            color={
+                              row.status === 'Present'
+                                ? 'success'
+                                : row.status === 'Half Day'
+                                ? 'warning'
+                                : 'error'
+                            }
+                            variant="soft"
+                          >
+                            {row.status || '-'}
+                          </Label>
+                        </TableCell>
                         <TableCell align="center">
                           <Tooltip title="View Attendance Details">
                             <IconButton
                               size="small"
                               color="primary"
-                              onClick={() => {
-                                const empLogs = detailedLogs.filter((l) => l.employee === row.employee);
-                                if (empLogs.length > 0) {
-                                  setSelectedAttendanceId(empLogs[0].name);
-                                }
-                              }}
+                              onClick={() => setSelectedAttendanceId(row.name)}
                             >
                               <Iconify icon={'solar:eye-bold' as any} />
                             </IconButton>
@@ -1016,7 +1062,7 @@ export function OvertimeReportView() {
 
           <TablePagination
             component="div"
-            count={sortedSummary.length}
+            count={sortedLogs.length}
             page={page}
             onPageChange={(_, newPage) => setPage(newPage)}
             rowsPerPage={rowsPerPage}
