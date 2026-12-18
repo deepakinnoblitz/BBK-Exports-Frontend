@@ -140,7 +140,8 @@ export async function fetchOvertimeReport(params?: {
     department?: string;
     line_order?: string;
     shift?: string;
-    ot_type?: string;
+    min_ot?: string;
+    max_ot?: string;
 }): Promise<OvertimeReportResponse> {
     const query = new URLSearchParams();
     if (params?.from_date) query.append('from_date', params.from_date);
@@ -160,8 +161,11 @@ export async function fetchOvertimeReport(params?: {
     if (params?.shift && params.shift !== 'all') {
         query.append('shift', params.shift);
     }
-    if (params?.ot_type) {
-        query.append('ot_type', params.ot_type);
+    if (params?.min_ot) {
+        query.append('min_ot', params.min_ot);
+    }
+    if (params?.max_ot) {
+        query.append('max_ot', params.max_ot);
     }
 
     const qs = query.toString() ? `?${query.toString()}` : '';

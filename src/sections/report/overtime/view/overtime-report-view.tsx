@@ -20,6 +20,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import Divider from '@mui/material/Divider';
+import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
@@ -35,6 +36,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import CircularProgress from '@mui/material/CircularProgress';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -55,6 +57,20 @@ import { AttendanceDetailsDialog } from '../../attendance/attendance-details-dia
 
 // ----------------------------------------------------------------------
 
+const parseHHMMToDayjs = (val?: string | null): dayjs.Dayjs | null => {
+  if (!val) return null;
+  const parts = val.split(':');
+  const h = parseInt(parts[0] || '0', 10);
+  const m = parseInt(parts[1] || '0', 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return dayjs().hour(h).minute(m).second(0);
+};
+
+const formatDayjsToHHMM = (d: dayjs.Dayjs | null): string => {
+  if (!d || !d.isValid()) return '';
+  return `${d.hour().toString().padStart(2, '0')}:${d.minute().toString().padStart(2, '0')}`;
+};
+
 const DEFAULT_SUMMARY: OvertimeReportSummary = {
   total_employees_with_ot: 0,
   ot_records_count: 0,
@@ -69,7 +85,7 @@ export function OvertimeReportView() {
   const { user } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
 
-  const isSystemManager = user?.roles?.includes('System Manager') ?? false;
+  const isSystemManager = Boolean(user?.roles?.includes('System Manager'));
   const actionPerms =
     user?.permissions?.actions?.my_attendance_report ||
     user?.permissions?.actions?.attendance_report ||
@@ -86,10 +102,14 @@ export function OvertimeReportView() {
   const [detailedLogs, setDetailedLogs] = useState<OvertimeDetailedLogRow[]>([]);
   const [selectedAttendanceId, setSelectedAttendanceId] = useState<string | null>(null);
 
-  // Filters (default This Month)
-  const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(() => dayjs().startOf('month'));
-  const [toDate, setToDate] = useState<dayjs.Dayjs | null>(() => dayjs());
-  const [otType, setOtType] = useState<string>('all');
+  // Filters (default Yesterday)
+  const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(() => dayjs().subtract(1, 'day'));
+  const [toDate, setToDate] = useState<dayjs.Dayjs | null>(() => dayjs().subtract(1, 'day'));
+  const [minOt, setMinOt] = useState<string>('');
+  const [maxOt, setMaxOt] = useState<string>('');
+  const [otAnchorEl, setOtAnchorEl] = useState<HTMLElement | null>(null);
+  const [draftMinOt, setDraftMinOt] = useState<dayjs.Dayjs | null>(null);
+  const [draftMaxOt, setDraftMaxOt] = useState<dayjs.Dayjs | null>(null);
   const [sortBy, setSortBy] = useState<string>('ot_desc');
   const [employee, setEmployee] = useState<string[]>([]);
   const [employeeType, setEmployeeType] = useState<string | null>(null);
@@ -143,7 +163,8 @@ export function OvertimeReportView() {
         department: department || 'all',
         line_order: lineOrder || 'all',
         shift: shift || 'all',
-        ot_type: otType,
+        min_ot: minOt.trim() || undefined,
+        max_ot: maxOt.trim() || undefined,
       });
       setSummary(res?.summary || DEFAULT_SUMMARY);
       setEmployeeSummary(res?.employee_summary || []);
@@ -155,7 +176,7 @@ export function OvertimeReportView() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, employee, employeeType, department, lineOrder, shift, otType, enqueueSnackbar]);
+  }, [fromDate, toDate, employee, employeeType, department, lineOrder, shift, minOt, maxOt, enqueueSnackbar]);
 
   useEffect(() => {
     fetchReport();
@@ -208,9 +229,11 @@ export function OvertimeReportView() {
   );
 
   const handleReset = () => {
-    setFromDate(dayjs().startOf('month'));
-    setToDate(dayjs());
-    setOtType('all');
+    const yesterday = dayjs().subtract(1, 'day');
+    setFromDate(yesterday);
+    setToDate(yesterday);
+    setMinOt('');
+    setMaxOt('');
     setSortBy('ot_desc');
     setEmployee([]);
     setEmployeeType(null);
@@ -245,6 +268,7 @@ export function OvertimeReportView() {
     try {
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Overtime Report');
+      sheet.views = [{ state: 'frozen', ySplit: 1 }];
 
       const headers = [
         'S.No',
@@ -256,9 +280,23 @@ export function OvertimeReportView() {
         'Official OT (hrs)',
         ...(isSystemManager ? ['Extra OT (hrs)'] : []),
       ];
-      sheet.addRow(headers);
+      const headerRow = sheet.addRow(headers);
+      headerRow.height = 28;
+      headerRow.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0ea5e9' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FF000000' } },
+          left: { style: 'thin', color: { argb: 'FF000000' } },
+          bottom: { style: 'thin', color: { argb: 'FF000000' } },
+          right: { style: 'thin', color: { argb: 'FF000000' } },
+        };
+      });
+
+      const centeredCols = new Set([1, 2, 7, 8]);
       sortedSummary.forEach((r, idx) => {
-        sheet.addRow([
+        const row = sheet.addRow([
           idx + 1,
           r.employee,
           r.employee_name,
@@ -268,9 +306,29 @@ export function OvertimeReportView() {
           r.official_ot_display,
           ...(isSystemManager ? [r.extra_ot_display] : []),
         ]);
+        row.height = 21;
+        row.eachCell((cell, colNumber) => {
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: centeredCols.has(colNumber) ? 'center' : 'left',
+          };
+          if (idx % 2 === 1) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+          }
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF000000' } },
+            left: { style: 'thin', color: { argb: 'FF000000' } },
+            bottom: { style: 'thin', color: { argb: 'FF000000' } },
+            right: { style: 'thin', color: { argb: 'FF000000' } },
+          };
+        });
       });
 
-      sheet.getRow(1).font = { bold: true };
+      const colWidths = [8, 16, 26, 18, 20, 14, 18, ...(isSystemManager ? [16] : [])];
+      colWidths.forEach((w, i) => {
+        sheet.getColumn(i + 1).width = w;
+      });
+
       const buffer = await workbook.xlsx.writeBuffer();
       saveAs(new Blob([buffer]), `Overtime_Report_${dayjs().format('YYYYMMDD')}.xlsx`);
       enqueueSnackbar('Excel exported successfully', { variant: 'success' });
@@ -548,7 +606,7 @@ export function OvertimeReportView() {
               gridTemplateColumns: {
                 xs: 'repeat(1, 1fr)',
                 sm: 'repeat(2, 1fr)',
-                md: '170px 170px 160px 180px 1fr',
+                md: '165px 165px 200px 180px 1fr',
               },
               alignItems: 'center',
             }}
@@ -590,17 +648,155 @@ export function OvertimeReportView() {
               />
             </LocalizationProvider>
 
-            <FormControl
-              size="small"
-              fullWidth
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-            >
-              <Select value={otType} onChange={(e) => setOtType(e.target.value)} displayEmpty>
-                <MenuItem value="all">All Overtime</MenuItem>
-                <MenuItem value="official">Official OT Only</MenuItem>
-                {isSystemManager && <MenuItem value="extra">Extra OT Only</MenuItem>}
-              </Select>
-            </FormControl>
+            <Box>
+              <Button
+                fullWidth
+                variant="outlined"
+                onClick={(e) => {
+                  setDraftMinOt(parseHHMMToDayjs(minOt));
+                  setDraftMaxOt(parseHHMMToDayjs(maxOt));
+                  setOtAnchorEl(e.currentTarget);
+                }}
+                startIcon={<Iconify icon={'solar:clock-circle-linear' as any} width={18} />}
+                endIcon={
+                  minOt || maxOt ? (
+                    <Box
+                      component="span"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMinOt('');
+                        setMaxOt('');
+                      }}
+                      sx={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', color: 'text.secondary' }}
+                    >
+                      <Iconify icon={'mingcute:close-line' as any} width={16} />
+                    </Box>
+                  ) : (
+                    <Iconify icon={'eva:arrow-ios-downward-fill' as any} width={16} />
+                  )
+                }
+                sx={{
+                  height: 40,
+                  justifyContent: 'space-between',
+                  bgcolor: 'background.paper',
+                  borderRadius: 1.5,
+                  borderColor: minOt || maxOt ? 'primary.main' : alpha(theme.palette.grey[500], 0.32),
+                  color: minOt || maxOt ? 'primary.main' : 'text.primary',
+                  fontWeight: minOt || maxOt ? 700 : 500,
+                  px: 1.5,
+                }}
+              >
+                <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {minOt && maxOt
+                    ? `OT: ${minOt} – ${maxOt}`
+                    : minOt
+                      ? `OT ≥ ${minOt}`
+                      : maxOt
+                        ? `OT ≤ ${maxOt}`
+                        : 'OT Time: All'}
+                </Box>
+              </Button>
+
+              <Popover
+                open={Boolean(otAnchorEl)}
+                anchorEl={otAnchorEl}
+                onClose={() => setOtAnchorEl(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+                slotProps={{ paper: { sx: { p: 2, width: 320, borderRadius: 2, mt: 0.75 } } }}
+              >
+                <Stack spacing={2}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    Filter by Overtime Duration (HH:mm)
+                  </Typography>
+
+                  <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                    {[
+                      { label: '< 0:30', min: '00:00', max: '00:30' },
+                      { label: '0:30 – 1:00', min: '00:30', max: '01:00' },
+                      { label: '1:00 – 2:00', min: '01:00', max: '02:00' },
+                      { label: '2:00+', min: '02:00', max: '' },
+                    ].map((preset) => (
+                      <Chip
+                        key={preset.label}
+                        label={preset.label}
+                        size="small"
+                        clickable
+                        onClick={() => {
+                          setDraftMinOt(parseHHMMToDayjs(preset.min));
+                          setDraftMaxOt(parseHHMMToDayjs(preset.max));
+                        }}
+                        variant="outlined"
+                      />
+                    ))}
+                  </Stack>
+
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <Stack direction="row" spacing={1.5}>
+                      <TimePicker
+                        label="OT From"
+                        ampm={false}
+                        format="HH:mm"
+                        views={['hours', 'minutes']}
+                        value={draftMinOt}
+                        onChange={(val) => setDraftMinOt(val)}
+                        slotProps={{ textField: { size: 'small', fullWidth: true } }}
+                      />
+                      <TimePicker
+                        label="OT To"
+                        ampm={false}
+                        format="HH:mm"
+                        views={['hours', 'minutes']}
+                        value={draftMaxOt}
+                        onChange={(val) => {
+                          setDraftMaxOt(val);
+                          if (val && !draftMinOt) {
+                            setDraftMinOt(parseHHMMToDayjs('00:00'));
+                          }
+                        }}
+                        slotProps={{ textField: { size: 'small', fullWidth: true } }}
+                      />
+                    </Stack>
+                  </LocalizationProvider>
+
+                  <Stack direction="row" justifyContent="space-between" spacing={1}>
+                    <Button
+                      size="small"
+                      color="inherit"
+                      onClick={() => {
+                        setDraftMinOt(null);
+                        setDraftMaxOt(null);
+                        setMinOt('');
+                        setMaxOt('');
+                        setOtAnchorEl(null);
+                      }}
+                    >
+                      Clear
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="contained"
+                      onClick={() => {
+                        let start = draftMinOt;
+                        let end = draftMaxOt;
+                        if (start && end && start.isValid() && end.isValid()) {
+                          const sMins = start.hour() * 60 + start.minute();
+                          const eMins = end.hour() * 60 + end.minute();
+                          if (eMins < sMins) {
+                            [start, end] = [end, start];
+                          }
+                        }
+                        setMinOt(formatDayjsToHHMM(start));
+                        setMaxOt(formatDayjsToHHMM(end));
+                        setOtAnchorEl(null);
+                      }}
+                    >
+                      Apply
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Popover>
+            </Box>
 
             <FormControl
               size="small"
