@@ -82,7 +82,6 @@ import { ShiftDialog } from '../../master/shift/shift-dialog';
 import { SkillDialog } from '../../master/skill/skill-dialog';
 import { EmployeeImportDialog } from '../employee-import-dialog';
 import EmployeeTableFiltersDrawer from '../employee-table-filters-drawer';
-import { QualificationCreateDialog } from '../qualification-create-dialog';
 import { LineOrderDialog } from '../../master/line-order/line-order-dialog';
 import { DepartmentDialog } from '../../master/department/department-dialog';
 import { LineStatusDialog } from '../../master/line-status/line-status-dialog';
@@ -312,10 +311,6 @@ export function EmployeeView() {
     // Blood Group Create Dialog State
     const [openBloodGroupCreate, setOpenBloodGroupCreate] = useState(false);
     const [bloodGroupSearch, setBloodGroupSearch] = useState('');
-
-    // Qualification Create Dialog State
-    const [openQualificationCreate, setOpenQualificationCreate] = useState(false);
-    const [qualificationSearch, setQualificationSearch] = useState('');
 
     // Designation Create Dialog State
     const [openDesignationCreate, setOpenDesignationCreate] = useState(false);
@@ -637,13 +632,6 @@ export function EmployeeView() {
             getDoctypeList('Blood Group', ['name', 'blood_group'])
                 .then((options) => {
                     setFieldOptions(prev => ({ ...prev, 'blood_group': options }));
-                })
-                .catch(console.error);
-
-            // Explicitly fetch options for qualification
-            getDoctypeList('Qualification', ['name', 'qualification'])
-                .then((options) => {
-                    setFieldOptions(prev => ({ ...prev, 'qualification': options }));
                 })
                 .catch(console.error);
 
@@ -2902,101 +2890,6 @@ export function EmployeeView() {
             );
         }
 
-        if (fieldname === 'qualification') {
-            return (
-                <Autocomplete
-                    fullWidth
-                    options={options}
-                    value={formData[fieldname] || null}
-                    onChange={(event, newValue: any) => {
-                        if (!newValue) {
-                            handleInputChange(fieldname, '');
-                            return;
-                        }
-                        if (newValue?.isNew || newValue === 'Create Qualification' || newValue?.name === 'Create Qualification' || newValue?.qualification === 'Create Qualification') {
-                            setOpenQualificationCreate(true);
-                            setQualificationSearch(newValue?.inputValue || '');
-                        } else {
-                            const value = typeof newValue === 'object' && newValue ? (newValue.qualification || newValue.name) : newValue;
-                            handleInputChange(fieldname, value || '');
-                        }
-                    }}
-                    filterOptions={(currentOptions, params) => {
-                        const filtered = filter(currentOptions, params);
-                        const { inputValue } = params;
-                        const hasCreateOption = filtered.some((option: any) =>
-                            (typeof option === 'string' ? option : (option.qualification || option.name)) === 'Create Qualification' || option.isNew
-                        );
-                        if (!hasCreateOption) {
-                            filtered.push({
-                                inputValue: inputValue || '',
-                                name: 'Create Qualification',
-                                qualification: 'Create Qualification',
-                                isNew: true,
-                            });
-                        }
-                        return filtered;
-                    }}
-                    renderOption={(props, option: any) => (
-                        <Box component="li" {...props} sx={{
-                            typography: 'body2',
-                            ...(option.isNew && {
-                                color: 'primary.main',
-                                fontWeight: 600,
-                                bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                                borderTop: (theme) => `1px solid ${theme.palette.divider}`,
-                                mt: 0.5,
-                                py: 3, minHeight: '56px',
-                                '&:hover': {
-                                    bgcolor: (theme) => alpha(theme.palette.primary.main, 0.16),
-                                }
-                            })
-                        }}>
-                            {option.isNew ? (
-                                <Stack direction="row" alignItems="center" spacing={1.5}>
-                                    <Iconify icon={"solar:add-circle-bold" as any} width={18} />
-                                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Create Qualification</Typography>
-                                </Stack>
-                            ) : (
-                                typeof option === 'string' ? option : (option.qualification || option.name)
-                            )}
-                        </Box>
-                    )}
-                    getOptionLabel={(option: any) => {
-                        if (typeof option === 'string') return option;
-                        if (option?.qualification) return option.qualification;
-                        if (option?.name) return option.name;
-                        return '';
-                    }}
-                    isOptionEqualToValue={(option: any, value: any) => {
-                        const optionValue = typeof option === 'string' ? option : (option.qualification || option.name);
-                        return optionValue === value || option?.name === value;
-                    }}
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            label={label}
-                            placeholder={`Select ${label}`}
-                            required={required}
-                            error={!!formErrors[fieldname]}
-                            helperText={formErrors[fieldname]}
-                            InputLabelProps={{ shrink: true }}
-                            sx={{
-                                '& .MuiFormLabel-asterisk': {
-                                    color: 'red',
-                                },
-                                ...extraProps.sx
-                            }}
-                        />
-                    )}
-                    freeSolo
-                    selectOnFocus
-                    clearOnBlur
-                    handleHomeEndKeys
-                />
-            );
-        }
-
         if (fieldname === 'designation') {
             return (
                 <Autocomplete
@@ -4420,7 +4313,7 @@ export function EmployeeView() {
                                             {renderField('blood_group', 'Blood Group', 'link', fieldOptions['blood_group'] || [])}
                                             {renderField('sex', 'Gender', 'select', ['Male', 'Female', 'Other'])}
                                             {renderField('marital_status', 'Marital Status', 'select', ['Single', 'Married', 'Other'])}
-                                            {renderField('qualification', 'Qualification', 'link', fieldOptions['qualification'] || [])}
+                                            {renderField('qualification', 'Qualification', 'text')}
                                             {renderField('aadhar_number', 'Aadhar Number', 'text', [], {
                                                 placeholder: 'Enter 12-digit Aadhar Number',
                                                 onBlur: () => handleIdentityFieldBlur('aadhar_number'),
@@ -4945,40 +4838,6 @@ export function EmployeeView() {
                         console.error('Failed to re-fetch blood group options:', err);
                     }
                     setSnackbar({ open: true, message: 'Blood Group created successfully', severity: 'success' });
-                }}
-            />
-
-            <QualificationCreateDialog
-                open={openQualificationCreate}
-                onClose={() => setOpenQualificationCreate(false)}
-                currentQualificationName={qualificationSearch}
-                onCreate={async (newQualification) => {
-                    // Optimistically add to options and set value
-                    setFieldOptions(prev => {
-                        const existing = prev['qualification'] || [];
-                        const exists = existing.some((opt: any) => (typeof opt === 'string' ? opt : (opt.qualification || opt.name)) === newQualification);
-                        if (exists) return prev;
-                        return {
-                            ...prev,
-                            qualification: [...existing, { name: newQualification, qualification: newQualification }]
-                        };
-                    });
-
-                    // Update form data with newly created qualification
-                    handleInputChange('qualification', newQualification);
-
-                    // Re-fetch Qualification options from backend
-                    try {
-                        const freshOptions = await getDoctypeList('Qualification', ['name', 'qualification']);
-                        setFieldOptions(prev => ({
-                            ...prev,
-                            qualification: freshOptions
-                        }));
-                    } catch (err) {
-                        console.error('Failed to re-fetch qualification options:', err);
-                    }
-
-                    setSnackbar({ open: true, message: 'Qualification created successfully', severity: 'success' });
                 }}
             />
 
