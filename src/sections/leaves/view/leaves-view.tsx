@@ -118,7 +118,7 @@ export function LeavesView() {
     const [attachmentError, setAttachmentError] = useState('');
     const [uploading, setUploading] = useState(false);
     const [totalDays, setTotalDays] = useState(0);
-    const [balanceInfo, setBalanceInfo] = useState<{ remaining: number, unit: string } | null>(null);
+    const [balanceInfo, setBalanceInfo] = useState<{ remaining: number; unit: string; has_allocation?: boolean } | null>(null);
     const [probationInfo, setProbationInfo] = useState<{ is_probation: boolean; restricted_types: string[]; probation_end_date: string | null; } | null>(null);
     const [appliedDates, setAppliedDates] = useState<string[]>([]);
 
@@ -228,7 +228,7 @@ export function LeavesView() {
                 half_day: halfDay ? 1 : 0,
                 permission_hours: isPermissionType(leaveType) ? (Number(permissionHours) || 0) : undefined
             }).then(res => {
-                setBalanceInfo({ remaining: res.remaining, unit: res.unit });
+                setBalanceInfo({ remaining: res.remaining, unit: res.unit, has_allocation: res.has_allocation !== false });
             }).catch((err) => {
                 console.error(err);
                 setBalanceInfo(null);
@@ -714,46 +714,67 @@ export function LeavesView() {
                                 </Typography>
                             </Box>
 
-                            {balanceInfo && (
-                                <Box
-                                    sx={{
-                                        p: 2.5,
-                                        borderRadius: 2,
-                                        bgcolor: (theme) => balanceInfo.remaining >= totalDays
-                                            ? alpha(theme.palette.success.main, 0.08)
-                                            : alpha(theme.palette.error.main, 0.08),
-                                        border: (theme) => balanceInfo.remaining >= totalDays
-                                            ? `1px solid ${alpha(theme.palette.success.main, 0.2)}`
-                                            : `1px solid ${alpha(theme.palette.error.main, 0.2)}`,
-                                    }}
-                                >
-                                    <Typography
-                                        variant="body2"
+                            {balanceInfo && (() => {
+                                const hasAlloc = balanceInfo.has_allocation !== false;
+                                const isPerm = isPermissionType(leaveType);
+                                const isExcessPerm = hasAlloc && isPerm && totalDays > Math.max(0, balanceInfo.remaining);
+                                const colorTone = !hasAlloc || (!isPerm && totalDays > balanceInfo.remaining)
+                                    ? 'error'
+                                    : isExcessPerm
+                                    ? 'warning'
+                                    : 'success';
+
+                                return (
+                                    <Box
                                         sx={{
-                                            mb: 0.5,
-                                            color: 'text.secondary',
-                                            fontWeight: 500
+                                            p: 2.5,
+                                            borderRadius: 2,
+                                            bgcolor: (theme) => alpha(theme.palette[colorTone].main, 0.08),
+                                            border: (theme) => `1px solid ${alpha(theme.palette[colorTone].main, 0.2)}`,
                                         }}
                                     >
-                                        Available {isPermissionType(leaveType) ? 'Minutes' : 'Days'}
-                                    </Typography>
-                                    <Typography
-                                        variant="h3"
-                                        sx={{
-                                            fontWeight: 700,
-                                            color: balanceInfo.remaining >= totalDays ? 'success.main' : 'error.main'
-                                        }}
-                                    >
-                                        {balanceInfo.remaining} {isPermissionType(leaveType) ? 'Minutes' : 'Days'}
-                                    </Typography>
-                                </Box>
-                            )}
+                                        <Typography
+                                            variant="body2"
+                                            sx={{
+                                                mb: 0.5,
+                                                color: 'text.secondary',
+                                                fontWeight: 500
+                                            }}
+                                        >
+                                            Available {isPerm ? 'Minutes' : 'Days'}
+                                        </Typography>
+                                        <Typography
+                                            variant="h3"
+                                            sx={{
+                                                fontWeight: 700,
+                                                color: `${colorTone}.main`
+                                            }}
+                                        >
+                                            {!hasAlloc
+                                                ? 'No Allocation'
+                                                : `${balanceInfo.remaining} ${isPerm ? 'Minutes' : 'Days'}`}
+                                        </Typography>
+                                    </Box>
+                                );
+                            })()}
                         </Box>
                     )}
 
-                    {leaveType && balanceInfo && totalDays > balanceInfo.remaining && (
+                    {leaveType && balanceInfo && balanceInfo.has_allocation === false && (
                         <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-                            Insufficient {leaveType} balance. You have <strong>{balanceInfo.remaining} {isPermissionType(leaveType) ? 'minutes' : 'days'}</strong> available, but you are requesting <strong>{totalDays} {isPermissionType(leaveType) ? 'minutes' : 'days'}</strong>.
+                            No Leave Allocation found for this employee on the selected date.
+                        </Alert>
+                    )}
+
+                    {leaveType && balanceInfo && balanceInfo.has_allocation !== false && isPermissionType(leaveType) && totalDays > Math.max(0, balanceInfo.remaining) && (
+                        <Alert severity="warning" sx={{ mb: 3, borderRadius: 2 }}>
+                            Excess permission: <strong>{totalDays - Math.max(0, balanceInfo.remaining)} minutes</strong> beyond available balance (allowed — will be deducted in Salary Slip).
+                        </Alert>
+                    )}
+
+                    {leaveType && balanceInfo && balanceInfo.has_allocation !== false && !isPermissionType(leaveType) && totalDays > balanceInfo.remaining && (
+                        <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
+                            Insufficient {leaveType} balance. You have <strong>{balanceInfo.remaining} days</strong> available, but you are requesting <strong>{totalDays} days</strong>.
                         </Alert>
                     )}
 
@@ -1115,7 +1136,14 @@ export function LeavesView() {
                     <Button
                         variant="contained"
                         onClick={handleCreate}
-                        disabled={creating || uploading || (balanceInfo && totalDays > balanceInfo.remaining) || false}
+                        disabled={
+                            creating ||
+                            uploading ||
+                            (balanceInfo
+                                ? balanceInfo.has_allocation === false ||
+                                  (!isPermissionType(leaveType) && totalDays > balanceInfo.remaining)
+                                : false)
+                        }
                         sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}
                     >
                         {creating ? 'Submitting...' : 'Submit Application'}
