@@ -262,6 +262,54 @@ export function ShiftDetailsDialog({ open, onClose, shiftId }: Props) {
 
             <Divider sx={{ borderStyle: 'dashed' }} />
 
+            {/* Half Day Threshold */}
+            <Box>
+              <SectionHeader title="Half Day Threshold" icon="solar:clock-circle-bold" />
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 2.5,
+                  gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(3, 1fr)' },
+                }}
+              >
+                <DetailItem
+                  label="Threshold Type"
+                  value={shift.half_day_threshold_type || 'By Working Hours'}
+                  icon="solar:settings-bold"
+                />
+                <DetailItem
+                  label="Min Hours for Half Day"
+                  value={shift.min_hours_for_half_day ? `${shift.min_hours_for_half_day} hrs` : '0 hrs (None)'}
+                  icon="solar:hourglass-bold"
+                />
+                {shift.half_day_threshold_type === 'By Timing' ? (
+                  <DetailItem
+                    label="Half Day Cutoff Time"
+                    value={shift.half_day_cutoff_time ? formatTime(shift.half_day_cutoff_time) : 'Not Set'}
+                    icon="solar:alarm-bold"
+                  />
+                ) : (
+                  <DetailItem
+                    label="Max Hours for Half Day"
+                    value={`${shift.half_day_working_hours ?? 4} hrs`}
+                    icon="solar:clock-circle-bold"
+                  />
+                )}
+                <DetailItem
+                  label="Half Day Lunch"
+                  value={shift.include_lunch_for_half_day ? 'Include' : 'Exclude'}
+                  icon="solar:cup-bold"
+                />
+                <DetailItem
+                  label="Half Day Break"
+                  value={shift.include_break_for_half_day ? 'Include' : 'Exclude'}
+                  icon="solar:cup-bold"
+                />
+              </Box>
+            </Box>
+
+            <Divider sx={{ borderStyle: 'dashed' }} />
+
             {/* Shift Description */}
             <Box>
               <SectionHeader title="Shift Description" icon="solar:document-text-bold" />

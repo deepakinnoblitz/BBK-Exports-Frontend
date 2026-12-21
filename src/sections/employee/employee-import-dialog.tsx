@@ -60,7 +60,6 @@ import { DepartmentCreateDialog } from './department-create-dialog';
 import { BloodGroupCreateDialog } from './blood-group-create-dialog';
 import { DesignationCreateDialog } from './designation-create-dialog';
 import { EmployeeTypeCreateDialog } from './employee-type-create-dialog';
-import { QualificationCreateDialog } from './qualification-create-dialog';
 import { BankAccountDialog } from '../master/bank-account/bank-account-dialog';
 
 const STEPS = ['Upload', 'Map Columns', 'Preview', 'Import'];
@@ -191,6 +190,7 @@ const collectSheetFieldCounts = (rows: any[]) => {
 const ALLOWED_GENDER_OPTIONS = ['Male', 'Female', 'Other'];
 const ALLOWED_MARITAL_STATUS_OPTIONS = ['Single', 'Married', 'Other'];
 const ALLOWED_PRODUCTION_TYPE_OPTIONS = ['Production', 'Non Production'];
+const ALLOWED_WEEKLY_OFF_OPTIONS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const matchesMasterOption = (val: string, options: string[]): boolean => {
     const normalized = val.trim().toLowerCase();
@@ -215,7 +215,6 @@ const validateImportEmployeeRow = (
         skill?: string[];
         skill_level?: string[];
         skill_levels_by_skill?: Record<string, string[]>;
-        qualification?: string[];
         user?: string[];
     }
 ): string[] => {
@@ -247,7 +246,6 @@ const validateImportEmployeeRow = (
             { key: 'shift', label: 'Shift', options: masterFieldOptions.shift },
             { key: 'bus_travel_route', label: 'Bus Travel Route', options: masterFieldOptions.bus_travel_route },
             { key: 'skill', label: 'Skill', options: masterFieldOptions.skill },
-            { key: 'qualification', label: 'Qualification', options: masterFieldOptions.qualification },
             { key: 'user', label: 'User Login Email', options: masterFieldOptions.user },
         ];
 
@@ -286,6 +284,7 @@ const validateImportEmployeeRow = (
             { key: 'sex', label: 'Gender', allowed: ALLOWED_GENDER_OPTIONS },
             { key: 'marital_status', label: 'Marital Status', allowed: ALLOWED_MARITAL_STATUS_OPTIONS },
             { key: 'production_type', label: 'Production Type', allowed: ALLOWED_PRODUCTION_TYPE_OPTIONS },
+            { key: 'weekly_off', label: 'Weekly Off', allowed: ALLOWED_WEEKLY_OFF_OPTIONS },
         ];
 
         for (const check of selectChecks) {
@@ -429,6 +428,7 @@ const STANDARD_TARGET_FIELDS = [
     { value: 'line_order', label: 'Line Order' },
     { value: 'line_status', label: 'Line Status' },
     { value: 'shift', label: 'Shift' },
+    { value: 'weekly_off', label: 'Weekly Off' },
     { value: 'bus_travel_route', label: 'Bus - Travel Route' },
     { value: 'bus_route_point', label: 'Bus Route Point' },
     { value: 'date_of_leaving', label: 'Date of Leaving' },
@@ -497,9 +497,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
     const [openBloodGroupCreate, setOpenBloodGroupCreate] = useState(false);
     const [bloodGroupSearch, setBloodGroupSearch] = useState('');
 
-    const [openQualificationCreate, setOpenQualificationCreate] = useState(false);
-    const [qualificationSearch, setQualificationSearch] = useState('');
-
     const [openDesignationCreate, setOpenDesignationCreate] = useState(false);
     const [designationSearch, setDesignationSearch] = useState('');
 
@@ -527,7 +524,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
         skill: string[];
         skill_level: string[];
         skill_levels_by_skill: Record<string, string[]>;
-        qualification: string[];
         user: string[];
         bank_account: any[];
     }>({
@@ -545,7 +541,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
         skill: [],
         skill_level: [],
         skill_levels_by_skill: {},
-        qualification: [],
         user: [],
         bank_account: [],
     });
@@ -562,7 +557,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 getDoctypeList('Employee Type', ['name', 'employee_type']),
                 getDoctypeList('Shift', ['name', 'shift_name']),
                 getDoctypeList('Blood Group', ['name', 'blood_group']),
-                getDoctypeList('Qualification', ['name', 'qualification']),
                 getDoctypeList('Bank Account', ['name', 'bank_account_name', 'account_number', 'bank_name', 'branch', 'ifsc_code']),
                 getDoctypeList('Line Order', ['name']),
                 getDoctypeList('Line Status', ['name', 'line_status_name']),
@@ -571,7 +565,7 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 getDoctypeList('User', ['name', 'email']),
                 getDoctypeList('Skill', ['name', 'skill_name']),
                 getDoctypeList('Skill Level', ['level_name', 'parent']),
-            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, qualRes, bankRes, lineRes, lineStatusRes, routeRes, pointRes, userRes, skillRes, skillLevelRes]) => {
+            ]).then(([deptRes, desigRes, typeRes, shiftRes, bgRes, bankRes, lineRes, lineStatusRes, routeRes, pointRes, userRes, skillRes, skillLevelRes]) => {
                 const depts = deptRes.status === 'fulfilled' && Array.isArray(deptRes.value)
                     ? deptRes.value.map((d: any) => d.name).filter(Boolean)
                     : [];
@@ -588,9 +582,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                     ? bgRes.value.map((b: any) => b.blood_group || b.name).filter(Boolean)
                     : [];
                 const bgs = Array.from(new Set([...customBgs, ...DEFAULT_BLOOD_GROUPS]));
-                const quals = qualRes.status === 'fulfilled' && Array.isArray(qualRes.value)
-                    ? qualRes.value.map((q: any) => q.qualification || q.name).filter(Boolean)
-                    : [];
                 const banks = bankRes.status === 'fulfilled' && Array.isArray(bankRes.value)
                     ? bankRes.value
                     : [];
@@ -655,7 +646,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                     skill: Array.from(new Set(skills)),
                     skill_level: Array.from(new Set(allSkillLevels)),
                     skill_levels_by_skill: skillLevelsBySkill,
-                    qualification: Array.from(new Set(quals)),
                     user: Array.from(new Set(users)),
                     bank_account: banks,
                 });
@@ -2229,20 +2219,6 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                 }}
             />
 
-            <QualificationCreateDialog
-                open={openQualificationCreate}
-                onClose={() => setOpenQualificationCreate(false)}
-                currentQualificationName={qualificationSearch}
-                onCreate={async (newQualification) => {
-                    setFieldOptions((prev) => ({
-                        ...prev,
-                        qualification: Array.from(new Set([...prev.qualification, newQualification]))
-                    }));
-                    setEditForm((prev: any) => ({ ...prev, qualification: newQualification }));
-                    enqueueSnackbar('Qualification created successfully', { variant: 'success' });
-                }}
-            />
-
             <DesignationCreateDialog
                 open={openDesignationCreate}
                 onClose={() => setOpenDesignationCreate(false)}
@@ -2493,44 +2469,11 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                             />
                                         )}
                                     />
-                                    <Autocomplete
-                                        freeSolo
-                                        forcePopupIcon
+                                    <TextField
+                                        label="Qualification"
                                         size="small"
-                                        options={fieldOptions.qualification}
                                         value={editForm.qualification || ''}
-                                        filterOptions={getFilterOptionsWithCreate('Create Qualification')}
-                                        renderOption={renderOptionWithCreate('Create Qualification')}
-                                        getOptionLabel={getOptionLabelWithCreate}
-                                        isOptionEqualToValue={isOptionEqualToValueWithCreate}
-                                        onChange={(_, newValue: any) => {
-                                            if (newValue?.isNew || newValue === 'Create Qualification' || newValue?.name === 'Create Qualification') {
-                                                setOpenQualificationCreate(true);
-                                                setQualificationSearch(newValue?.inputValue || '');
-                                            } else {
-                                                const val = typeof newValue === 'object' && newValue ? (newValue.name || newValue.qualification || '') : (newValue || '');
-                                                setEditForm((prev: any) => ({ ...prev, qualification: val }));
-                                            }
-                                        }}
-                                        onInputChange={(_, newInputValue, reason) => {
-                                            if (reason === 'input' || reason === 'clear') {
-                                                setEditForm((prev: any) => ({ ...prev, qualification: newInputValue || '' }));
-                                            }
-                                        }}
-                                        renderInput={(params) => (
-                                            <TextField
-                                                {...params}
-                                                label="Qualification"
-                                                size="small"
-                                                placeholder="Select Qualification"
-                                                error={Boolean(editForm.qualification?.trim() && !matchesMasterOption(editForm.qualification, fieldOptions.qualification))}
-                                                helperText={
-                                                    editForm.qualification?.trim() && !matchesMasterOption(editForm.qualification, fieldOptions.qualification)
-                                                        ? `Qualification '${editForm.qualification.trim()}' not found in Masters`
-                                                        : ''
-                                                }
-                                            />
-                                        )}
+                                        onChange={(e) => setEditForm({ ...editForm, qualification: e.target.value })}
                                     />
                                     <TextField
                                         label="Country"
@@ -2830,6 +2773,35 @@ export function EmployeeImportDialog({ open, onClose, onSuccess }: Props) {
                                                 helperText={
                                                     editForm.production_type?.trim() && !matchesMasterOption(editForm.production_type, ALLOWED_PRODUCTION_TYPE_OPTIONS)
                                                         ? 'Allowed: Production, Non Production'
+                                                        : ''
+                                                }
+                                            />
+                                        )}
+                                    />
+                                    <Autocomplete
+                                        freeSolo
+                                        forcePopupIcon
+                                        size="small"
+                                        options={ALLOWED_WEEKLY_OFF_OPTIONS}
+                                        value={editForm.weekly_off || ''}
+                                        onChange={(_, newValue) => {
+                                            setEditForm((prev: any) => ({ ...prev, weekly_off: newValue || '' }));
+                                        }}
+                                        onInputChange={(_, newInputValue, reason) => {
+                                            if (reason === 'input' || reason === 'clear') {
+                                                setEditForm((prev: any) => ({ ...prev, weekly_off: newInputValue || '' }));
+                                            }
+                                        }}
+                                        renderInput={(params) => (
+                                            <TextField
+                                                {...params}
+                                                label="Weekly Off"
+                                                size="small"
+                                                placeholder="Select Weekly Off"
+                                                error={Boolean(editForm.weekly_off?.trim() && !matchesMasterOption(editForm.weekly_off, ALLOWED_WEEKLY_OFF_OPTIONS))}
+                                                helperText={
+                                                    editForm.weekly_off?.trim() && !matchesMasterOption(editForm.weekly_off, ALLOWED_WEEKLY_OFF_OPTIONS)
+                                                        ? 'Allowed: Sunday to Saturday'
                                                         : ''
                                                 }
                                             />

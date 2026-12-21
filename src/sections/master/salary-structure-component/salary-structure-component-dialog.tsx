@@ -31,14 +31,16 @@ import { Iconify } from 'src/components/iconify';
 type Props = {
     open: boolean;
     onClose: () => void;
-    onSuccess: () => void | Promise<void>;
+    onSuccess: (createdName?: string) => void | Promise<void>;
     id?: string | null;
+    defaultType?: 'Earning' | 'Deduction';
+    defaultName?: string;
 };
 
 const TYPE_OPTIONS = ['Earning', 'Deduction'];
 const BASIS_OPTIONS = ['Full (Total Gross / CTC)', 'Selected Component(s)'];
 
-export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }: Props) {
+export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id, defaultType, defaultName }: Props) {
     const [componentName, setComponentName] = useState('');
     const [type, setType] = useState<string>('Earning');
     const [percentage, setPercentage] = useState<string>('');
@@ -104,8 +106,8 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
                         setLoading(false);
                     }
                 } else {
-                    setComponentName('');
-                    setType('Earning');
+                    setComponentName(defaultName || '');
+                    setType(defaultType || 'Earning');
                     setPercentage('');
                     setPercentageBasis('Full (Total Gross / CTC)');
                     setSelectedComponents([]);
@@ -116,7 +118,7 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
         };
 
         fetchData();
-    }, [open, id]);
+    }, [open, id, defaultType, defaultName]);
 
     const handleSubmit = async () => {
         if (!componentName.trim()) {
@@ -153,11 +155,11 @@ export function SalaryStructureComponentDialog({ open, onClose, onSuccess, id }:
 
             if (id) {
                 await updateSalaryStructureComponent(id, data);
+                await onSuccess(componentName.trim());
             } else {
-                await createSalaryStructureComponent(data);
+                const created = await createSalaryStructureComponent(data);
+                await onSuccess(created?.name || created?.component_name || componentName.trim());
             }
-
-            await onSuccess();
             onClose();
         } catch (err: any) {
             console.error(err);
