@@ -43,6 +43,7 @@ type Props = {
 export function LeaveAllocationDetailsDialog({ open, onClose, allocationId, onRefresh, onEdit, onDelete, socket }: Props) {
     const [allocation, setAllocation] = useState<any>(null);
     const [employeeDetails, setEmployeeDetails] = useState<any>(null);
+    const [isPermissionType, setIsPermissionType] = useState(false);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(false);
     const [actions, setActions] = useState<WorkflowAction[]>([]);
@@ -62,6 +63,17 @@ export function LeaveAllocationDetailsDialog({ open, onClose, allocationId, onRe
         try {
             const data = await getHRDoc('Leave Allocation', allocationId);
             setAllocation(data);
+            if (data?.leave_type) {
+                getHRDoc('Leave Type', data.leave_type)
+                    .then((lt: any) => {
+                        setIsPermissionType(Boolean(lt?.is_permission) || String(data.leave_type).toLowerCase().includes('permission'));
+                    })
+                    .catch(() => {
+                        setIsPermissionType(String(data.leave_type).toLowerCase().includes('permission'));
+                    });
+            } else {
+                setIsPermissionType(false);
+            }
             const empId = data.employee || data.employee_id;
             if (empId) {
                 setFetching(true);
@@ -83,6 +95,7 @@ export function LeaveAllocationDetailsDialog({ open, onClose, allocationId, onRe
             fetchData();
         } else {
             setAllocation(null);
+            setIsPermissionType(false);
             setActions([]);
         }
     }, [open, allocationId, fetchData]);
@@ -225,7 +238,7 @@ export function LeaveAllocationDetailsDialog({ open, onClose, allocationId, onRe
                         <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Usage Status</Typography>
                     </Stack>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>
-                        {allocation.total_leaves_taken} / {allocation.total_leaves_allocated} Days
+                        {allocation.total_leaves_taken} / {allocation.total_leaves_allocated} {isPermissionType ? 'Minutes' : 'Days'}
                     </Typography>
                 </Stack>
 
