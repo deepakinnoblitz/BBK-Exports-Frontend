@@ -420,8 +420,8 @@ export function AttendanceView() {
                 displayMinutes = netWorkingMinutes;
                 computedStatus = minHdMinutes > 0 && netWorkingMinutes < minHdMinutes ? 'Absent' : 'Present';
             } else {
-                displayMinutes = hdNetMinutes;
-                computedStatus = minHdMinutes > 0 && hdNetMinutes < minHdMinutes ? 'Absent' : 'Half Day';
+                displayMinutes = hdNetMinutes >= maxHdMinutes ? netWorkingMinutes : hdNetMinutes;
+                computedStatus = minHdMinutes > 0 && displayMinutes < minHdMinutes ? 'Absent' : 'Half Day';
             }
         }
 
