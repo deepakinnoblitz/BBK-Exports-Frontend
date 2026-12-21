@@ -80,6 +80,14 @@ const DEFAULT_SUMMARY: OvertimeReportSummary = {
   total_extra_ot_display: '0:00',
 };
 
+const formatTime12h = (val?: string | null) => {
+  if (!val) return '-';
+  const s = String(val).trim();
+  if (!s) return '-';
+  const parsed = dayjs(`2000-01-01 ${s}`);
+  return parsed.isValid() ? parsed.format('hh:mm A') : s;
+};
+
 export function OvertimeReportView() {
   const theme = useTheme();
   const { user } = useAuth();
@@ -317,8 +325,8 @@ export function OvertimeReportView() {
           r.department || '-',
           r.line_order || '-',
           r.shift || '-',
-          r.in_time || '-',
-          r.out_time || '-',
+          r.in_time ? formatTime12h(r.in_time) : '-',
+          r.out_time ? formatTime12h(r.out_time) : '-',
           r.working_hours_display || '0:00',
           r.official_overtime,
           ...(isSystemManager ? [r.unofficial_overtime] : []),
@@ -393,8 +401,8 @@ export function OvertimeReportView() {
           r.employee,
           r.employee_name,
           r.shift || '-',
-          r.in_time || '-',
-          r.out_time || '-',
+          r.in_time ? formatTime12h(r.in_time) : '-',
+          r.out_time ? formatTime12h(r.out_time) : '-',
           r.working_hours_display || '0:00',
           r.official_overtime,
           ...(isSystemManager ? [r.unofficial_overtime] : []),
@@ -957,14 +965,22 @@ export function OvertimeReportView() {
         <Card>
           <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
             <Scrollbar>
-              <Table size="medium" stickyHeader sx={{ borderCollapse: 'collapse' }}>
+              <Table
+                size="medium"
+                stickyHeader
+                sx={{
+                  borderCollapse: 'collapse',
+                  '& .MuiTableCell-root': {
+                    borderBottom: (t) => `1px solid ${t.palette.divider}`,
+                  },
+                }}
+              >
                 <TableHead>
                   <TableRow sx={{ bgcolor: '#f4f6f8' }}>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>S.No</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Date</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee Type</TableCell>
-                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Department</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Line</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Shift</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>In Time</TableCell>
@@ -974,20 +990,19 @@ export function OvertimeReportView() {
                     {isSystemManager && (
                       <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary' }}>Extra OT</TableCell>
                     )}
-                    <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary' }}>Status</TableCell>
                     <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary' }}>Action</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={isSystemManager ? 14 : 13} align="center" sx={{ py: 10 }}>
+                      <TableCell colSpan={isSystemManager ? 12 : 11} align="center" sx={{ py: 10 }}>
                         <CircularProgress sx={{ color: '#059669' }} />
                       </TableCell>
                     </TableRow>
                   ) : paginatedRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={isSystemManager ? 14 : 13} align="center" sx={{ py: 8 }}>
+                      <TableCell colSpan={isSystemManager ? 12 : 11} align="center" sx={{ py: 8 }}>
                         <Typography variant="body2" color="text.secondary">
                           No overtime records found for the selected filters.
                         </Typography>
@@ -996,7 +1011,24 @@ export function OvertimeReportView() {
                   ) : (
                     paginatedRows.map((row, idx) => (
                       <TableRow key={row.name} hover>
-                        <TableCell>{page * rowsPerPage + idx + 1}</TableCell>
+                        <TableCell>
+                          <Box
+                            sx={{
+                              width: 28,
+                              height: 28,
+                              display: 'flex',
+                              borderRadius: '50%',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
+                              color: 'primary.main',
+                              typography: 'subtitle2',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {page * rowsPerPage + idx + 1}
+                          </Box>
+                        </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {row.attendance_date ? dayjs(row.attendance_date).format('DD-MM-YYYY') : '-'}
                         </TableCell>
@@ -1009,11 +1041,10 @@ export function OvertimeReportView() {
                           </Typography>
                         </TableCell>
                         <TableCell>{row.employee_type || '-'}</TableCell>
-                        <TableCell>{row.department || '-'}</TableCell>
                         <TableCell>{row.line_order || '-'}</TableCell>
                         <TableCell>{row.shift || '-'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.in_time || '-'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.out_time || '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime12h(row.in_time)}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime12h(row.out_time)}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.working_hours_display || '0:00'} hrs</TableCell>
                         <TableCell align="right">
                           <Label color="secondary" variant="soft">
@@ -1027,20 +1058,6 @@ export function OvertimeReportView() {
                             </Label>
                           </TableCell>
                         )}
-                        <TableCell align="center">
-                          <Label
-                            color={
-                              row.status === 'Present'
-                                ? 'success'
-                                : row.status === 'Half Day'
-                                ? 'warning'
-                                : 'error'
-                            }
-                            variant="soft"
-                          >
-                            {row.status || '-'}
-                          </Label>
-                        </TableCell>
                         <TableCell align="center">
                           <Tooltip title="View Attendance Details">
                             <IconButton
