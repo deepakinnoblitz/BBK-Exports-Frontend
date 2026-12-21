@@ -89,6 +89,11 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
       return;
     }
 
+    if (toDate.isBefore(fromDate, 'day')) {
+      enqueueSnackbar('To Date must be on or after From Date', { variant: 'warning' });
+      return;
+    }
+
     setLoading(true);
     setSyncProgress(null);
     cancelRequestedRef.current = false;
@@ -407,7 +412,12 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
                     <DatePicker
                       label="From Date"
                       value={fromDate}
-                      onChange={(newValue) => setFromDate(newValue)}
+                      onChange={(newValue) => {
+                        setFromDate(newValue);
+                        if (newValue && toDate && toDate.isBefore(newValue, 'day')) {
+                          setToDate(newValue);
+                        }
+                      }}
                       format="DD-MM-YYYY"
                       slotProps={{
                         textField: {
@@ -420,6 +430,7 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
                     <DatePicker
                       label="To Date"
                       value={toDate}
+                      minDate={fromDate || undefined}
                       onChange={(newValue) => setToDate(newValue)}
                       format="DD-MM-YYYY"
                       slotProps={{
@@ -427,6 +438,11 @@ export function AttendanceSyncDialog({ open, onClose, onSuccess }: Props) {
                           fullWidth: true,
                           required: true,
                           InputLabelProps: { shrink: true },
+                          error: Boolean(fromDate && toDate && toDate.isBefore(fromDate, 'day')),
+                          helperText:
+                            fromDate && toDate && toDate.isBefore(fromDate, 'day')
+                              ? 'To Date must be on or after From Date'
+                              : undefined,
                         },
                       }}
                     />
