@@ -8,6 +8,37 @@ import { ErrorBoundary } from './routes/components';
 
 // ----------------------------------------------------------------------
 
+// Polyfill Intl.DisplayNames for older tablet/mobile browsers (e.g. Safari < 14.5)
+if (typeof Intl !== 'undefined' && typeof (Intl as any).DisplayNames !== 'function') {
+  (Intl as any).DisplayNames = class DisplayNamesFallback {
+    private locales: string | string[];
+
+    private options: Record<string, any>;
+
+    constructor(locales: string | string[] = 'en', options: Record<string, any> = {}) {
+      this.locales = locales;
+      this.options = options;
+    }
+
+    of(code: string): string {
+      return code;
+    }
+
+    resolvedOptions() {
+      return {
+        locale: Array.isArray(this.locales) ? this.locales[0] || 'en' : this.locales,
+        style: this.options.style || 'long',
+        type: this.options.type || 'region',
+        fallback: this.options.fallback || 'code',
+      };
+    }
+
+    static supportedLocalesOf(locales: string | string[]) {
+      return Array.isArray(locales) ? locales : [locales];
+    }
+  };
+}
+
 const router = createBrowserRouter([
   {
     Component: () => (
