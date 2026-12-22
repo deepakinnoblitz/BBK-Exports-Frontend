@@ -132,6 +132,44 @@ export function AttendanceView() {
         workingHours: string;
         minHours: number;
     } | null>(null);
+    const [existingMonthPermission, setExistingMonthPermission] = useState<{
+        name: string;
+        attendance_date: string;
+    } | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        if (!openCreate || !formData.employee || !formData.attendance_date) {
+            setExistingMonthPermission(null);
+            return undefined;
+        }
+        const monthStart = dayjs(formData.attendance_date).startOf('month').format('YYYY-MM-DD');
+        const monthEnd = dayjs(formData.attendance_date).endOf('month').format('YYYY-MM-DD');
+        fetchAttendance({
+            page: 1,
+            page_size: 10,
+            filters: [
+                ['Attendance', 'employee', '=', formData.employee],
+                ['Attendance', 'attendance_date', 'between', [monthStart, monthEnd]],
+                ['Attendance', 'is_permission', '=', 1],
+                ['Attendance', 'docstatus', '!=', 2],
+            ],
+            fields: ['name', 'attendance_date'],
+        })
+            .then((res: any) => {
+                if (cancelled) return;
+                const match = (res?.data || []).find((r: any) => r.name !== currentAttendanceId);
+                setExistingMonthPermission(
+                    match ? { name: match.name, attendance_date: match.attendance_date } : null
+                );
+            })
+            .catch(() => {
+                if (!cancelled) setExistingMonthPermission(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [openCreate, formData.employee, formData.attendance_date, currentAttendanceId]);
 
     // Permissions State
     const [permissions, setPermissions] = useState<{ read: boolean; write: boolean; delete: boolean }>({
@@ -250,7 +288,11 @@ export function AttendanceView() {
             resolvedShiftMeta.attendanceDate === attendanceDate &&
             !resolvedShiftMeta.shift
         ) {
-            return null;
+            if (Boolean(formData.is_permission) && existingMonthPermission) {
+            return `Employee already has a Permission marked on ${dayjs(existingMonthPermission.attendance_date).format('DD-MM-YYYY')} for this month.`;
+        }
+
+        return null;
         }
         if (employeeId) {
             const emp = employeeOptions.find((e) => e.name === employeeId);
@@ -259,6 +301,10 @@ export function AttendanceView() {
                 if (found) return found;
             }
         }
+        if (Boolean(formData.is_permission) && existingMonthPermission) {
+            return `Employee already has a Permission marked on ${dayjs(existingMonthPermission.attendance_date).format('DD-MM-YYYY')} for this month.`;
+        }
+
         return null;
     };
 
@@ -713,6 +759,10 @@ export function AttendanceView() {
             if (end.isSame(start)) {
                 return 'Out Time must differ from In Time';
             }
+        }
+
+        if (Boolean(formData.is_permission) && existingMonthPermission) {
+            return `Employee already has a Permission marked on ${dayjs(existingMonthPermission.attendance_date).format('DD-MM-YYYY')} for this month.`;
         }
 
         return null;
@@ -1660,21 +1710,37 @@ export function AttendanceView() {
                                         );
                                     }
                                 }
-                                return null;
+                                if (Boolean(formData.is_permission) && existingMonthPermission) {
+            return `Employee already has a Permission marked on ${dayjs(existingMonthPermission.attendance_date).format('DD-MM-YYYY')} for this month.`;
+        }
+
+        return null;
                             })()}
 
                             {renderField('manual', 'Manual', 'checkbox')}
                             
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={Boolean(formData.is_permission)}
-                                        onChange={(e) => handleInputChange('is_permission', e.target.checked ? 1 : 0)}
-                                    />
-                                }
-                                label="Is Permission (Prevent Half Day)"
-                                sx={{ mt: -1.5, mb: -1 }}
-                            />
+                            <Box>
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={Boolean(formData.is_permission)}
+                                            disabled={Boolean(existingMonthPermission) && !formData.is_permission}
+                                            onChange={(e) => handleInputChange('is_permission', e.target.checked ? 1 : 0)}
+                                        />
+                                    }
+                                    label="Is Permission (Prevent Half Day)"
+                                    sx={{ mt: -1.5, mb: -1 }}
+                                />
+                                {existingMonthPermission && (
+                                    <Typography
+                                        variant="caption"
+                                        sx={{ color: 'warning.main', display: 'block', ml: 4, mt: 0.25, fontWeight: 600 }}
+                                    >
+                                        Permission already marked for this month on{' '}
+                                        {dayjs(existingMonthPermission.attendance_date).format('DD-MM-YYYY')}.
+                                    </Typography>
+                                )}
+                            </Box>
 
                             <Box sx={{ mt: 1 }}>
                                 {loadingDoc ? (
