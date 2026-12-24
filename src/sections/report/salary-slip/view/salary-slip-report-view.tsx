@@ -87,6 +87,15 @@ export function SalarySlipReportView() {
     // Selection
     const [selected, setSelected] = useState<string[]>([]);
 
+    const getOtAmount = (row: any) => {
+        const direct = Number(row?.ot_amount);
+        if (!Number.isNaN(direct) && direct > 0) return direct;
+        const otEarning = (row?.earnings || []).find((e: any) =>
+            String(e.component_name || '').toLowerCase().includes('overtime')
+        );
+        return Number(otEarning?.amount || 0);
+    };
+
     const isFilterApplied = !!fromDate && !!toDate;
 
     // Quick Presets
@@ -253,6 +262,8 @@ export function SalarySlipReportView() {
                 { header: 'Deductions', key: 'total_deduction', width: 15 },
                 { header: 'LOP Days', key: 'lop_days', width: 15 },
                 { header: 'LOP Amount', key: 'lop', width: 15 },
+                { header: 'Overtime (Hrs)', key: 'ot_hours', width: 15 },
+                { header: 'Overtime Pay', key: 'ot_amount', width: 15 },
                 { header: 'Net Salary', key: 'grand_net_pay', width: 15 },
             ];
 
@@ -276,6 +287,8 @@ export function SalarySlipReportView() {
                     total_deduction: row.total_deduction ?? 0,
                     lop_days: row.lop_days ?? 0,
                     lop: row.lop ?? 0,
+                    ot_hours: row.ot_hours ?? 0,
+                    ot_amount: getOtAmount(row),
                     grand_net_pay: row.grand_net_pay ?? row.net_pay ?? 0,
                 });
             });
@@ -323,6 +336,8 @@ export function SalarySlipReportView() {
                 { header: 'No of Leave', key: 'no_of_leave', width: 15 },
                 { header: 'No of Paid Leave', key: 'no_of_paid_leave', width: 15 },
                 { header: 'LOP Days', key: 'lop_days', width: 15 },
+                { header: 'Overtime (Hrs)', key: 'ot_hours', width: 15 },
+                { header: 'Overtime Pay', key: 'ot_amount', width: 15 },
             ];
 
             const earningColumns = uniqueEarnings.map((name: string) => ({
@@ -372,6 +387,8 @@ export function SalarySlipReportView() {
                     no_of_leave: row.no_of_leave ?? 0,
                     no_of_paid_leave: row.no_of_paid_leave ?? 0,
                     lop_days: row.lop_days ?? 0,
+                    ot_hours: row.ot_hours ?? 0,
+                    ot_amount: getOtAmount(row),
                     grand_gross_pay: row.grand_gross_pay ?? row.gross_pay ?? 0,
                     lop: row.lop ?? 0,
                     total_deduction: row.total_deduction ?? 0,
@@ -480,6 +497,8 @@ export function SalarySlipReportView() {
                 'Leave',
                 'Paid Leave',
                 'LOP Days',
+                'OT Hrs',
+                'OT Pay',
                 ...uniqueEarnings,
                 'Gross Pay',
                 ...uniqueDeductions,
@@ -504,6 +523,8 @@ export function SalarySlipReportView() {
                     row.no_of_leave ?? 0,
                     row.no_of_paid_leave ?? 0,
                     row.lop_days ?? 0,
+                    row.ot_hours ?? 0,
+                    fNumber(getOtAmount(row), { locale: hrSettings.default_locale }),
                 ];
 
                 // Add dynamic earnings
@@ -926,6 +947,8 @@ export function SalarySlipReportView() {
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Pay Period</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Gross Pay</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Overtime</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Overtime Pay</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Deductions</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Net Pay</TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary', position: 'sticky', right: 0, bgcolor: '#f4f6f8', zIndex: 11 }}>Actions</TableCell>
@@ -934,7 +957,7 @@ export function SalarySlipReportView() {
                                 <TableBody>
                                     {loading ? (
                                         <TableRow>
-                                            <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
+                                            <TableCell colSpan={10} align="center" sx={{ py: 10 }}>
                                                 <CircularProgress sx={{ color: '#059669' }} />
                                             </TableCell>
                                         </TableRow>
@@ -980,6 +1003,13 @@ export function SalarySlipReportView() {
                                                                 <Box component="span" sx={{ fontFamily: 'Arial', mr: 0.2 }}>{hrSettings.currency_symbol}</Box>
                                                                 {fNumber(row.grand_gross_pay ?? row.gross_pay ?? 0, { locale: hrSettings.default_locale })}
                                                             </TableCell>
+                                                            <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                                                {row.ot_hours ?? 0} hrs
+                                                            </TableCell>
+                                                            <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'warning.dark' }}>
+                                                                <Box component="span" sx={{ fontFamily: 'Arial', mr: 0.2 }}>{hrSettings.currency_symbol}</Box>
+                                                                {fNumber(getOtAmount(row), { locale: hrSettings.default_locale })}
+                                                            </TableCell>
                                                             <TableCell sx={{ fontWeight: 700, color: 'error.main' }}>
                                                                 <Box component="span" sx={{ fontFamily: 'Arial', mr: 0.2 }}>{hrSettings.currency_symbol}</Box>
                                                                 {fNumber(row.total_deduction ?? 0, { locale: hrSettings.default_locale })}
@@ -999,7 +1029,7 @@ export function SalarySlipReportView() {
 
                                             {reportData.length === 0 && (
                                                 <TableRow>
-                                                    <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
+                                                    <TableCell colSpan={10} align="center" sx={{ py: 10 }}>
                                                         {!isFilterApplied ? (
                                                             <Stack spacing={1} alignItems="center">
                                                                 <Iconify icon={"solar:calendar-date-bold-duotone" as any} width={48} sx={{ color: 'text.disabled' }} />
