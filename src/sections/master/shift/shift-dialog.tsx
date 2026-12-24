@@ -53,6 +53,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
     const [halfDayThresholdType, setHalfDayThresholdType] = useState<'By Working Hours' | 'By Timing'>('By Working Hours');
     const [minHoursForHalfDay, setMinHoursForHalfDay] = useState<number | string>(0);
     const [halfDayWorkingHours, setHalfDayWorkingHours] = useState<number | string>(4);
+    const [presentGraceMinutes, setPresentGraceMinutes] = useState<number | string>(10);
     const [halfDayCutoffTime, setHalfDayCutoffTime] = useState<Dayjs | null>(null);
     const [includeLunchForHalfDay, setIncludeLunchForHalfDay] = useState(false);
     const [includeBreakForHalfDay, setIncludeBreakForHalfDay] = useState(false);
@@ -92,6 +93,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                         setHalfDayThresholdType(data.half_day_threshold_type === 'By Timing' ? 'By Timing' : 'By Working Hours');
                         setMinHoursForHalfDay(data.min_hours_for_half_day ?? 0);
                         setHalfDayWorkingHours(data.half_day_working_hours ?? 4);
+                        setPresentGraceMinutes(data.present_grace_minutes ?? 10);
                         setHalfDayCutoffTime(parseTimeString(data.half_day_cutoff_time));
                         setIncludeLunchForHalfDay(!!data.include_lunch_for_half_day);
                         setIncludeBreakForHalfDay(!!data.include_break_for_half_day);
@@ -115,6 +117,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                     setHalfDayThresholdType('By Working Hours');
                     setMinHoursForHalfDay(0);
                     setHalfDayWorkingHours(4);
+                    setPresentGraceMinutes(10);
                     setHalfDayCutoffTime(null);
                     setIncludeLunchForHalfDay(false);
                     setIncludeBreakForHalfDay(false);
@@ -159,6 +162,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                     half_day_threshold_type: halfDayThresholdType,
                     min_hours_for_half_day: minHoursForHalfDay !== '' ? Number(minHoursForHalfDay) : 0,
                     half_day_working_hours: halfDayThresholdType === 'By Working Hours' && halfDayWorkingHours !== '' ? Number(halfDayWorkingHours) : 4,
+                    present_grace_minutes: halfDayThresholdType === 'By Working Hours' && presentGraceMinutes !== '' ? Math.max(0, Number(presentGraceMinutes)) : 0,
                     half_day_cutoff_time: halfDayThresholdType === 'By Timing' && halfDayCutoffTime ? halfDayCutoffTime.format('HH:mm:ss') : null,
                     include_lunch_for_half_day: includeLunchForHalfDay ? 1 : 0,
                     include_break_for_half_day: includeBreakForHalfDay ? 1 : 0,
@@ -180,6 +184,7 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                     half_day_threshold_type: halfDayThresholdType,
                     min_hours_for_half_day: minHoursForHalfDay !== '' ? Number(minHoursForHalfDay) : 0,
                     half_day_working_hours: halfDayThresholdType === 'By Working Hours' && halfDayWorkingHours !== '' ? Number(halfDayWorkingHours) : 4,
+                    present_grace_minutes: halfDayThresholdType === 'By Working Hours' && presentGraceMinutes !== '' ? Math.max(0, Number(presentGraceMinutes)) : 0,
                     half_day_cutoff_time: halfDayThresholdType === 'By Timing' && halfDayCutoffTime ? halfDayCutoffTime.format('HH:mm:ss') : undefined,
                     include_lunch_for_half_day: includeLunchForHalfDay ? 1 : 0,
                     include_break_for_half_day: includeBreakForHalfDay ? 1 : 0,
@@ -426,6 +431,21 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                                     </LocalizationProvider>
                                 )}
                             </Box>
+
+                            {halfDayThresholdType === 'By Working Hours' && (
+                                <TextField
+                                    fullWidth
+                                    type="number"
+                                    label="Present Grace (Minutes)"
+                                    placeholder="e.g. 10"
+                                    value={presentGraceMinutes}
+                                    onChange={(e) => setPresentGraceMinutes(e.target.value)}
+                                    disabled={loading}
+                                    InputLabelProps={{ shrink: true }}
+                                    inputProps={{ min: 0, step: 1 }}
+                                    helperText="Grace mins below Max Hours still marked Present (e.g. 10 mins → 7:50+ = Present)"
+                                />
+                            )}
 
                             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, pt: 0.5 }}>
                                 <FormControlLabel

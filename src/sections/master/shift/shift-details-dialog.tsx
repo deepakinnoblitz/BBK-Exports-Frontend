@@ -289,11 +289,18 @@ export function ShiftDetailsDialog({ open, onClose, shiftId }: Props) {
                     icon="solar:alarm-bold"
                   />
                 ) : (
-                  <DetailItem
-                    label="Max Hours for Half Day"
-                    value={`${shift.half_day_working_hours ?? 4} hrs`}
-                    icon="solar:clock-circle-bold"
-                  />
+                  <>
+                    <DetailItem
+                      label="Max Hours for Half Day"
+                      value={`${shift.half_day_working_hours ?? 4} hrs`}
+                      icon="solar:clock-circle-bold"
+                    />
+                    <DetailItem
+                      label="Present Grace (Minutes)"
+                      value={`${shift.present_grace_minutes ?? 10} mins`}
+                      icon="solar:clock-circle-bold"
+                    />
+                  </>
                 )}
                 <DetailItem
                   label="Half Day Lunch"

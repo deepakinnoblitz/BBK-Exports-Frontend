@@ -237,6 +237,7 @@ export function AttendanceView() {
             'half_day_threshold_type',
             'min_hours_for_half_day',
             'half_day_working_hours',
+            'present_grace_minutes',
             'half_day_cutoff_time',
             'include_lunch_for_half_day',
             'include_break_for_half_day',
@@ -475,7 +476,9 @@ export function AttendanceView() {
             const rawMaxHd = parseFloat(shiftObj?.half_day_working_hours);
             const maxHdHours = !Number.isNaN(rawMaxHd) && rawMaxHd > 0 ? rawMaxHd : 4.0;
             const maxHdMinutes = Math.floor(maxHdHours * 60);
-            if (netWorkingMinutes >= maxHdMinutes || isPermission) {
+            const graceMinutes = Math.max(0, parseInt(shiftObj?.present_grace_minutes ?? 0, 10) || 0);
+            const effectivePresentMinutes = Math.max(minHdMinutes, maxHdMinutes - graceMinutes);
+            if (netWorkingMinutes >= effectivePresentMinutes || isPermission) {
                 displayMinutes = netWorkingMinutes;
                 computedStatus = minHdMinutes > 0 && netWorkingMinutes < minHdMinutes ? 'Absent' : 'Present';
             } else {

@@ -2317,6 +2317,7 @@ export interface Shift {
     half_day_threshold_type?: 'By Working Hours' | 'By Timing';
     min_hours_for_half_day?: number;
     half_day_working_hours?: number;
+    present_grace_minutes?: number;
     half_day_cutoff_time?: string;
     include_lunch_for_half_day?: number | boolean;
     include_break_for_half_day?: number | boolean;
