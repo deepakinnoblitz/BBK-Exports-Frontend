@@ -132,6 +132,12 @@ export function AttendanceView() {
         workingHours: string;
         minHours: number;
     } | null>(null);
+    const [permissionAllocConfirm, setPermissionAllocConfirm] = useState<{
+        employee: string;
+        attendanceDate: string;
+        forceStatusOverride?: 'Absent';
+    } | null>(null);
+    const [permissionAllocAction, setPermissionAllocAction] = useState<'deduct' | 'skip' | null>(null);
     const [existingMonthPermission, setExistingMonthPermission] = useState<{
         name: string;
         attendance_date: string;
@@ -159,9 +165,16 @@ export function AttendanceView() {
             .then((res: any) => {
                 if (cancelled) return;
                 const match = (res?.data || []).find((r: any) => r.name !== currentAttendanceId);
-                setExistingMonthPermission(
-                    match ? { name: match.name, attendance_date: match.attendance_date } : null
-                );
+                const found = match ? { name: match.name, attendance_date: match.attendance_date } : null;
+                setExistingMonthPermission(found);
+                if (found) {
+                    setFormData((prev: Record<string, any>) => {
+                        if (!prev.is_permission) return prev;
+                        const next: Record<string, any> = { ...prev, is_permission: 0 };
+                        const shiftDoc = getShiftDoc(next.employee, next.shift, next.attendance_date);
+                        return applyWorkingHours(next, shiftDoc);
+                    });
+                }
             })
             .catch(() => {
                 if (!cancelled) setExistingMonthPermission(null);
@@ -768,7 +781,10 @@ export function AttendanceView() {
         return null;
     };
 
-    const handleCreate = async (forceStatusOverride?: 'Absent') => {
+    const handleCreate = async (
+        forceStatusOverride?: 'Absent',
+        permissionAllocChoice?: 'deduct' | 'skip'
+    ) => {
         setTouched(true);
         const error = validateForm();
         if (error) {
@@ -802,8 +818,25 @@ export function AttendanceView() {
             }
         }
 
+        if (
+            permissionAllocChoice === undefined &&
+            Boolean(formData.is_permission) &&
+            !formData.permission_allocation_ref &&
+            forceStatusOverride !== 'Absent'
+        ) {
+            setPermissionAllocConfirm({
+                employee: formData.employee,
+                attendanceDate: formData.attendance_date,
+                forceStatusOverride,
+            });
+            return;
+        }
+
         try {
             setCreating(true);
+            if (permissionAllocChoice) {
+                setPermissionAllocAction(permissionAllocChoice);
+            }
             setServerAlert({ message: '', severity: 'info' });
 
             // Duplicate Check: Check if attendance already exists for this employee on this date
@@ -828,6 +861,9 @@ export function AttendanceView() {
             const payload = {
                 ...formData,
                 ...(forceStatusOverride ? { status: forceStatusOverride } : {}),
+                ...(permissionAllocChoice === 'deduct'
+                    ? { deduct_permission_allocation: 1, permission_deduct_minutes: 60 }
+                    : {}),
                 manual: 1,
                 attendance_source: 'Manual',
                 attendance_punches: sanitizedPunches,
@@ -842,12 +878,15 @@ export function AttendanceView() {
             }
 
             await refetch();
+            setPermissionAllocConfirm(null);
             handleCloseCreate();
         } catch (err: any) {
             console.error(err);
+            setPermissionAllocConfirm(null);
             setServerAlert({ message: err.message || 'Error saving attendance', severity: 'error' });
         } finally {
             setCreating(false);
+            setPermissionAllocAction(null);
         }
     };
 
@@ -1724,7 +1763,7 @@ export function AttendanceView() {
                                     control={
                                         <Checkbox
                                             checked={Boolean(formData.is_permission)}
-                                            disabled={Boolean(existingMonthPermission) && !formData.is_permission}
+                                            disabled={Boolean(existingMonthPermission)}
                                             onChange={(e) => handleInputChange('is_permission', e.target.checked ? 1 : 0)}
                                         />
                                     }
@@ -1829,6 +1868,64 @@ export function AttendanceView() {
                     </Button>
                 }
             />
+
+            <Dialog
+                open={Boolean(permissionAllocConfirm)}
+                onClose={() => {
+                    if (!creating) setPermissionAllocConfirm(null);
+                }}
+                disableEscapeKeyDown={creating}
+                PaperProps={{
+                    sx: { borderRadius: 2, width: '100%', maxWidth: 540 },
+                }}
+            >
+                <DialogTitle sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, pt: 4, pb: 1 }}>
+                    <Iconify icon={"solar:danger-bold" as any} sx={{ color: 'error.main', width: 48, height: 48 }} />
+                    <Typography variant="h6" sx={{ textAlign: 'center' }}>
+                        Deduct 60 Mins from Leave Allocation?
+                    </Typography>
+                </DialogTitle>
+
+                <DialogContent sx={{ py: 2, px: 4, textAlign: 'center' }}>
+                    <Typography variant="body1" color="text.secondary">
+                        {permissionAllocConfirm
+                            ? `Is Permission is checked for ${permissionAllocConfirm.employee} on ${dayjs(permissionAllocConfirm.attendanceDate).format('DD-MM-YYYY')}. Do you want to add 60 minutes to Taken in their Permission Leave Allocation?`
+                            : ''}
+                    </Typography>
+                </DialogContent>
+
+                <DialogActions sx={{ px: 3, pb: 4, pt: 1.5, justifyContent: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                    <Button
+                        variant="outlined"
+                        color="error"
+                        disabled={creating}
+                        onClick={() => setPermissionAllocConfirm(null)}
+                        sx={{ borderRadius: 1.5, minWidth: 100, whiteSpace: 'nowrap' }}
+                    >
+                        Cancel
+                    </Button>
+                    <LoadingButton
+                        variant="outlined"
+                        color="error"
+                        loading={creating && permissionAllocAction === 'skip'}
+                        disabled={creating}
+                        onClick={() => handleCreate(permissionAllocConfirm?.forceStatusOverride, 'skip')}
+                        sx={{ borderRadius: 1.5, px: 2.25, whiteSpace: 'nowrap' }}
+                    >
+                        Save Without Allocation
+                    </LoadingButton>
+                    <LoadingButton
+                        variant="contained"
+                        color="error"
+                        loading={creating && permissionAllocAction === 'deduct'}
+                        disabled={creating}
+                        onClick={() => handleCreate(permissionAllocConfirm?.forceStatusOverride, 'deduct')}
+                        sx={{ borderRadius: 1.5, px: 2.25, whiteSpace: 'nowrap' }}
+                    >
+                        Deduct 60 Mins & Save
+                    </LoadingButton>
+                </DialogActions>
+            </Dialog>
 
             <Snackbar
                 open={snackbar.open}
@@ -1965,6 +2062,64 @@ export function AttendanceView() {
                     </Button>
                 }
             />
+
+            <Dialog
+                open={Boolean(permissionAllocConfirm)}
+                onClose={() => {
+                    if (!creating) setPermissionAllocConfirm(null);
+                }}
+                disableEscapeKeyDown={creating}
+                PaperProps={{
+                    sx: { borderRadius: 2, width: '100%', maxWidth: 540 },
+                }}
+            >
+                <DialogTitle sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, pt: 4, pb: 1 }}>
+                    <Iconify icon={"solar:danger-bold" as any} sx={{ color: 'error.main', width: 48, height: 48 }} />
+                    <Typography variant="h6" sx={{ textAlign: 'center' }}>
+                        Deduct 60 Mins from Leave Allocation?
+                    </Typography>
+                </DialogTitle>
+
+                <DialogContent sx={{ py: 2, px: 4, textAlign: 'center' }}>
+                    <Typography variant="body1" color="text.secondary">
+                        {permissionAllocConfirm
+                            ? `Is Permission is checked for ${permissionAllocConfirm.employee} on ${dayjs(permissionAllocConfirm.attendanceDate).format('DD-MM-YYYY')}. Do you want to add 60 minutes to Taken in their Permission Leave Allocation?`
+                            : ''}
+                    </Typography>
+                </DialogContent>
+
+                <DialogActions sx={{ px: 3, pb: 4, pt: 1.5, justifyContent: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                    <Button
+                        variant="outlined"
+                        color="error"
+                        disabled={creating}
+                        onClick={() => setPermissionAllocConfirm(null)}
+                        sx={{ borderRadius: 1.5, minWidth: 100, whiteSpace: 'nowrap' }}
+                    >
+                        Cancel
+                    </Button>
+                    <LoadingButton
+                        variant="outlined"
+                        color="error"
+                        loading={creating && permissionAllocAction === 'skip'}
+                        disabled={creating}
+                        onClick={() => handleCreate(permissionAllocConfirm?.forceStatusOverride, 'skip')}
+                        sx={{ borderRadius: 1.5, px: 2.25, whiteSpace: 'nowrap' }}
+                    >
+                        Save Without Allocation
+                    </LoadingButton>
+                    <LoadingButton
+                        variant="contained"
+                        color="error"
+                        loading={creating && permissionAllocAction === 'deduct'}
+                        disabled={creating}
+                        onClick={() => handleCreate(permissionAllocConfirm?.forceStatusOverride, 'deduct')}
+                        sx={{ borderRadius: 1.5, px: 2.25, whiteSpace: 'nowrap' }}
+                    >
+                        Deduct 60 Mins & Save
+                    </LoadingButton>
+                </DialogActions>
+            </Dialog>
 
             <Snackbar
                 open={!!serverAlert.message}
