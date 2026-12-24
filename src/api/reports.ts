@@ -98,6 +98,9 @@ export interface OvertimeEmployeeSummaryRow {
     employee_type: string;
     department: string;
     line_order: string;
+    line_status?: string;
+    date_of_joining?: string;
+    gender?: string;
     ot_days: number;
     official_ot_minutes: number;
     extra_ot_minutes: number;
@@ -113,6 +116,9 @@ export interface OvertimeDetailedLogRow {
     employee_type: string;
     department: string;
     line_order: string;
+    line_status?: string;
+    date_of_joining?: string;
+    gender?: string;
     shift: string;
     in_time: string;
     out_time: string;
