@@ -37,7 +37,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { useEmployees } from 'src/hooks/useEmployees';
-import { useDepartments, useDesignations } from 'src/hooks/use-masters';
+import { useDepartments } from 'src/hooks/use-masters';
 
 import { fDate } from 'src/utils/format-time';
 import { frappeRequest } from 'src/utils/csrf';
@@ -62,6 +62,8 @@ const STATUS_OPTIONS = ['Active', 'Inactive', 'Left'];
 
 import { useAuth } from 'src/auth/auth-context';
 
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
+
 export function EmployeeOverallReportView() {
   const { user } = useAuth();
   const actionPerms = user?.permissions?.actions?.employee_overall_report;
@@ -75,8 +77,10 @@ export function EmployeeOverallReportView() {
 
   const [joiningDateFrom, setJoiningDateFrom] = useState<dayjs.Dayjs | null>(null);
   const [joiningDateTo, setJoiningDateTo] = useState<dayjs.Dayjs | null>(null);
-  const [filterDepartment, setFilterDepartment] = useState('all');
-  const [filterDesignation, setFilterDesignation] = useState('all');
+  const [filterDepartment, setFilterDepartment] = useState<string[]>([]);
+  const [filterDesignation, setFilterDesignation] = useState<string[]>([]);
+  const [filterLine, setFilterLine] = useState<string[]>([]);
+  const [filterEmployeeType, setFilterEmployeeType] = useState<string[]>([]);
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterEmployee, setFilterEmployee] = useState<string[]>([]);
 
@@ -116,7 +120,6 @@ export function EmployeeOverallReportView() {
   }, [joiningDateFrom, joiningDateTo]);
 
   const { data: departments } = useDepartments(1, 100);
-  const { data: designations } = useDesignations(1, 100);
   const [employeeOptions, setEmployeeOptions] = useState<any[]>([]);
 
   useEffect(() => {
@@ -137,7 +140,11 @@ export function EmployeeOverallReportView() {
     '', // filterCity
     joiningDateFrom ? joiningDateFrom.format('YYYY-MM-DD') : null,
     joiningDateTo ? joiningDateTo.format('YYYY-MM-DD') : null,
-    filterEmployee
+    filterEmployee,
+    filterEmployeeType,
+    undefined,
+    undefined,
+    filterLine
   );
 
   const theme = useTheme();
@@ -153,14 +160,10 @@ export function EmployeeOverallReportView() {
       const filters: any[] = [];
       const or_filters: any[] = [];
 
-      if (filterDepartment !== 'all') filters.push(['Employee', 'department', '=', filterDepartment]);
-      if (filterDesignation !== 'all') {
-        if (filterDesignation.length >= 2) {
-          filters.push(['Employee', 'designation', 'like', `%${filterDesignation}%`]);
-        } else {
-          filters.push(['Employee', 'designation', '=', filterDesignation]);
-        }
-      }
+      if (filterDepartment.length > 0) filters.push(['Employee', 'department', 'in', filterDepartment]);
+      if (filterDesignation.length > 0) filters.push(['Employee', 'designation', 'in', filterDesignation]);
+      if (filterLine.length > 0) filters.push(['Employee', 'line_order', 'in', filterLine]);
+      if (filterEmployeeType.length > 0) filters.push(['Employee', 'employee_type', 'in', filterEmployeeType]);
       if (filterStatus !== 'all') filters.push(['Employee', 'status', '=', filterStatus]);
       if (joiningDateFrom) filters.push(['Employee', 'date_of_joining', '>=', joiningDateFrom.format('YYYY-MM-DD')]);
       if (joiningDateTo) filters.push(['Employee', 'date_of_joining', '<=', joiningDateTo.format('YYYY-MM-DD')]);
@@ -206,7 +209,7 @@ export function EmployeeOverallReportView() {
     } catch (error) {
       console.error('Failed to fetch summary:', error);
     }
-  }, [filterDepartment, filterDesignation, filterStatus, joiningDateFrom, joiningDateTo, filterEmployee, departments.length]);
+  }, [filterDepartment, filterDesignation, filterLine, filterEmployeeType, filterStatus, joiningDateFrom, joiningDateTo, filterEmployee, departments.length]);
 
   useEffect(() => {
     fetchSummary();
@@ -258,12 +261,20 @@ export function EmployeeOverallReportView() {
     const filters: any[] = [];
     const or_filters: any[] = [];
 
-    if (filterDepartment !== 'all') {
-        filters.push(['Employee', 'department', '=', filterDepartment]);
+    if (filterDepartment.length > 0) {
+        filters.push(['Employee', 'department', 'in', filterDepartment]);
     }
 
-    if (filterDesignation !== 'all') {
-        filters.push(['Employee', 'designation', 'like', `%${filterDesignation}%`]);
+    if (filterDesignation.length > 0) {
+        filters.push(['Employee', 'designation', 'in', filterDesignation]);
+    }
+
+    if (filterLine.length > 0) {
+        filters.push(['Employee', 'line_order', 'in', filterLine]);
+    }
+
+    if (filterEmployeeType.length > 0) {
+        filters.push(['Employee', 'employee_type', 'in', filterEmployeeType]);
     }
 
     if (filterStatus !== 'all') {
@@ -1210,8 +1221,10 @@ export function EmployeeOverallReportView() {
   const handleReset = () => {
     setJoiningDateFrom(null);
     setJoiningDateTo(null);
-    setFilterDepartment('all');
-    setFilterDesignation('all');
+    setFilterDepartment([]);
+    setFilterDesignation([]);
+    setFilterLine([]);
+    setFilterEmployeeType([]);
     setFilterStatus('all');
     setFilterEmployee([]);
     setOrder('desc');
@@ -1490,56 +1503,6 @@ export function EmployeeOverallReportView() {
               />
             </LocalizationProvider>
 
-            <Autocomplete
-              size="small"
-              fullWidth
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'background.paper',
-                  borderRadius: 1.5,
-                },
-              }}
-              options={[{ name: 'all', department_name: 'All Departments' }, ...departments]}
-              getOptionLabel={(option) => {
-                if (typeof option === 'string') return option;
-                return option.department_name || option.name;
-              }}
-              isOptionEqualToValue={(option, value) => {
-                if (!option || !value) return false;
-                return option.name === value.name;
-              }}
-              value={filterDepartment === 'all'
-                ? null
-                : (departments.find((opt) => opt.name === filterDepartment) || null)
-              }
-              onChange={(event, newValue) => {
-                setFilterDepartment(newValue?.name || 'all');
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  size="small"
-                  label="Department"
-                  placeholder={filterDepartment === 'all' ? undefined : "Select Department"}
-                />
-              )}
-            />
-
-            <TextField
-              size="small"
-              fullWidth
-              label="Designation"
-              placeholder={filterDesignation === 'all' ? undefined : "Type Designation"}
-              sx={{
-                bgcolor: 'background.paper',
-                borderRadius: 1.5,
-                '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                '& .MuiInputBase-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-              }}
-              value={filterDesignation === 'all' ? '' : filterDesignation}
-              onChange={(e) => setFilterDesignation(e.target.value || 'all')}
-            />
-
             <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}>
               <Select
                 value={filterStatus}
@@ -1586,7 +1549,6 @@ export function EmployeeOverallReportView() {
               size="small"
               fullWidth
               sx={{
-                gridColumn: { xs: 'span 1', sm: 'span 2', md: 'span 4' },
                 '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
               }}
               options={employeeOptions}
@@ -1621,6 +1583,19 @@ export function EmployeeOverallReportView() {
                   placeholder={filterEmployee.length === 0 ? "Filter employee(s)" : undefined}
                 />
               )}
+            />
+          </Box>
+
+          <Box sx={{ mt: 2 }}>
+            <ReportAttributeFilters
+              department={filterDepartment}
+              onDepartmentChange={setFilterDepartment}
+              designation={filterDesignation}
+              onDesignationChange={setFilterDesignation}
+              line={filterLine}
+              onLineChange={setFilterLine}
+              employeeType={filterEmployeeType}
+              onEmployeeTypeChange={setFilterEmployeeType}
             />
           </Box>
         </Card>

@@ -53,6 +53,26 @@ async function fetchFrappeList(params: {
                     filters.push(['Salary Slip', 'pay_period_start', '>=', value]);
                 } else if (key === 'pay_period_end') {
                     filters.push(['Salary Slip', 'pay_period_end', '<=', value]);
+                } else if (key === 'line') {
+                    const lineVals = Array.isArray(value) ? value : [value];
+                    if (lineVals.length > 0) {
+                        try {
+                            const empRes = await frappeRequest(
+                                `/api/method/frappe.client.get_list?doctype=Employee&filters=${encodeURIComponent(
+                                    JSON.stringify([['Employee', 'line_order', 'in', lineVals]])
+                                )}&fields=${encodeURIComponent(JSON.stringify(['name']))}&limit_page_length=0`
+                            );
+                            const empJson = await empRes.json();
+                            const empNames = (empJson?.message || []).map((e: any) => e.name);
+                            if (empNames.length > 0) {
+                                filters.push(['Salary Slip', 'employee', 'in', empNames]);
+                            } else {
+                                filters.push(['Salary Slip', 'employee', '=', '__NO_MATCH__']);
+                            }
+                        } catch (e) {
+                            console.error('Failed to filter by line:', e);
+                        }
+                    }
                 } else if (Array.isArray(value)) {
                     if (value.length > 0) {
                         filters.push(['Salary Slip', key, 'in', value]);

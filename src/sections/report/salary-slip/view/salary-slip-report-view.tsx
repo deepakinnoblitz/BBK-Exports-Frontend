@@ -49,6 +49,8 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 import { useAuth } from 'src/auth/auth-context';
 
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
+
 // ----------------------------------------------------------------------
 
 export function SalarySlipReportView() {
@@ -70,6 +72,10 @@ export function SalarySlipReportView() {
     const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
     const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
     const [employee, setEmployee] = useState<string[]>([]);
+    const [department, setDepartment] = useState<string[]>([]);
+    const [designation, setDesignation] = useState<string[]>([]);
+    const [line, setLine] = useState<string[]>([]);
+    const [employeeType, setEmployeeType] = useState<string[]>([]);
     const [sortBy, setSortBy] = useState('pay_period_start_desc');
 
     // Options
@@ -171,6 +177,18 @@ export function SalarySlipReportView() {
             if (employee.length > 0) {
                 filterValues.employee = employee;
             }
+            if (department.length > 0) {
+                filterValues.department = department;
+            }
+            if (designation.length > 0) {
+                filterValues.designation = designation;
+            }
+            if (line.length > 0) {
+                filterValues.line = line;
+            }
+            if (employeeType.length > 0) {
+                filterValues.employee_type = employeeType;
+            }
 
             let orderBy = 'pay_period_start';
             let order: 'asc' | 'desc' = 'desc';
@@ -211,7 +229,7 @@ export function SalarySlipReportView() {
         } finally {
             setLoading(false);
         }
-    }, [fromDate, toDate, employee, sortBy, enqueueSnackbar]);
+    }, [fromDate, toDate, employee, department, designation, line, employeeType, sortBy, enqueueSnackbar]);
 
     useEffect(() => {
         if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -233,6 +251,10 @@ export function SalarySlipReportView() {
             setEmployee([user.employee]);
         }
         setSortBy('pay_period_start_desc');
+        setDepartment([]);
+        setDesignation([]);
+        setLine([]);
+        setEmployeeType([]);
     };
 
     const handleExport = async () => {
@@ -248,9 +270,15 @@ export function SalarySlipReportView() {
                 employee: employee.length > 0 ? employee : undefined,
             });
 
+            const filteredNames = new Set(reportData.map((r: any) => r.name));
+            const matchingSlips =
+                department.length > 0 || designation.length > 0 || line.length > 0 || employeeType.length > 0
+                    ? detailedSlips.filter((d: any) => filteredNames.has(d.name))
+                    : detailedSlips;
+
             const exportData = selected.length > 0
-                ? detailedSlips.filter((d: any) => selected.includes(d.name))
-                : detailedSlips;
+                ? matchingSlips.filter((d: any) => selected.includes(d.name))
+                : matchingSlips;
 
             mainSheet.columns = [
                 { header: 'Slip ID', key: 'name', width: 15 },
@@ -449,9 +477,15 @@ export function SalarySlipReportView() {
                 employee: employee.length > 0 ? employee : undefined,
             });
 
+            const filteredNames = new Set(reportData.map((r: any) => r.name));
+            const matchingSlips =
+                department.length > 0 || designation.length > 0 || line.length > 0 || employeeType.length > 0
+                    ? detailedSlips.filter((d: any) => filteredNames.has(d.name))
+                    : detailedSlips;
+
             const exportData = selected.length > 0
-                ? detailedSlips.filter((d: any) => selected.includes(d.name))
-                : detailedSlips;
+                ? matchingSlips.filter((d: any) => selected.includes(d.name))
+                : matchingSlips;
 
             if (exportData.length === 0) {
                 enqueueSnackbar('No data to export', { variant: 'warning' });
@@ -911,6 +945,21 @@ export function SalarySlipReportView() {
                             )}
                         />
                     </Box>
+
+                    {isHR && (
+                        <Box sx={{ mt: 2 }}>
+                            <ReportAttributeFilters
+                                department={department}
+                                onDepartmentChange={setDepartment}
+                                designation={designation}
+                                onDesignationChange={setDesignation}
+                                line={line}
+                                onLineChange={setLine}
+                                employeeType={employeeType}
+                                onEmployeeTypeChange={setEmployeeType}
+                            />
+                        </Box>
+                    )}
                 </Card>
 
                 <Box

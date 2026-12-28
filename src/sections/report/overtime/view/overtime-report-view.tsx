@@ -60,6 +60,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 import { useAuth } from 'src/auth/auth-context';
 
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
 import { AttendanceDetailsDialog } from '../../attendance/attendance-details-dialog';
 
 // ----------------------------------------------------------------------
@@ -138,9 +139,10 @@ export function OvertimeReportView() {
   const [draftMaxOt, setDraftMaxOt] = useState<dayjs.Dayjs | null>(null);
   const [sortBy, setSortBy] = useState<string>('ot_desc');
   const [employee, setEmployee] = useState<string[]>([]);
-  const [employeeType, setEmployeeType] = useState<string | null>(null);
-  const [department, setDepartment] = useState<string | null>(null);
-  const [lineOrder, setLineOrder] = useState<string | null>(null);
+  const [employeeType, setEmployeeType] = useState<string[]>([]);
+  const [department, setDepartment] = useState<string[]>([]);
+  const [lineOrder, setLineOrder] = useState<string[]>([]);
+  const [designation, setDesignation] = useState<string[]>([]);
   const [shift, setShift] = useState<string | null>(null);
 
   // Pagination
@@ -149,25 +151,12 @@ export function OvertimeReportView() {
 
   // Master Options
   const [employeeOptions, setEmployeeOptions] = useState<any[]>([]);
-  const [employeeTypeOptions, setEmployeeTypeOptions] = useState<string[]>([]);
-  const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
-  const [lineOptions, setLineOptions] = useState<string[]>([]);
   const [shiftOptions, setShiftOptions] = useState<string[]>([]);
 
   useEffect(() => {
-    getDoctypeList('Employee', ['name', 'employee_name', 'employee_type', 'department', 'line_order'])
+    getDoctypeList('Employee', ['name', 'employee_name'])
       .then((list) => {
-        const rows = list || [];
-        setEmployeeOptions(rows);
-        setEmployeeTypeOptions(
-          Array.from(new Set(rows.map((r: any) => r.employee_type).filter(Boolean))).sort() as string[]
-        );
-        setDepartmentOptions(
-          Array.from(new Set(rows.map((r: any) => r.department).filter(Boolean))).sort() as string[]
-        );
-        setLineOptions(
-          Array.from(new Set(rows.map((r: any) => r.line_order).filter(Boolean))).sort() as string[]
-        );
+        setEmployeeOptions(list || []);
       })
       .catch(console.error);
 
@@ -185,9 +174,10 @@ export function OvertimeReportView() {
         from_date: fromDate ? fromDate.format('YYYY-MM-DD') : undefined,
         to_date: toDate ? toDate.format('YYYY-MM-DD') : undefined,
         employee,
-        employee_type: employeeType || 'all',
-        department: department || 'all',
-        line_order: lineOrder || 'all',
+        employee_type: employeeType,
+        department,
+        line_order: lineOrder,
+        designation,
         shift: shift || 'all',
         min_ot: minOt.trim() || undefined,
         max_ot: maxOt.trim() || undefined,
@@ -202,7 +192,7 @@ export function OvertimeReportView() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, employee, employeeType, department, lineOrder, shift, minOt, maxOt, enqueueSnackbar]);
+  }, [fromDate, toDate, employee, employeeType, department, lineOrder, designation, shift, minOt, maxOt, enqueueSnackbar]);
 
   useEffect(() => {
     fetchReport();
@@ -262,9 +252,10 @@ export function OvertimeReportView() {
     setMaxOt('');
     setSortBy('ot_desc');
     setEmployee([]);
-    setEmployeeType(null);
-    setDepartment(null);
-    setLineOrder(null);
+    setEmployeeType([]);
+    setDepartment([]);
+    setLineOrder([]);
+    setDesignation([]);
     setShift(null);
     setPage(0);
   };
@@ -1203,66 +1194,30 @@ export function OvertimeReportView() {
             />
           </Box>
 
-          {/* Filter Inputs Grid Row 2 (All Autocomplete) */}
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 1.5,
-              gridTemplateColumns: {
-                xs: 'repeat(1, 1fr)',
-                sm: 'repeat(2, 1fr)',
-                md: 'repeat(4, 1fr)',
-              },
-            }}
-          >
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={employeeTypeOptions}
-              value={employeeType}
-              onChange={(_, val) => setEmployeeType(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Employee Type" placeholder="All Employee Types" />
-              )}
-            />
-
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={departmentOptions}
-              value={department}
-              onChange={(_, val) => setDepartment(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Department" placeholder="All Departments" />
-              )}
-            />
-
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={lineOptions}
-              value={lineOrder}
-              onChange={(_, val) => setLineOrder(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Line" placeholder="All Lines" />
-              )}
-            />
-
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={shiftOptions}
-              value={shift}
-              onChange={(_, val) => setShift(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Shift" placeholder="All Shifts" />
-              )}
-            />
-          </Box>
+          {/* Filter Inputs Grid Row 2 (Multi-Select Employee Attributes + Shift) */}
+          <ReportAttributeFilters
+            department={department}
+            onDepartmentChange={setDepartment}
+            designation={designation}
+            onDesignationChange={setDesignation}
+            line={lineOrder}
+            onLineChange={setLineOrder}
+            employeeType={employeeType}
+            onEmployeeTypeChange={setEmployeeType}
+            extraContent={
+              <Autocomplete
+                size="small"
+                fullWidth
+                options={shiftOptions}
+                value={shift}
+                onChange={(_, val) => setShift(val)}
+                sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
+                renderInput={(params) => (
+                  <TextField {...params} label="Shift" placeholder="All Shifts" />
+                )}
+              />
+            }
+          />
         </Card>
 
         {/* Summary Cards */}
@@ -1279,7 +1234,7 @@ export function OvertimeReportView() {
         >
           <SummaryCard item={{ label: 'Employees with OT', value: summary.total_employees_with_ot, indicator: 'blue' }} />
           <SummaryCard item={{ label: 'Official Overtime', value: summary.total_official_ot_display, suffix: 'hrs', indicator: 'purple' }} />
-          {isSystemManager && selectedExportView === 'roster' && (
+          {isSystemManager && (
             <SummaryCard item={{ label: 'Extra Overtime', value: summary.total_extra_ot_display, suffix: 'hrs', indicator: 'orange' }} />
           )}
         </Box>
@@ -1374,7 +1329,7 @@ export function OvertimeReportView() {
                     <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 105 }}>
                       Official OT
                     </TableCell>
-                    {isSystemManager && selectedExportView === 'roster' && (
+                    {isSystemManager && (
                       <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 105 }}>
                         Extra OT
                       </TableCell>
@@ -1465,7 +1420,7 @@ export function OvertimeReportView() {
                             {formatMinutesHHMM(row.totalOfficialMins)} hrs
                           </Label>
                         </TableCell>
-                        {isSystemManager && selectedExportView === 'roster' && (
+                        {isSystemManager && (
                           <TableCell align="right">
                             <Label color="warning" variant="soft">
                               {formatMinutesHHMM(row.totalExtraMins)} hrs
@@ -1503,7 +1458,7 @@ export function OvertimeReportView() {
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Out Time</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Working Hours</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary' }}>Official OT</TableCell>
-                    {isSystemManager && selectedExportView === 'roster' && (
+                    {isSystemManager && (
                       <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary' }}>Extra OT</TableCell>
                     )}
                     <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary' }}>Action</TableCell>
@@ -1567,7 +1522,7 @@ export function OvertimeReportView() {
                             {row.official_overtime} hrs
                           </Label>
                         </TableCell>
-                        {isSystemManager && selectedExportView === 'roster' && (
+                        {isSystemManager && (
                           <TableCell align="right">
                             <Label color="warning" variant="soft">
                               {row.unofficial_overtime} hrs

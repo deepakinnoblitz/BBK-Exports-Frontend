@@ -104,6 +104,11 @@ export function AttendanceView() {
     const [startDate, setStartDate] = useState<string | null>(null);
     const [endDate, setEndDate] = useState<string | null>(null);
     const [filterEmployee, setFilterEmployee] = useState<string | null>(null);
+    const [filterDepartment, setFilterDepartment] = useState<string[]>([]);
+    const [filterDesignation, setFilterDesignation] = useState<string[]>([]);
+    const [filterEmployeeType, setFilterEmployeeType] = useState<string[]>([]);
+    const [filterLine, setFilterLine] = useState<string[]>([]);
+    const [filterShift, setFilterShift] = useState<string[]>([]);
     const [openFilters, setOpenFilters] = useState(false);
 
     // Alert & Dialog State
@@ -215,7 +220,12 @@ export function AttendanceView() {
         startDate || undefined,
         endDate || undefined,
         filterStatus,
-        effectiveEmployee
+        effectiveEmployee,
+        filterDepartment,
+        filterDesignation,
+        filterEmployeeType,
+        filterLine,
+        filterShift
     );
 
     const notFound = !data.length && !!filterName;
@@ -1043,6 +1053,11 @@ export function AttendanceView() {
         if (update.endDate !== undefined) setEndDate(update.endDate);
         if (update.status !== undefined) setFilterStatus(update.status);
         if (update.employee !== undefined) setFilterEmployee(update.employee);
+        if (update.department !== undefined) setFilterDepartment(update.department);
+        if (update.designation !== undefined) setFilterDesignation(update.designation);
+        if (update.employeeType !== undefined) setFilterEmployeeType(update.employeeType);
+        if (update.line !== undefined) setFilterLine(update.line);
+        if (update.shift !== undefined) setFilterShift(update.shift);
         setPage(0);
     };
 
@@ -1051,6 +1066,11 @@ export function AttendanceView() {
         setEndDate(null);
         setFilterStatus('all');
         setFilterEmployee(null);
+        setFilterDepartment([]);
+        setFilterDesignation([]);
+        setFilterEmployeeType([]);
+        setFilterLine([]);
+        setFilterShift([]);
         setFilterName('');
         setPage(0);
     };
@@ -1378,16 +1398,48 @@ export function AttendanceView() {
                     sortBy={getSortByValue()}
                     onSortChange={handleSortChange}
                     onOpenFilter={handleOpenFilters}
-                    canReset={!!startDate || !!endDate || !!filterName || filterStatus !== 'all' || !!filterEmployee}
+                    canReset={
+                        !!startDate ||
+                        !!endDate ||
+                        !!filterName ||
+                        filterStatus !== 'all' ||
+                        !!filterEmployee ||
+                        filterDepartment.length > 0 ||
+                        filterDesignation.length > 0 ||
+                        filterEmployeeType.length > 0 ||
+                        filterLine.length > 0 ||
+                        filterShift.length > 0
+                    }
                 />
 
                 <AttendanceTableFiltersDrawer
                     open={openFilters}
                     onOpen={handleOpenFilters}
                     onClose={handleCloseFilters}
-                    filters={{ startDate, endDate, status: filterStatus, employee: filterEmployee }}
+                    filters={{
+                        startDate,
+                        endDate,
+                        status: filterStatus,
+                        employee: filterEmployee,
+                        department: filterDepartment,
+                        designation: filterDesignation,
+                        employeeType: filterEmployeeType,
+                        line: filterLine,
+                        shift: filterShift,
+                    }}
                     onFilters={handleFilters}
-                    canReset={!!startDate || !!endDate || filterStatus !== 'all' || !!filterEmployee || !!filterName}
+                    canReset={
+                        !!startDate ||
+                        !!endDate ||
+                        filterStatus !== 'all' ||
+                        !!filterEmployee ||
+                        !!filterName ||
+                        filterDepartment.length > 0 ||
+                        filterDesignation.length > 0 ||
+                        filterEmployeeType.length > 0 ||
+                        filterLine.length > 0 ||
+                        filterShift.length > 0
+                    }
                     onResetFilters={handleResetFilters}
                     employeeOptions={employeeOptions}
                     isHR={isHR}

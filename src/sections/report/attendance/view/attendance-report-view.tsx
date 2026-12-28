@@ -61,6 +61,7 @@ import { AttendanceDetailsDialog } from '../attendance-details-dialog';
 import { LeavesDetailsDialog } from '../../leaves/leaves-details-dialog';
 import { exportDailyReportToExcel } from './daily-report-excel-exporter';
 import { AttendanceDailyReportView } from './attendance-daily-report-view';
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
 
 
 export function AttendanceReportView() {
@@ -85,6 +86,10 @@ export function AttendanceReportView() {
     const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
     const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
     const [employee, setEmployee] = useState<string[]>([]);
+    const [department, setDepartment] = useState<string[]>([]);
+    const [designation, setDesignation] = useState<string[]>([]);
+    const [line, setLine] = useState<string[]>([]);
+    const [employeeType, setEmployeeType] = useState<string[]>([]);
     const [status, setStatus] = useState('all');
     const [sortBy, setSortBy] = useState('date_asc');
     const [currentView, setCurrentView] = useState<'list' | 'calendar' | 'muster' | 'daily'>('list');
@@ -454,6 +459,10 @@ export function AttendanceReportView() {
             if (fromDate) filters.from_date = fromDate.format('YYYY-MM-DD');
             if (toDate) filters.to_date = toDate.format('YYYY-MM-DD');
             if (employee.length > 0) filters.employee = employee;
+            if (department.length > 0) filters.department = department;
+            if (designation.length > 0) filters.designation = designation;
+            if (line.length > 0) filters.line = line;
+            if (employeeType.length > 0) filters.employee_type = employeeType;
             if (status !== 'all') filters.status = status;
 
             const result = await runReport('Attendance Report', filters);
@@ -507,7 +516,7 @@ export function AttendanceReportView() {
         } finally {
             setLoading(false);
         }
-    }, [fromDate, toDate, employee, status, sortBy]);
+    }, [fromDate, toDate, employee, department, designation, line, employeeType, status, sortBy]);
 
     useEffect(() => {
         if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -530,6 +539,10 @@ export function AttendanceReportView() {
         }
         setStatus('all');
         setSortBy('date_asc');
+        setDepartment([]);
+        setDesignation([]);
+        setLine([]);
+        setEmployeeType([]);
     };
 
 
@@ -1420,6 +1433,21 @@ export function AttendanceReportView() {
                             )}
                         />
                     </Box>
+
+                    {isHR && (
+                        <Box sx={{ mt: 2 }}>
+                            <ReportAttributeFilters
+                                department={department}
+                                onDepartmentChange={setDepartment}
+                                designation={designation}
+                                onDesignationChange={setDesignation}
+                                line={line}
+                                onLineChange={setLine}
+                                employeeType={employeeType}
+                                onEmployeeTypeChange={setEmployeeType}
+                            />
+                        </Box>
+                    )}
                 </Card>
 
                 <Stack spacing={2}>
