@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 
@@ -578,5 +579,284 @@ export async function generateEmployeeExcelTemplate(options: TemplateOptions) {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
     const filename = `Employee_Bulk_Import_Template_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    saveAs(blob, filename);
+}
+
+export interface EmployeeOverallExportPayload {
+    employees: any[];
+    earning_components: string[];
+    deduction_components: string[];
+    bank_accounts: any[];
+}
+
+export async function exportEmployeesInTemplateFormat(payload: EmployeeOverallExportPayload) {
+    const {
+        employees = [],
+        earning_components: earnings = [],
+        deduction_components: deductions = [],
+        bank_accounts: bankAccounts = [],
+    } = payload;
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'BBK Exports';
+    workbook.lastModifiedBy = 'BBK Exports';
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet('Employee Import', {
+        views: [{ showGridLines: true }],
+    });
+
+    const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    };
+
+    const personalColCount = PERSONAL_FIELDS.length;
+    const employmentColCount = EMPLOYMENT_FIELDS.length;
+    const bankColCount = BANK_FIELDS.length;
+    const earningsColCount = earnings.length;
+    const deductionsColCount = deductions.length;
+    const totalCols = personalColCount + employmentColCount + bankColCount + 1 + earningsColCount + deductionsColCount;
+
+    // Row 1: Company Banner
+    sheet.mergeCells(1, 1, 1, totalCols);
+    const row1 = sheet.getCell('A1');
+    row1.value = 'BBK EXPORTS PRIVATE LIMITED';
+    row1.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+    row1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
+    row1.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(1).height = 28;
+
+    // Row 2: Sub-header / Title
+    sheet.mergeCells(2, 1, 2, totalCols);
+    const row2 = sheet.getCell('A2');
+    row2.value = 'EMPLOYEE OVERALL REPORT (Exported in Employee Bulk Import Template Format)';
+    row2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E293B' } };
+    row2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    row2.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(2).height = 22;
+
+    // Row 3: Category Section Group Headers
+    let currentStartCol = 1;
+
+    sheet.mergeCells(3, currentStartCol, 3, currentStartCol + personalColCount - 1);
+    const personalCatCell = sheet.getCell(3, currentStartCol);
+    personalCatCell.value = 'PERSONAL INFORMATION';
+    personalCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0369A1' } };
+    personalCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+    personalCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    currentStartCol += personalColCount;
+
+    sheet.mergeCells(3, currentStartCol, 3, currentStartCol + employmentColCount - 1);
+    const empCatCell = sheet.getCell(3, currentStartCol);
+    empCatCell.value = 'EMPLOYMENT DETAILS';
+    empCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF15803D' } };
+    empCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+    empCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    currentStartCol += employmentColCount;
+
+    sheet.mergeCells(3, currentStartCol, 3, currentStartCol + bankColCount - 1);
+    const bankCatCell = sheet.getCell(3, currentStartCol);
+    bankCatCell.value = 'FINANCIAL & BANK DETAILS';
+    bankCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFB45309' } };
+    bankCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+    bankCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    currentStartCol += bankColCount;
+
+    const ctcCatCell = sheet.getCell(3, currentStartCol);
+    ctcCatCell.value = 'CTC';
+    ctcCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF4338CA' } };
+    ctcCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
+    ctcCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    currentStartCol += 1;
+
+    if (earningsColCount > 0) {
+        sheet.mergeCells(3, currentStartCol, 3, currentStartCol + earningsColCount - 1);
+        const earnCatCell = sheet.getCell(3, currentStartCol);
+        earnCatCell.value = 'SALARY EARNINGS (MONTHLY)';
+        earnCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF047857' } };
+        earnCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+        earnCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        currentStartCol += earningsColCount;
+    }
+
+    if (deductionsColCount > 0) {
+        sheet.mergeCells(3, currentStartCol, 3, currentStartCol + deductionsColCount - 1);
+        const dedCatCell = sheet.getCell(3, currentStartCol);
+        dedCatCell.value = 'SALARY DEDUCTIONS (MONTHLY)';
+        dedCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFBE123C' } };
+        dedCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE4E6' } };
+        dedCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        currentStartCol += deductionsColCount;
+    }
+
+    sheet.getRow(3).height = 22;
+    for (let c = 1; c <= totalCols; c++) {
+        sheet.getRow(1).getCell(c).border = thinBorder;
+        sheet.getRow(2).getCell(c).border = thinBorder;
+        sheet.getRow(3).getCell(c).border = thinBorder;
+    }
+
+    // Row 4: Column Labels
+    const row4 = sheet.getRow(4);
+    row4.height = 28;
+
+    const columnDefs: { label: string; key: string; width: number; type?: string }[] = [];
+    PERSONAL_FIELDS.forEach((f) => columnDefs.push({ label: f.label, key: f.key, width: f.width, type: f.type }));
+    EMPLOYMENT_FIELDS.forEach((f) => columnDefs.push({ label: f.label, key: f.key, width: f.width, type: f.type }));
+    BANK_FIELDS.forEach((f) => columnDefs.push({ label: f.label, key: f.key, width: f.width, type: f.type }));
+    columnDefs.push({ label: 'CTC (Yearly)', key: 'ctc', width: 16, type: 'currency' });
+    earnings.forEach((e) => columnDefs.push({ label: e, key: `earning_${e}`, width: 16, type: 'currency' }));
+    deductions.forEach((d) => columnDefs.push({ label: d, key: `deduction_${d}`, width: 16, type: 'currency' }));
+
+    columnDefs.forEach((col, idx) => {
+        const colNum = idx + 1;
+        const cell = row4.getCell(colNum);
+        cell.value = col.label;
+        cell.font = col.label.includes('*')
+            ? { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFB91C1C' } }
+            : { name: 'Calibri', size: 10, bold: true };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = thinBorder;
+
+        const colObj = sheet.getColumn(colNum);
+        colObj.width = col.width || 16;
+        if (col.type === 'text' || col.key === 'phone' || col.key === 'office_phone_number') {
+            colObj.numFmt = '@';
+        }
+    });
+
+    const formatDateDDMMYYYY = (val: any) => {
+        if (!val) return '';
+        const d = dayjs(val);
+        return d.isValid() ? d.format('DD-MM-YYYY') : String(val);
+    };
+
+    // Rows 5+: Employee Data
+    employees.forEach((emp, empIdx) => {
+        const rowNum = 5 + empIdx;
+        const dataRow = sheet.getRow(rowNum);
+        dataRow.height = 20;
+
+        columnDefs.forEach((col, colIdx) => {
+            const cell = dataRow.getCell(colIdx + 1);
+            cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } };
+            cell.border = thinBorder;
+            if (empIdx % 2 === 1) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+            }
+
+            if (col.key === 'ctc') {
+                cell.value = Number(emp.ctc) || 0;
+                cell.numFmt = '#,##0.00';
+                cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            } else if (col.key.startsWith('earning_')) {
+                const compName = col.key.slice('earning_'.length);
+                cell.value = Number(emp.earnings_map?.[compName]) || 0;
+                cell.numFmt = '#,##0.00';
+                cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            } else if (col.key.startsWith('deduction_')) {
+                const compName = col.key.slice('deduction_'.length);
+                cell.value = Number(emp.deductions_map?.[compName]) || 0;
+                cell.numFmt = '#,##0.00';
+                cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            } else if (col.key === 'dob' || col.key === 'date_of_joining' || col.key === 'date_of_leaving') {
+                cell.value = formatDateDDMMYYYY(emp[col.key]);
+                cell.alignment = { horizontal: 'left', vertical: 'middle' };
+                cell.numFmt = '@';
+            } else if (col.key === 'skip_probation') {
+                cell.value = emp.skip_probation ? 'Yes' : 'No';
+                cell.alignment = { horizontal: 'left', vertical: 'middle' };
+                cell.numFmt = '@';
+            } else {
+                cell.value = emp[col.key] != null ? String(emp[col.key]) : '';
+                cell.alignment = { horizontal: 'left', vertical: 'middle' };
+                cell.numFmt = '@';
+            }
+        });
+    });
+
+    // WORKSHEET 2: Bank Account Details
+    const bankSheet = workbook.addWorksheet('Bank Account Details', {
+        views: [{ showGridLines: true }],
+    });
+
+    const bankExportFields = [
+        ...BANK_ACCOUNT_SHEET_FIELDS,
+        { label: 'Bank Name', key: 'bank_name', width: 22, type: 'text' },
+        { label: 'Branch', key: 'branch', width: 22, type: 'text' },
+    ];
+    const bankCols = bankExportFields.length;
+
+    bankSheet.mergeCells(1, 1, 1, bankCols);
+    const bankRow1 = bankSheet.getCell('A1');
+    bankRow1.value = 'BBK EXPORTS PRIVATE LIMITED';
+    bankRow1.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+    bankRow1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
+    bankRow1.alignment = { horizontal: 'center', vertical: 'middle' };
+    bankSheet.getRow(1).height = 28;
+
+    bankSheet.mergeCells(2, 1, 2, bankCols);
+    const bankRow2 = bankSheet.getCell('A2');
+    bankRow2.value = 'EMPLOYEE BANK ACCOUNT DETAILS (Employee ID matches Employee Import)';
+    bankRow2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E293B' } };
+    bankRow2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    bankRow2.alignment = { horizontal: 'center', vertical: 'middle' };
+    bankSheet.getRow(2).height = 22;
+
+    bankSheet.mergeCells(3, 1, 3, bankCols);
+    const bankSheetCatCell = bankSheet.getCell(3, 1);
+    bankSheetCatCell.value = 'BANK ACCOUNT INFORMATION';
+    bankSheetCatCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFB45309' } };
+    bankSheetCatCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+    bankSheetCatCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    bankSheet.getRow(3).height = 22;
+
+    for (let c = 1; c <= bankCols; c++) {
+        bankSheet.getRow(1).getCell(c).border = thinBorder;
+        bankSheet.getRow(2).getCell(c).border = thinBorder;
+        bankSheet.getRow(3).getCell(c).border = thinBorder;
+    }
+
+    const bankRow4 = bankSheet.getRow(4);
+    bankRow4.height = 28;
+    bankExportFields.forEach((col, idx) => {
+        const colNum = idx + 1;
+        const cell = bankRow4.getCell(colNum);
+        cell.value = col.label;
+        cell.font = col.label.includes('*')
+            ? { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFB91C1C' } }
+            : { name: 'Calibri', size: 10, bold: true };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = thinBorder;
+
+        const bCol = bankSheet.getColumn(colNum);
+        bCol.width = col.width || 18;
+        bCol.numFmt = '@';
+    });
+
+    bankAccounts.forEach((ba, baIdx) => {
+        const bRow = bankSheet.getRow(5 + baIdx);
+        bRow.height = 20;
+        bankExportFields.forEach((col, idx) => {
+            const cell = bRow.getCell(idx + 1);
+            cell.value = ba[col.key] != null ? String(ba[col.key]) : '';
+            cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } };
+            cell.alignment = { horizontal: 'left', vertical: 'middle' };
+            cell.border = thinBorder;
+            cell.numFmt = '@';
+            if (baIdx % 2 === 1) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+            }
+        });
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const filename = `Employee_Overall_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
     saveAs(blob, filename);
 }

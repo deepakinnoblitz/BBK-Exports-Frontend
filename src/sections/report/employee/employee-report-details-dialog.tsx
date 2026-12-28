@@ -1,4 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
+import { LuUserCheck } from 'react-icons/lu';
+import { TbMoneybagPlus } from 'react-icons/tb';
+import { GrDocumentLocked } from 'react-icons/gr';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
@@ -57,6 +60,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
   const isSystemManager = user?.roles?.includes('System Manager');
 
   const [currentTab, setCurrentTab] = useState<string>('details');
+  const [detailSubTab, setDetailSubTab] = useState<'info' | 'salary' | 'documents' | 'history'>('info');
 
   const [loading, setLoading] = useState(false);
   const [attLoading, setAttLoading] = useState(false);
@@ -375,62 +379,112 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
         ) : (
           <>
             {currentTab === 'details' && employee && (
-              <Box sx={{ pt: 1, px: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {/* Header Info */}
-                <Box sx={{ p: 3, borderRadius: 2, bgcolor: (t: any) => alpha(t.palette.primary.main, 0.03), display: 'flex', alignItems: 'center', gap: 3 }}>
-                  <Avatar
-                    src={employee.profile_picture || ''}
-                    alt={employee.employee_name}
-                    sx={{
-                      width: 100,
-                      height: 100,
-                      borderRadius: '50%',
-                      fontSize: 40,
-                      fontWeight: 'bold',
-                      bgcolor: (themeVar) => {
-                        if (employee.profile_picture) return 'transparent';
-                        const colors = ['#E2F0CB', '#B5EAD7', '#C7CEEA', '#FFDAC1', '#FFB7B2', '#FF9AA2'];
-                        let hash = 0;
-                        const name = employee.employee_name || '';
-                        for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash * 31) - hash);
-                        return colors[Math.abs(hash) % colors.length];
-                      },
-                      color: (themeVar) => {
-                        const img = employee.profile_picture;
-                        return img ? 'inherit' : alpha(themeVar.palette.common.black, 0.6);
-                      },
-                      border: (t: any) => `4px solid ${t.palette.background.paper}`,
-                      boxShadow: (t: any) => t.customShadows?.z8,
-                    }}
-                  >
-                    {employee.employee_name?.charAt(0).toUpperCase()}
-                  </Avatar>
-                  <Box sx={{ flexGrow: 1 }}>
-                    <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>{employee.employee_name}</Typography>
-                    {(() => {
+              <Card sx={{ p: 4, overflowX: 'hidden' }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {/* Header Info - Persistent */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, px: 2 }}>
+                    <Avatar
+                      src={employee.profile_picture || ''}
+                      alt={employee.employee_name}
+                      sx={{
+                        width: 100,
+                        height: 100,
+                        borderRadius: '50%',
+                        fontSize: 40,
+                        fontWeight: 800,
+                        bgcolor: (themeVar) => {
+                          if (employee.profile_picture) return 'transparent';
+                          const colors = ['#E2F0CB', '#B5EAD7', '#C7CEEA', '#FFDAC1', '#FFB7B2', '#FF9AA2'];
+                          let hash = 0;
+                          const name = employee.employee_name || '';
+                          for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash * 31) - hash);
+                          return colors[Math.abs(hash) % colors.length];
+                        },
+                        color: (themeVar) => {
+                          const img = employee.profile_picture;
+                          return img ? 'inherit' : alpha(themeVar.palette.common.black, 0.6);
+                        },
+                        border: (t: any) => `3px solid ${t.palette.background.paper}`,
+                        boxShadow: (t: any) => `0 8px 24px ${t.palette.mode === 'light' ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.4)'}`,
+                      }}
+                    >
+                      {employee.employee_name?.charAt(0).toUpperCase()}
+                    </Avatar>
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>{employee.employee_name}</Typography>
+                      {(() => {
                         const des = (employee.designation || '').trim();
                         const dep = (employee.department || '').trim();
                         const validDes = des && des !== '-';
                         const validDep = dep && dep !== '-';
-                        
+
                         if (!validDes && !validDep) return null;
-                        
+
                         const text = validDes && validDep ? `${des} at ${dep}` : (validDes ? des : dep);
                         return <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>{text}</Typography>;
-                    })()}
-                    <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                      <Label variant="soft" color={employee.status === 'Active' ? 'success' : 'error'}>{employee.status}</Label>
-                      <Typography variant="caption" sx={{ alignSelf: 'center', color: 'text.disabled', fontWeight: 700 }}>
+                      })()}
+                      <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.disabled', fontWeight: 700 }}>
                         ID: {employee.name}
                       </Typography>
-                    </Stack>
+                    </Box>
+                    <Box sx={{ alignSelf: 'center', display: 'flex', gap: 1, alignItems: 'center' }}>
+                      {employee.skill && (
+                        <Label
+                          variant="soft"
+                          color={
+                            employee.skill.toLowerCase().includes('highly')
+                              ? 'success'
+                              : employee.skill.toLowerCase().includes('skilled') &&
+                                  !employee.skill.toLowerCase().includes('semi') &&
+                                  !employee.skill.toLowerCase().includes('un')
+                                ? 'info'
+                                : employee.skill.toLowerCase().includes('semi')
+                                  ? 'warning'
+                                  : 'default'
+                          }
+                        >
+                          {employee.skill}
+                          {employee.skill_level ? ` (${employee.skill_level})` : ''}
+                        </Label>
+                      )}
+                      <Label
+                        variant="soft"
+                        color={employee.status === 'Active' ? 'success' : employee.status === 'Left' ? 'warning' : 'error'}
+                      >
+                        {employee.status}
+                      </Label>
+                    </Box>
                   </Box>
-                </Box>
 
-                <Divider sx={{ borderStyle: 'dashed' }} />
+                  <Tabs
+                    value={detailSubTab}
+                    onChange={(_, val) => setDetailSubTab(val)}
+                    sx={{
+                      px: 2,
+                      borderBottom: (t: any) => `1px solid ${t.palette.divider}`,
+                      '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0' },
+                      '& .MuiTab-root': {
+                        py: 2,
+                        minHeight: 48,
+                        fontWeight: 700,
+                        fontSize: '0.875rem',
+                        color: 'text.secondary',
+                        '&.Mui-selected': { color: 'primary.main' },
+                        '& .MuiTab-iconWrapper': { mr: '10px !important' },
+                      },
+                    }}
+                  >
+                    <Tab label="Employee Info" value="info" icon={<LuUserCheck size={20} />} iconPosition="start" />
+                    <Tab label="Salary Info" value="salary" icon={<TbMoneybagPlus size={20} />} iconPosition="start" />
+                    <Tab label="Documents" value="documents" icon={<GrDocumentLocked size={20} />} iconPosition="start" />
+                    <Tab label="History & Logs" value="history" icon={<Iconify icon="solar:history-bold" width={20} />} iconPosition="start" />
+                  </Tabs>
 
+                  <Box sx={{ px: { xs: 2, md: 3 }, pb: 3, pt: 1 }}>
+                {detailSubTab === 'info' && (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {/* Contact Information */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Contact Information" icon="solar:phone-calling-bold" />
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
                     <ProfileDetailItem label="Official Email" value={employee.email} icon="solar:letter-bold" />
@@ -445,7 +499,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                 <Divider sx={{ borderStyle: 'dashed' }} />
 
                 {/* Employment Details */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Employment Details" icon="solar:case-bold" />
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
                     <ProfileDetailItem label="Department" value={employee.department} icon="solar:buildings-bold" />
@@ -479,7 +533,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                 <Divider sx={{ borderStyle: 'dashed' }} />
 
                 {/* Personal Details */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Personal Details" icon="solar:user-id-bold" />
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
                     <ProfileDetailItem label="Date of Birth" value={employee.dob ? fDate(employee.dob, 'DD-MM-YYYY') : '-'} icon="solar:calendar-bold" />
@@ -495,7 +549,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                 <Divider sx={{ borderStyle: 'dashed' }} />
 
                 {/* Location Details */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Location Details" icon="solar:earth-bold" />
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
                     <ProfileDetailItem label="Country" value={employee.country} icon="solar:earth-bold" />
@@ -506,15 +560,21 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                         <ProfileDetailItem label="Full Address" value={employee.full_address} icon="solar:map-point-wave-bold" />
                       </Box>
                     )}
-                    <ProfileDetailItem label="Permanent Address" value={employee.permanent_address} icon="solar:home-bold" />
-                    <ProfileDetailItem label="Current Address" value={employee.current_address} icon="solar:home-bold" />
+                    {employee.permanent_address && (
+                      <ProfileDetailItem label="Permanent Address" value={employee.permanent_address} icon="solar:home-bold" />
+                    )}
+                    {employee.current_address && (
+                      <ProfileDetailItem label="Current Address" value={employee.current_address} icon="solar:home-bold" />
+                    )}
                   </Box>
                 </Box>
+                  </Box>
+                )}
 
-                <Divider sx={{ borderStyle: 'dashed' }} />
-
+                {detailSubTab === 'salary' && (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {/* Bank & Identification */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Bank & Identification" icon="solar:card-bold" />
                   <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } }}>
                     <ProfileDetailItem
@@ -522,6 +582,12 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                       value={bankDetails ? `A/C Number: ${bankDetails.account_number} | Bank: ${bankDetails.bank_name}` : (employee.bank_account || employee.bank_name)}
                       icon="solar:card-bold"
                     />
+                    {bankDetails?.ifsc_code && (
+                      <ProfileDetailItem label="IFSC Code" value={bankDetails.ifsc_code} icon="solar:bank-bold" />
+                    )}
+                    {bankDetails?.branch && (
+                      <ProfileDetailItem label="Branch" value={bankDetails.branch} icon="solar:map-point-bold" />
+                    )}
                     <ProfileDetailItem label="PF Number" value={employee.pf_number} icon="solar:document-bold" />
                     <ProfileDetailItem label="UAN Number" value={employee.uan_number} icon="solar:card-2-bold" />
                     <ProfileDetailItem label="ESI No" value={employee.esi_no} icon="solar:health-bold" />
@@ -532,7 +598,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                 <Divider sx={{ borderStyle: 'dashed' }} />
 
                 {/* Financial Summary */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Financial Summary" icon="solar:wallet-money-bold" />
 
                   {/* CTC Card */}
@@ -613,11 +679,11 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                     </Stack>
                   </Box>
                 </Box>
+                  </Box>
+                )}
 
-                <Divider sx={{ borderStyle: 'dashed' }} />
-
-                {/* Documents */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                {detailSubTab === 'documents' && (
+                <Box>
                   <SectionHeader title="Documents" icon="solar:document-bold" />
                   <Box display="grid" gap={2}>
                     {(employee.documents || []).length > 0 ? (
@@ -655,11 +721,12 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                     )}
                   </Box>
                 </Box>
+                )}
 
-                <Divider sx={{ borderStyle: 'dashed' }} />
-
+                {detailSubTab === 'history' && (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {/* Skill Progression History */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Skill Progression History" icon="solar:star-fall-bold" />
                   {skillHistory.length > 0 ? (
                     <TableContainer sx={{ borderRadius: 1.5, border: (t: any) => `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
@@ -721,7 +788,7 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                 <Divider sx={{ borderStyle: 'dashed' }} />
 
                 {/* Salary Revision History */}
-                <Box sx={{ p: 3, borderRadius: 2, border: (t: any) => `1px solid ${t.palette.divider}` }}>
+                <Box>
                   <SectionHeader title="Salary Revision History" icon="solar:wallet-money-bold" />
                   {salaryHistory.length > 0 ? (
                     <TableContainer sx={{ borderRadius: 1.5, border: (t: any) => `1px solid ${t.palette.divider}`, overflow: 'hidden' }}>
@@ -771,7 +838,11 @@ export function EmployeeReportDetailsDialog({ open, onClose, employeeId }: Props
                     <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>No salary revision history recorded yet.</Typography>
                   )}
                 </Box>
-              </Box>
+                  </Box>
+                )}
+                  </Box>
+                </Box>
+              </Card>
             )}
 
             {currentTab === 'attendance' && (

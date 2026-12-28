@@ -55,6 +55,7 @@ import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 
 import { EmployeeReportDetailsDialog } from '../employee-report-details-dialog';
+import { exportEmployeesInTemplateFormat } from '../../../employee/utils/template-generator';
 
 // ----------------------------------------------------------------------
 
@@ -304,574 +305,30 @@ export function EmployeeOverallReportView() {
         or_filters.push(['Employee', 'employee_id', 'in', filterEmployee]);
     }
 
-    const { data: allEmployees } = await fetchFrappeList('Employee', {
-        page: 1,
-        page_size: 100000,
-        filters,
-        or_filters,
-        orderBy,
-        order,
-    });
-
-    const employeesToExport =
-        selected.length > 0
-            ? allEmployees.filter((emp: any) => selected.includes(emp.name))
-            : allEmployees;
-
-    if (employeesToExport.length === 0) return;
-
     setExporting(true);
 
     try {
-      const employeeIds = employeesToExport.map((e: any) => e.name);
-
-      // Fetch related data in bulk - No deep fetching for speed
-      const [attendance, leaves, assets, checkins, salaries, sessions] = await Promise.all([
-        fetchFrappeList('Attendance', {
-          page: 1,
-          page_size: 10000,
-          filters: [['employee', 'in', employeeIds]],
-          fields: ['name', 'employee', 'attendance_date', 'status', 'in_time', 'out_time', 'working_hours_display'],
+      const res = await frappeRequest('/api/method/company.company.frontend_api.get_employees_overall_export_data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_ids: selected.length > 0 ? selected : undefined,
+          filters: selected.length > 0 ? undefined : filters,
+          or_filters: selected.length > 0 ? undefined : or_filters,
+          order_by: `${orderBy} ${order}`,
         }),
-        fetchFrappeList('Leave Application', {
-          page: 1,
-          page_size: 5000,
-          filters: [['employee', 'in', employeeIds]],
-          fields: ['name', 'employee', 'leave_type', 'from_date', 'to_date', 'total_days', 'docstatus', 'workflow_state'],
-        }),
-        fetchFrappeList('Asset Assignment', {
-          page: 1,
-          page_size: 5000,
-          filters: [['assigned_to', 'in', employeeIds]],
-          fields: ['name', 'asset_name', 'assigned_on', 'returned_on', 'assigned_to'],
-        }),
-        fetchFrappeList('Employee Checkin', {
-          page: 1,
-          page_size: 20000,
-          filters: [['employee', 'in', employeeIds]],
-          fields: ['name', 'employee', 'time', 'log_type', 'attendance'],
-        }).catch(() => ({ data: [], total: 0 })),
-        fetchFrappeList('Salary Slip', {
-          page: 1,
-          page_size: 5000,
-          filters: [['employee', 'in', employeeIds]],
-          fields: ['name', 'employee', 'pay_period_start', 'pay_period_end', 'grand_gross_pay', 'grand_net_pay', 'docstatus'],
-        }),
-        fetchFrappeList('Employee Session', {
-          page: 1,
-          page_size: 10000,
-          filters: [['employee', 'in', employeeIds]],
-          fields: ['name', 'employee', 'login_date', 'login_time', 'logout_time', 'total_work_hours', 'total_break_hours', 'status'],
-        }),
-      ]);
-
-      // Deep fetch for Leave Applications ONLY (essential for 'reason' field)
-      console.log('--- STARTING DEEP FETCH FOR LEAVES (EXPORT) ---', leaves.data.length, 'records');
-      const enrichedLeaves = await Promise.all(
-        leaves.data.map(async (l: any) => {
-          try {
-            const res = await frappeRequest(`/api/method/frappe.client.get?doctype=Leave Application&name=${encodeURIComponent(l.name)}`);
-            if (res.ok) {
-              const doc = (await res.json()).message;
-              return {
-                ...l,
-                ...doc,
-                mappedStatus: doc.workflow_state || l.workflow_state || "-",
-                mappedReason: doc.reson || l.reason || "-"
-              };
-            }
-          } catch (e) {
-            console.error('Leave Export Deep Fetch Error:', l.name, e);
-          }
-          return l;
-        })
-      );
-
-      // Fetch Timesheet Report data
-      const timesheetResults = await Promise.all(
-        employeeIds.map((id:string) => runReport('Timesheet Report', { employee: id }))
-      );
-      const timesheetData = timesheetResults.flatMap(res => res.result || []).filter(t => t.timesheet_date !== 'TOTAL');
-
-      let finalEmployees = employeesToExport;
-      let hrSettings = { currency_symbol: '₹', default_locale: 'en-IN' };
-
-      if (employeesToExport.length === 1) {
-        const [fullEmp, settings] = await Promise.all([
-          getEmployee(employeesToExport[0].name),
-          getHRSettings()
-        ]);
-        finalEmployees = [fullEmp];
-        hrSettings = settings;
+      });
+      if (!res.ok) {
+        throw new Error('Failed to fetch export data');
+      }
+      const json = await res.json();
+      const payload = json?.message;
+      if (!payload || !Array.isArray(payload.employees) || payload.employees.length === 0) {
+        enqueueSnackbar('No employees found to export', { variant: 'warning' });
+        return;
       }
 
-      const workbook = new ExcelJS.Workbook();
-      // ... (sheet logic remains same, but using the fetched data directly)
-
-      // For brevity, I will only show the end of the workbook logic here
-      // [workbook logic...]
-
-      // Style helper
-      const applyHeaderStyle = (sheet: ExcelJS.Worksheet) => {
-        sheet.getRow(1).height = 25;
-        sheet.getRow(1).eachCell((cell) => {
-          cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0ea5e9' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FF000000' } },
-            left: { style: 'thin', color: { argb: 'FF000000' } },
-            bottom: { style: 'thin', color: { argb: 'FF000000' } },
-            right: { style: 'thin', color: { argb: 'FF000000' } }
-          };
-        });
-      };
-
-      const applyBodyStyle = (sheet: ExcelJS.Worksheet) => {
-        sheet.eachRow((row, rowNumber) => {
-          if (rowNumber > 1) {
-            row.eachCell((cell) => {
-              cell.alignment = { vertical: 'middle', horizontal: 'center' };
-              // Alternate shading
-              if (rowNumber % 2 === 0) {
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6F8' } };
-              }
-              cell.border = {
-                top: { style: 'thin', color: { argb: 'FF000000' } },
-                left: { style: 'thin', color: { argb: 'FF000000' } },
-                bottom: { style: 'thin', color: { argb: 'FF000000' } },
-                right: { style: 'thin', color: { argb: 'FF000000' } }
-              };
-            });
-          }
-        });
-      };
-
-      const autoWidth = (sheet: ExcelJS.Worksheet) => {
-        sheet.columns.forEach((column: any) => {
-          let maxColumnLength = 0;
-          column.eachCell({ includeEmpty: true }, (cell: any) => {
-            const columnLength = cell.value ? cell.value.toString().length : 10;
-            if (columnLength > maxColumnLength) {
-              maxColumnLength = columnLength;
-            }
-          });
-          column.width = Math.min(maxColumnLength + 5, 50);
-        });
-      };
-
-      // 1. Employee Details
-      const detailsSheet = workbook.addWorksheet('Employee Details');
-
-      const EXPORT_FIELDS = [
-        { label: 'Employee ID', key: 'employee_id' },
-        { label: 'Employee Name', key: 'employee_name' },
-        { label: 'Profile Picture', key: 'profile_picture' },
-        { label: 'Country', key: 'country' },
-        { label: 'State', key: 'state' },
-        { label: 'City', key: 'city' },
-        { label: 'Date of Joining', key: 'date_of_joining', isDate: true },
-        { label: 'Skip Probation', key: 'skip_probation', isCheck: true },
-        { label: 'Bank Account', key: 'bank_account' },
-        { label: 'Date of Birth', key: 'dob', isDate: true },
-        { label: 'PF Number', key: 'pf_number' },
-        { label: 'ESI No', key: 'esi_no' },
-        { label: 'Email', key: 'email' },
-        { label: 'Personal Email', key: 'personal_email' },
-        { label: 'Phone', key: 'phone' },
-        { label: 'Office Phone Number', key: 'office_phone_number' },
-        { label: 'Department', key: 'department' },
-        { label: 'Designation', key: 'designation' },
-        { label: 'Status', key: 'status' },
-        { label: 'User', key: 'user' },
-        { label: 'CTC', key: 'ctc' },
-        { label: 'Total Earnings', key: 'total_earnings' },
-        { label: 'Total Deductions', key: 'total_deductions' },
-        { label: 'Net Salary', key: 'net_salary' },
-      ];
-
-      const formatValue = (emp: any, field: any) => {
-        const val = emp[field.key];
-        if (val === undefined || val === null || (typeof val === 'string' && val.trim() === '') || (Array.isArray(val) && val.length === 0)) return '-';
-        if (field.isDate) return fDate(val, 'DD-MM-YYYY');
-        if (field.isCheck) return val ? 'Yes' : 'No';
-        if (field.isTable && Array.isArray(val)) {
-          return val.map((row: any) => `${row.component_name || row.component || '-'}: ${row.amount || 0}`).join(', ');
-        }
-        return val;
-      };
-
-      if (finalEmployees.length === 1) {
-        const emp = finalEmployees[0];
-
-        EXPORT_FIELDS.forEach((field) => {
-          const row = detailsSheet.addRow([field.label, formatValue(emp, field)]);
-          row.height = 25;
-          const cell1 = row.getCell(1);
-          const cell2 = row.getCell(2);
-
-          cell1.font = { bold: true, color: { argb: 'FF1C252E' } };
-          cell1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6F8' } };
-          cell1.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-          cell1.border = {
-            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-          };
-
-          cell2.font = { color: { argb: 'FF1C252E' } };
-          cell2.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-          cell2.border = {
-            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-          };
-        });
-
-        // Add Earnings Table
-        detailsSheet.addRow([]); // Empty row
-        const earningsTitleRow = detailsSheet.addRow(['EARNINGS TABLE']);
-        earningsTitleRow.height = 25;
-        earningsTitleRow.eachCell(cell => {
-          cell.font = { bold: true, color: { argb: 'FF1C252E' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6F8' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-          };
-        });
-        detailsSheet.mergeCells(`A${earningsTitleRow.number}:B${earningsTitleRow.number}`);
-
-        const earningsHeaderRow = detailsSheet.addRow(['Component Name', 'Amount']);
-        earningsHeaderRow.height = 25;
-        earningsHeaderRow.eachCell(cell => {
-          cell.font = { bold: true, color: { argb: 'FF1C252E' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } }; // Slightly darker gray for headers
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-          };
-        });
-
-        const earningsData = emp.earnings || [];
-        if (earningsData.length > 0) {
-          earningsData.forEach((row: any) => {
-            const r = detailsSheet.addRow([row.component_name || row.component || '-', row.amount || 0]);
-            r.eachCell(cell => {
-              cell.font = { color: { argb: 'FF1C252E' } };
-              cell.border = {
-                top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-                left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-                bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-                right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-              };
-              cell.alignment = { vertical: 'middle', horizontal: 'center' };
-            });
-          });
-        } else {
-          const r = detailsSheet.addRow(['-', '-']);
-          r.eachCell(cell => {
-            cell.font = { color: { argb: 'FF1C252E' } };
-            cell.border = {
-              top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-              left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-              bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-              right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-            };
-            cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          });
-        }
-
-        // Add Deductions Table
-        detailsSheet.addRow([]); // Empty row
-        const deductionsTitleRow = detailsSheet.addRow(['DEDUCTIONS TABLE']);
-        deductionsTitleRow.height = 25;
-        deductionsTitleRow.eachCell(cell => {
-          cell.font = { bold: true, color: { argb: 'FF1C252E' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6F8' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-          };
-        });
-        detailsSheet.mergeCells(`A${deductionsTitleRow.number}:B${deductionsTitleRow.number}`);
-
-        const deductionsHeaderRow = detailsSheet.addRow(['Component Name', 'Amount']);
-        deductionsHeaderRow.height = 25;
-        deductionsHeaderRow.eachCell(cell => {
-          cell.font = { bold: true, color: { argb: 'FF1C252E' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-          };
-        });
-
-        const deductionsData = emp.deductions || [];
-        if (deductionsData.length > 0) {
-          deductionsData.forEach((row: any) => {
-            const r = detailsSheet.addRow([row.component_name || row.component || '-', row.amount || 0]);
-            r.eachCell(cell => {
-              cell.font = { color: { argb: 'FF1C252E' } };
-              cell.border = {
-                top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-                left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-                bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-                right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-              };
-              cell.alignment = { vertical: 'middle', horizontal: 'center' };
-            });
-          });
-        } else {
-          const r = detailsSheet.addRow(['-', '-']);
-          r.eachCell(cell => {
-            cell.font = { color: { argb: 'FF1C252E' } };
-            cell.border = {
-              top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-              left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-              bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
-              right: { style: 'thin', color: { argb: 'FFD1D5DB' } }
-            };
-            cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          });
-        }
-
-      } else {
-        detailsSheet.columns = EXPORT_FIELDS.map(f => ({ header: f.label, key: f.key }));
-
-        finalEmployees.forEach((emp: any)=> {
-          const rowData: any = {};
-          EXPORT_FIELDS.forEach(f => {
-            rowData[f.key] = formatValue(emp, f);
-          });
-          detailsSheet.addRow(rowData);
-        });
-        applyHeaderStyle(detailsSheet);
-        applyBodyStyle(detailsSheet);
-      }
-      autoWidth(detailsSheet);
-
-      // 3. Attendance
-      const attendanceSheet = workbook.addWorksheet('Attendance');
-
-      const attStats = {
-        total: attendance.data.length,
-        present: attendance.data.filter((a: any) => a.status === 'Present').length,
-        absent: attendance.data.filter((a: any) => a.status === 'Absent').length,
-        leaves: attendance.data.filter((a: any) => ['On Leave', 'Half Day'].includes(a.status)).length,
-      };
-
-      // Add Header for data
-      const attColumns = [
-        { header: 'Date', key: 'date', width: 15 },
-        { header: 'Day', key: 'day', width: 12 },
-        { header: 'Employee', key: 'employee_name', width: 25 },
-        { header: 'Employee ID', key: 'employee', width: 15 },
-        { header: 'Status', key: 'status', width: 15 },
-        { header: 'In Time', key: 'in', width: 15 },
-        { header: 'Out Time', key: 'out', width: 15 },
-        { header: 'Working Hours', key: 'hours', width: 15 },
-      ];
-      attendanceSheet.columns = attColumns;
-
-      attendance.data.forEach((att: any) => {
-        const empInfo = employeesToExport.find((e: any) => e.name === att.employee);
-        const attCheckins = (checkins?.data || []).filter((c: any) => c.attendance === att.name || (c.employee === att.employee && dayjs(c.time).format('YYYY-MM-DD') === att.attendance_date));
-        const inCheckins = attCheckins.filter((c: any) => c.log_type === 'IN').sort((a: any, b: any) => dayjs(a.time).diff(dayjs(b.time)));
-        const outCheckins = attCheckins.filter((c: any) => c.log_type === 'OUT').sort((a: any, b: any) => dayjs(a.time).diff(dayjs(b.time)));
-
-        const inTime = att.in_time || (inCheckins.length > 0 ? inCheckins[0].time : '-');
-        const outTime = att.out_time || (outCheckins.length > 0 ? outCheckins[outCheckins.length - 1].time : '-');
-
-        const row = attendanceSheet.addRow({
-          date: att.attendance_date ? fDate(att.attendance_date, 'DD-MM-YYYY') : '-',
-          day: att.attendance_date ? dayjs(att.attendance_date).format('dddd') : '-',
-          employee_name: empInfo?.employee_name || '-',
-          employee: att.employee || '-',
-          status: att.status || att.attendance_status || '-',
-          in: inTime !== '-' ? inTime : '-',
-          out: outTime !== '-' ? outTime : '-',
-          hours: att.working_hours_display || '0:00'
-        });
-
-        // Status coloring
-        const statusCell = row.getCell('status');
-        if (att.status === 'Present') statusCell.font = { color: { argb: 'FF22C55E' }, bold: true };
-        else if (att.status === 'Absent') statusCell.font = { color: { argb: 'FFEF4444' }, bold: true };
-        else if (att.status === 'Missing') statusCell.font = { color: { argb: 'FFFFA500' }, bold: true };
-        else if (['On Leave', 'Half Day'].includes(att.status)) statusCell.font = { color: { argb: 'FFEAB308' }, bold: true };
-      });
-
-      applyHeaderStyle(attendanceSheet);
-      applyBodyStyle(attendanceSheet);
-
-      // Add Attendance Summary at the bottom
-      attendanceSheet.addRow([]);
-      const summaryHeader = attendanceSheet.addRow(['ATTENDANCE SUMMARY', '']);
-      summaryHeader.height = 25;
-      summaryHeader.eachCell(cell => {
-        cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0ea5e9' } };
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-      });
-      attendanceSheet.mergeCells(`A${summaryHeader.number}:B${summaryHeader.number}`);
-
-      const addSummaryRow = (label: string, value: any, textColor?: string) => {
-        const row = attendanceSheet.addRow([label, value]);
-        row.height = 20;
-        const cell1 = row.getCell(1);
-        const cell2 = row.getCell(2);
-
-        // Label Styling (Column A) - Text color only
-        cell1.font = { bold: true, color: textColor ? { argb: textColor } : undefined };
-        cell1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6F8' } };
-        cell1.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-        cell1.border = {
-          top: { style: 'thin', color: { argb: 'FF000000' } },
-          left: { style: 'thin', color: { argb: 'FF000000' } },
-          bottom: { style: 'thin', color: { argb: 'FF000000' } },
-          right: { style: 'thin', color: { argb: 'FF000000' } }
-        };
-
-        // Value Styling (Column B)
-        cell2.font = { bold: true };
-        cell2.alignment = { vertical: 'middle', horizontal: 'center' };
-        cell2.border = {
-          top: { style: 'thin', color: { argb: 'FF000000' } },
-          left: { style: 'thin', color: { argb: 'FF000000' } },
-          bottom: { style: 'thin', color: { argb: 'FF000000' } },
-          right: { style: 'thin', color: { argb: 'FF000000' } }
-        };
-      };
-
-      addSummaryRow('Total Records', attStats.total);
-      addSummaryRow('Present', attStats.present, 'FF22C55E'); // Green Text
-      addSummaryRow('Absent', attStats.absent, 'FFEF4444');   // Red Text
-      addSummaryRow('Leaves', attStats.leaves, 'FFEAB308');   // Yellow/Orange Text
-
-      autoWidth(attendanceSheet);
-
-      // 5. Leave Applications
-      const leaveSheet = workbook.addWorksheet('Leave Applications');
-      leaveSheet.columns = [
-        { header: 'Employee ID', key: 'employee', width: 15 },
-        { header: 'Leave Type', key: 'type', width: 20 },
-        { header: 'From Date', key: 'from', width: 15 },
-        { header: 'To Date', key: 'to', width: 15 },
-        { header: 'Total Days', key: 'days', width: 12 },
-        { header: 'Status', key: 'status', width: 15 },
-        { header: 'Reason', key: 'reason', width: 30 },
-      ];
-      enrichedLeaves.forEach((l: any) => {
-        const totalDays = l.total_days || l.total_leave_days || (l.from_date && l.to_date ? dayjs(l.to_date).diff(dayjs(l.from_date), 'day') + 1 : 0);
-        const status = l.mappedStatus || '-';
-        const reason = l.mappedReason || '-';
-
-        const row = leaveSheet.addRow({
-          employee: l.employee,
-          type: l.leave_type,
-          from: l.from_date ? fDate(l.from_date, 'DD-MM-YYYY') : '-',
-          to: l.to_date ? fDate(l.to_date, 'DD-MM-YYYY') : '-',
-          days: totalDays || 0,
-          status,
-          reason
-        });
-
-        // Status color
-        const statusCell = row.getCell('status');
-        if (status === 'Approved') statusCell.font = { color: { argb: 'FF22C55E' }, bold: true };
-        else if (status === 'Rejected') statusCell.font = { color: { argb: 'FFEF4444' }, bold: true };
-        else if (['Pending', 'Open'].includes(status)) statusCell.font = { color: { argb: 'FFF97316' }, bold: true };
-
-        // Leave type color
-        const typeCell = row.getCell('type');
-        const typeStr = (l.leave_type || '').toLowerCase();
-        if (typeStr.includes('paid')) typeCell.font = { color: { argb: 'FF22C55E' }, bold: true };
-        else if (typeStr.includes('unpaid') || typeStr.includes('loss')) typeCell.font = { color: { argb: 'FFEF4444' }, bold: true };
-        else if (typeStr.includes('permission')) typeCell.font = { color: { argb: 'FFF97316' }, bold: true };
-      });
-      applyHeaderStyle(leaveSheet);
-      applyBodyStyle(leaveSheet);
-      autoWidth(leaveSheet);
-
-      // 6. Assigned Assets
-      const assetSheet = workbook.addWorksheet('Assigned Assets');
-      assetSheet.columns = [
-        { header: 'Employee ID', key: 'employee', width: 15 },
-        { header: 'Asset Name', key: 'name', width: 25 },
-        { header: 'Category', key: 'category', width: 20 },
-        { header: 'Serial No', key: 'serial', width: 20 },
-        { header: 'Assigned On', key: 'date', width: 15 },
-      ];
-      assets.data.forEach((a: any) => {
-        assetSheet.addRow({
-          employee: a.assigned_to || '-',
-          name: a.asset_name || '-',
-          category: a.asset_category || '-',
-          serial: a.serial_no || '-',
-          date: a.assigned_on ? fDate(a.assigned_on, 'DD-MM-YYYY') : '-'
-        });
-      });
-      applyHeaderStyle(assetSheet);
-      applyBodyStyle(assetSheet);
-      autoWidth(assetSheet);
-
-      // 7. Salary Slips
-      const salarySheet = workbook.addWorksheet('Salary Slips');
-      salarySheet.columns = [
-        { header: 'Slip ID', key: 'name', width: 20 },
-        { header: 'Employee', key: 'employee', width: 15 },
-        { header: 'Period Start', key: 'start', width: 15 },
-        { header: 'Period End', key: 'end', width: 15 },
-        { header: 'Gross Pay', key: 'gross', width: 15 },
-        { header: 'Net Pay', key: 'net', width: 15 },
-        { header: 'Status', key: 'status', width: 15 },
-      ];
-      salaries.data.forEach((s: any) => {
-        const status = s.docstatus === 1 ? 'Submitted' : 'Draft';
-        const row = salarySheet.addRow({
-          name: s.name,
-          employee: s.employee,
-          start: fDate(s.pay_period_start, 'DD-MM-YYYY'),
-          end: fDate(s.pay_period_end, 'DD-MM-YYYY'),
-          gross: s.grand_gross_pay || 0,
-          net: s.grand_net_pay || 0,
-          status
-        });
-      });
-
-      applyHeaderStyle(salarySheet);
-      applyBodyStyle(salarySheet);
-
-      // Apply Conditional Formatting for Salary Slips
-      salarySheet.eachRow((row, rowNumber) => {
-        if (rowNumber > 1) {
-          const statusCell = row.getCell(7);
-          if (statusCell.value === 'Draft') {
-            statusCell.font = { color: { argb: 'FFCA8A04' }, bold: true };
-          }
-        }
-      });
-
-      autoWidth(salarySheet);
-
-      const buffer = await workbook.xlsx.writeBuffer();
-      saveAs(new Blob([buffer]), `Employee_Overall_Report_${dayjs().format('YYYY-MM-DD')}.xlsx`);
+      await exportEmployeesInTemplateFormat(payload);
       enqueueSnackbar('Excel exported successfully!', { variant: 'success' });
     } catch (error) {
       console.error('Export failed:', error);
@@ -1307,68 +764,9 @@ export function EmployeeOverallReportView() {
             boxShadow: 'none',
           }}
         >
-          {/* Top Action Bar: Quick Presets & Export Buttons */}
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            alignItems={{ xs: 'flex-start', sm: 'center' }}
-            justifyContent="space-between"
-            gap={1.5}
-            flexWrap="wrap"
-          >
-            {/* Quick Presets */}
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ gap: 0.75 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: 'text.secondary',
-                  fontWeight: 700,
-                  mr: 0.5,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  fontSize: '0.7rem',
-                }}
-              >
-                <Iconify icon={"solar:calendar-linear" as any} width={15} />
-                Quick Range:
-              </Typography>
-              {[
-                { key: 'today', label: 'Today' },
-                { key: 'yesterday', label: 'Yesterday' },
-                { key: 'last7', label: 'Last 7 Days' },
-                { key: 'thisMonth', label: 'This Month' },
-                { key: 'lastMonth', label: 'Last Month' },
-              ].map((p) => {
-                const active = isPresetActive(p.key);
-                return (
-                  <Chip
-                    key={p.key}
-                    label={p.label}
-                    size="small"
-                    clickable
-                    onClick={() => handlePreset(p.key as any)}
-                    sx={{
-                      fontWeight: active ? 700 : 500,
-                      fontSize: '0.75rem',
-                      height: 26,
-                      bgcolor: active ? 'primary.main' : 'background.paper',
-                      color: active ? '#fff' : 'text.primary',
-                      border: (t) => `1px solid ${active ? t.palette.primary.main : t.palette.divider}`,
-                      boxShadow: active ? (t) => `0 2px 8px ${alpha(t.palette.primary.main, 0.28)}` : 'none',
-                      '&:hover': {
-                        bgcolor: active ? 'primary.dark' : 'action.hover',
-                      },
-                    }}
-                  />
-                );
-              })}
-            </Stack>
-
-            {/* Export Buttons */}
-            {canExport && (
-              <Stack direction="row" spacing={1.25} alignItems="center" sx={{ ml: { xs: 0, sm: 'auto' } }}>
+          {/* Top Action Bar: Export Buttons */}
+          {canExport && (
+            <Stack direction="row" spacing={1.25} alignItems="center" justifyContent="flex-end">
                 <Button
                   variant="contained"
                   startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <Iconify icon={"solar:export-bold" as any} width={18} />}
@@ -1433,10 +831,11 @@ export function EmployeeOverallReportView() {
                   {exportingPdf ? 'Exporting...' : 'Export PDF'}
                 </Button>
               </Stack>
-            )}
-          </Stack>
+          )}
 
-          <Divider sx={{ borderStyle: 'dashed', borderColor: (t) => alpha('#10b981', 0.16) }} />
+          {canExport && (
+            <Divider sx={{ borderStyle: 'dashed', borderColor: (t) => alpha('#10b981', 0.16) }} />
+          )}
 
           {/* Filter Inputs Grid */}
           <Box
@@ -1447,102 +846,11 @@ export function EmployeeOverallReportView() {
               gridTemplateColumns: {
                 xs: 'repeat(1, 1fr)',
                 sm: 'repeat(2, 1fr)',
-                md: '170px 170px 1fr 1fr 160px',
+                md: '1fr 200px 200px',
               },
               alignItems: 'center',
             }}
           >
-            <LocalizationProvider dateAdapter={AdapterDayjs}>
-              <DatePicker
-                label="From Date"
-                format="DD-MM-YYYY"
-                value={joiningDateFrom}
-                onChange={(newValue) => setJoiningDateFrom(newValue)}
-                sx={{
-                  bgcolor: 'background.paper',
-                  borderRadius: 1.5,
-                  '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                  '& .MuiInputBase-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                }}
-                slotProps={{
-                  textField: {
-                    size: 'small',
-                    fullWidth: true,
-                    sx: {
-                      bgcolor: 'background.paper',
-                      borderRadius: 1.5,
-                      '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                      '& .MuiInputBase-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                    },
-                  },
-                }}
-              />
-              <DatePicker
-                label="To Date"
-                format="DD-MM-YYYY"
-                value={joiningDateTo}
-                onChange={(newValue) => setJoiningDateTo(newValue)}
-                sx={{
-                  bgcolor: 'background.paper',
-                  borderRadius: 1.5,
-                  '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                  '& .MuiInputBase-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                }}
-                slotProps={{
-                  textField: {
-                    size: 'small',
-                    fullWidth: true,
-                    sx: {
-                      bgcolor: 'background.paper',
-                      borderRadius: 1.5,
-                      '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                      '& .MuiInputBase-root': { bgcolor: 'background.paper', borderRadius: 1.5 },
-                    },
-                  },
-                }}
-              />
-            </LocalizationProvider>
-
-            <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}>
-              <Select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                displayEmpty
-              >
-                <MenuItem value="all">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'text.disabled' }} />
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>All Status</Typography>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value="Active">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#059669' }}>Active</Typography>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value="Inactive">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#ef4444' }} />
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#dc2626' }}>Inactive</Typography>
-                  </Stack>
-                </MenuItem>
-                <MenuItem value="Left">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f59e0b' }} />
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#d97706' }}>Left</Typography>
-                  </Stack>
-                </MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}>
-              <Select value={order} onChange={handleSortChange}>
-                <MenuItem value="desc">Newest First</MenuItem>
-                <MenuItem value="asc">Oldest First</MenuItem>
-              </Select>
-            </FormControl>
-
             <Autocomplete
               multiple
               disableCloseOnSelect
@@ -1584,6 +892,46 @@ export function EmployeeOverallReportView() {
                 />
               )}
             />
+
+            <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}>
+              <Select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                displayEmpty
+              >
+                <MenuItem value="all">
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'text.disabled' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>All Status</Typography>
+                  </Stack>
+                </MenuItem>
+                <MenuItem value="Active">
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#059669' }}>Active</Typography>
+                  </Stack>
+                </MenuItem>
+                <MenuItem value="Inactive">
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#ef4444' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#dc2626' }}>Inactive</Typography>
+                  </Stack>
+                </MenuItem>
+                <MenuItem value="Left">
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f59e0b' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#d97706' }}>Left</Typography>
+                  </Stack>
+                </MenuItem>
+              </Select>
+            </FormControl>
+
+            <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}>
+              <Select value={order} onChange={handleSortChange}>
+                <MenuItem value="desc">Newest First</MenuItem>
+                <MenuItem value="asc">Oldest First</MenuItem>
+              </Select>
+            </FormControl>
           </Box>
 
           <Box sx={{ mt: 2 }}>
@@ -1631,6 +979,7 @@ export function EmployeeOverallReportView() {
                       />
                     </TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee Type</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Department</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Designation</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Joining Date</TableCell>
@@ -1641,7 +990,7 @@ export function EmployeeOverallReportView() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={7} align="center" sx={{ py: 10 }}>
+                      <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
                         <CircularProgress sx={{ color: '#059669' }} />
                       </TableCell>
                     </TableRow>
@@ -1661,31 +1010,16 @@ export function EmployeeOverallReportView() {
                               <Checkbox checked={isSelected} onClick={(event) => handleClick(event, row.name)} />
                             </TableCell>
                             <TableCell>
-                              <Stack direction="row" alignItems="center" spacing={2}>
-                                <Avatar
-                                  src={row.profile_picture || ''}
-                                  alt={row.employee_name}
-                                  sx={{
-                                    width: 36,
-                                    height: 36,
-                                    fontSize: 14,
-                                    fontWeight: 'bold',
-                                    bgcolor: stringToColor(row.employee_name),
-                                    color: stringToDarkColor(row.employee_name),
-                                  }}
-                                >
-                                  {row.employee_name?.charAt(0).toUpperCase()}
-                                </Avatar>
-                                <Stack spacing={0.25}>
-                                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                                    {row.employee_name}
-                                  </Typography>
-                                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                                    ID: {row.name}
-                                  </Typography>
-                                </Stack>
+                              <Stack spacing={0.25}>
+                                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                  {row.employee_name}
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                                  ID: {row.name}
+                                </Typography>
                               </Stack>
                             </TableCell>
+                            <TableCell>{row.employee_type || '-'}</TableCell>
                             <TableCell>{row.department}</TableCell>
                             <TableCell>{row.designation}</TableCell>
                             <TableCell>{fDate(row.date_of_joining, 'DD-MM-YYYY')}</TableCell>
@@ -1715,7 +1049,7 @@ export function EmployeeOverallReportView() {
 
                       {data.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={7} align="center" sx={{ py: 10 }}>
+                          <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
                             <Stack spacing={1} alignItems="center">
                               <Iconify icon={"eva:slash-outline" as any} width={48} sx={{ color: 'text.disabled' }} />
                               <Typography variant="body2" sx={{ color: 'text.disabled' }}>No Employees found</Typography>
