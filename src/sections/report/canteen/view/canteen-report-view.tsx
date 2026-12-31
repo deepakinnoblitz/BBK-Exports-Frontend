@@ -57,6 +57,7 @@ import { useAuth } from 'src/auth/auth-context';
 
 import { CanteenCalendar } from './canteen-calendar';
 import { CanteenDetailsDialog } from '../canteen-details-dialog';
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
 
 // ----------------------------------------------------------------------
 
@@ -98,6 +99,10 @@ export function CanteenReportView() {
   const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
   const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
   const [employee, setEmployee] = useState<string[]>([]);
+  const [department, setDepartment] = useState<string[]>([]);
+  const [designation, setDesignation] = useState<string[]>([]);
+  const [line, setLine] = useState<string[]>([]);
+  const [employeeType, setEmployeeType] = useState<string[]>([]);
   const [mealType, setMealType] = useState('all');
   const [status, setStatus] = useState('all');
   const [sortBy, setSortBy] = useState('date_asc');
@@ -377,6 +382,10 @@ export function CanteenReportView() {
       if (fromDate) filters.from_date = fromDate.format('YYYY-MM-DD');
       if (toDate) filters.to_date = toDate.format('YYYY-MM-DD');
       if (employee.length > 0) filters.employee = employee;
+      if (department.length > 0) filters.department = department;
+      if (designation.length > 0) filters.designation = designation;
+      if (line.length > 0) filters.line = line;
+      if (employeeType.length > 0) filters.employee_type = employeeType;
       if (mealType !== 'all') filters.meal_type = mealType;
       if (status !== 'all') filters.status = status;
 
@@ -425,7 +434,7 @@ export function CanteenReportView() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, employee, mealType, status, sortBy, enqueueSnackbar]);
+  }, [fromDate, toDate, employee, department, designation, line, employeeType, mealType, status, sortBy, enqueueSnackbar]);
 
   useEffect(() => {
     if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -489,6 +498,10 @@ export function CanteenReportView() {
     setMealType('all');
     setStatus('all');
     setSortBy('date_asc');
+    setDepartment([]);
+    setDesignation([]);
+    setLine([]);
+    setEmployeeType([]);
     setSelected([]);
   };
 
@@ -1295,6 +1308,21 @@ export function CanteenReportView() {
               )}
             />
           </Box>
+
+          {isHR && (
+            <Box sx={{ mt: 2 }}>
+              <ReportAttributeFilters
+                department={department}
+                onDepartmentChange={setDepartment}
+                designation={designation}
+                onDesignationChange={setDesignation}
+                line={line}
+                onLineChange={setLine}
+                employeeType={employeeType}
+                onEmployeeTypeChange={setEmployeeType}
+              />
+            </Box>
+          )}
         </Card>
 
         {/* KPI Summary Cards */}

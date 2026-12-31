@@ -98,6 +98,9 @@ export interface OvertimeEmployeeSummaryRow {
     employee_type: string;
     department: string;
     line_order: string;
+    line_status?: string;
+    date_of_joining?: string;
+    gender?: string;
     ot_days: number;
     official_ot_minutes: number;
     extra_ot_minutes: number;
@@ -113,6 +116,9 @@ export interface OvertimeDetailedLogRow {
     employee_type: string;
     department: string;
     line_order: string;
+    line_status?: string;
+    date_of_joining?: string;
+    gender?: string;
     shift: string;
     in_time: string;
     out_time: string;
@@ -136,9 +142,10 @@ export async function fetchOvertimeReport(params?: {
     from_date?: string;
     to_date?: string;
     employee?: string[];
-    employee_type?: string;
-    department?: string;
-    line_order?: string;
+    employee_type?: string[];
+    department?: string[];
+    line_order?: string[];
+    designation?: string[];
     shift?: string;
     min_ot?: string;
     max_ot?: string;
@@ -149,14 +156,17 @@ export async function fetchOvertimeReport(params?: {
     if (params?.employee && params.employee.length > 0) {
         query.append('employee', JSON.stringify(params.employee));
     }
-    if (params?.employee_type && params.employee_type !== 'all') {
-        query.append('employee_type', params.employee_type);
+    if (params?.employee_type && params.employee_type.length > 0) {
+        query.append('employee_type', JSON.stringify(params.employee_type));
     }
-    if (params?.department && params.department !== 'all') {
-        query.append('department', params.department);
+    if (params?.department && params.department.length > 0) {
+        query.append('department', JSON.stringify(params.department));
     }
-    if (params?.line_order && params.line_order !== 'all') {
-        query.append('line_order', params.line_order);
+    if (params?.line_order && params.line_order.length > 0) {
+        query.append('line_order', JSON.stringify(params.line_order));
+    }
+    if (params?.designation && params.designation.length > 0) {
+        query.append('designation', JSON.stringify(params.designation));
     }
     if (params?.shift && params.shift !== 'all') {
         query.append('shift', params.shift);

@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
@@ -18,8 +18,12 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
+import { getDoctypeList } from 'src/api/leads';
+
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+
+import { MultiSelectFilter, TimeFilterControl, DEFAULT_TIME_FILTER } from 'src/sections/report/components/report-attribute-filters';
 
 // ----------------------------------------------------------------------
 
@@ -48,6 +52,38 @@ export function AttendanceTableFiltersDrawer({
 }: Props) {
     const [openStartDate, setOpenStartDate] = useState(false);
     const [openEndDate, setOpenEndDate] = useState(false);
+    const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
+    const [designationOptions, setDesignationOptions] = useState<string[]>([]);
+    const [employeeTypeOptions, setEmployeeTypeOptions] = useState<string[]>([]);
+    const [lineOptions, setLineOptions] = useState<string[]>([]);
+    const [shiftOptions, setShiftOptions] = useState<string[]>([]);
+
+    useEffect(() => {
+        if (!open) return;
+        getDoctypeList('Employee', ['department', 'designation', 'employee_type', 'line_order'], {}, 2000)
+            .then((list) => {
+                const rows = list || [];
+                setDepartmentOptions(
+                    Array.from(new Set(rows.map((r: any) => r.department).filter(Boolean))).sort() as string[]
+                );
+                setDesignationOptions(
+                    Array.from(new Set(rows.map((r: any) => r.designation).filter(Boolean))).sort() as string[]
+                );
+                setEmployeeTypeOptions(
+                    Array.from(new Set(rows.map((r: any) => r.employee_type).filter(Boolean))).sort() as string[]
+                );
+                setLineOptions(
+                    Array.from(new Set(rows.map((r: any) => r.line_order).filter(Boolean))).sort() as string[]
+                );
+            })
+            .catch(console.error);
+
+        getDoctypeList('Shift', ['name'], {}, 200)
+            .then((list) => {
+                setShiftOptions((list || []).map((s: any) => s.name).filter(Boolean).sort());
+            })
+            .catch(console.error);
+    }, [open]);
 
     const handleStartDateSelect = (newValue: any) => {
         onFilters({ startDate: newValue ? newValue.format('YYYY-MM-DD') : null });
@@ -401,6 +437,58 @@ export function AttendanceTableFiltersDrawer({
                                 </Select>
                             </FormControl>
                         </Stack>
+
+                        <TimeFilterControl
+                            label="In Time"
+                            value={filters.inTimeFilter || DEFAULT_TIME_FILTER}
+                            onChange={(next) => onFilters({ inTimeFilter: next })}
+                        />
+
+                        <TimeFilterControl
+                            label="Out Time"
+                            value={filters.outTimeFilter || DEFAULT_TIME_FILTER}
+                            onChange={(next) => onFilters({ outTimeFilter: next })}
+                        />
+
+                        {isHR && (
+                            <>
+                                <MultiSelectFilter
+                                    label="Department"
+                                    placeholder="All Departments"
+                                    options={departmentOptions}
+                                    value={filters.department || []}
+                                    onChange={(next) => onFilters({ department: next })}
+                                />
+                                <MultiSelectFilter
+                                    label="Designation"
+                                    placeholder="All Designations"
+                                    options={designationOptions}
+                                    value={filters.designation || []}
+                                    onChange={(next) => onFilters({ designation: next })}
+                                />
+                                <MultiSelectFilter
+                                    label="Employee Type"
+                                    placeholder="All Employee Types"
+                                    options={employeeTypeOptions}
+                                    value={filters.employeeType || []}
+                                    onChange={(next) => onFilters({ employeeType: next })}
+                                />
+                                <MultiSelectFilter
+                                    label="Line"
+                                    placeholder="All Lines"
+                                    options={lineOptions}
+                                    value={filters.line || []}
+                                    onChange={(next) => onFilters({ line: next })}
+                                />
+                                <MultiSelectFilter
+                                    label="Shift"
+                                    placeholder="All Shifts"
+                                    options={shiftOptions}
+                                    value={filters.shift || []}
+                                    onChange={(next) => onFilters({ shift: next })}
+                                />
+                            </>
+                        )}
 
                     </Stack>
                 </LocalizationProvider>

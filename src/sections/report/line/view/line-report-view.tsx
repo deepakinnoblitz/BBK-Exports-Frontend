@@ -58,6 +58,7 @@ import { useAuth } from 'src/auth/auth-context';
 
 import { LineCalendar } from './line-calendar';
 import { LineDetailsDialog } from '../line-details-dialog';
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
 
 // ----------------------------------------------------------------------
 
@@ -103,6 +104,9 @@ export function LineReportView() {
   const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
   const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
   const [employee, setEmployee] = useState<string[]>([]);
+  const [department, setDepartment] = useState<string[]>([]);
+  const [designation, setDesignation] = useState<string[]>([]);
+  const [employeeType, setEmployeeType] = useState<string[]>([]);
   const [lineFilter, setLineFilter] = useState('all');
   const [sortBy, setSortBy] = useState('date_asc');
   const [currentView, setCurrentView] = useState<'list' | 'calendar' | 'muster'>('list');
@@ -241,6 +245,9 @@ export function LineReportView() {
         to_date: toDate.format('YYYY-MM-DD'),
       };
       if (employee.length > 0) filters.employee = employee;
+      if (department.length > 0) filters.department = department;
+      if (designation.length > 0) filters.designation = designation;
+      if (employeeType.length > 0) filters.employee_type = employeeType;
       if (lineFilter !== 'all') filters.line = lineFilter;
 
       let result: any = null;
@@ -250,6 +257,9 @@ export function LineReportView() {
           to_date: filters.to_date,
         });
         if (filters.employee) queryParams.set('employee', JSON.stringify(filters.employee));
+        if (filters.department) queryParams.set('department', JSON.stringify(filters.department));
+        if (filters.designation) queryParams.set('designation', JSON.stringify(filters.designation));
+        if (filters.employee_type) queryParams.set('employee_type', JSON.stringify(filters.employee_type));
         if (filters.line) queryParams.set('line', filters.line);
 
         const res = await frappeRequest(
@@ -308,7 +318,7 @@ export function LineReportView() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, employee, lineFilter, sortBy, enqueueSnackbar]);
+  }, [fromDate, toDate, employee, department, designation, employeeType, lineFilter, sortBy, enqueueSnackbar]);
 
   useEffect(() => {
     if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -380,6 +390,9 @@ export function LineReportView() {
     }
     setLineFilter('all');
     setSortBy('date_asc');
+    setDepartment([]);
+    setDesignation([]);
+    setEmployeeType([]);
     setSelected([]);
   };
 
@@ -1121,6 +1134,18 @@ export function LineReportView() {
                 )}
               />
             </Box>
+
+            {isHR && (
+              <ReportAttributeFilters
+                department={department}
+                onDepartmentChange={setDepartment}
+                designation={designation}
+                onDesignationChange={setDesignation}
+                showLine={false}
+                employeeType={employeeType}
+                onEmployeeTypeChange={setEmployeeType}
+              />
+            )}
           </Stack>
         </Card>
 

@@ -56,6 +56,8 @@ import { LeaveAllocationDetailsDialog } from 'src/sections/leaves/allocations/le
 
 import { useAuth } from 'src/auth/auth-context';
 
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
+
 const isRowInMonth = (row: any, month: dayjs.Dayjs) => {
     if (!row.from_date || !row.to_date) return false;
     const monthStart = month.startOf('month');
@@ -85,6 +87,10 @@ export function LeaveAllocationReportView() {
     const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
     const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
     const [employee, setEmployee] = useState<string[]>([]);
+    const [department, setDepartment] = useState<string[]>([]);
+    const [designation, setDesignation] = useState<string[]>([]);
+    const [line, setLine] = useState<string[]>([]);
+    const [employeeType, setEmployeeType] = useState<string[]>([]);
     const [leaveType, setLeaveType] = useState('all');
     const [sortBy, setSortBy] = useState('date_desc');
     const [openExportDialog, setOpenExportDialog] = useState(false);
@@ -241,6 +247,10 @@ export function LeaveAllocationReportView() {
             if (fromDate) filters.from_date = fromDate.format('YYYY-MM-DD');
             if (toDate) filters.to_date = toDate.format('YYYY-MM-DD');
             if (employee.length > 0) filters.employee = employee;
+            if (department.length > 0) filters.department = department;
+            if (designation.length > 0) filters.designation = designation;
+            if (line.length > 0) filters.line = line;
+            if (employeeType.length > 0) filters.employee_type = employeeType;
             if (leaveType !== 'all') filters.leave_type = leaveType;
 
             // Fetch allocations from Leave Allocation Report Script Report
@@ -288,7 +298,7 @@ export function LeaveAllocationReportView() {
         } finally {
             setLoading(false);
         }
-    }, [fromDate, toDate, employee, leaveType, sortBy]);
+    }, [fromDate, toDate, employee, department, designation, line, employeeType, leaveType, sortBy]);
 
     useEffect(() => {
         if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -311,6 +321,10 @@ export function LeaveAllocationReportView() {
         }
         setLeaveType('all');
         setSortBy('date_desc');
+        setDepartment([]);
+        setDesignation([]);
+        setLine([]);
+        setEmployeeType([]);
     };
 
     useEffect(() => {
@@ -983,6 +997,21 @@ export function LeaveAllocationReportView() {
                             )}
                         />
                     </Box>
+
+                    {isHR && (
+                        <Box sx={{ mt: 2 }}>
+                            <ReportAttributeFilters
+                                department={department}
+                                onDepartmentChange={setDepartment}
+                                designation={designation}
+                                onDesignationChange={setDesignation}
+                                line={line}
+                                onLineChange={setLine}
+                                employeeType={employeeType}
+                                onEmployeeTypeChange={setEmployeeType}
+                            />
+                        </Box>
+                    )}
                 </Card>
 
                 <Box

@@ -61,6 +61,12 @@ import { AttendanceDetailsDialog } from '../attendance-details-dialog';
 import { LeavesDetailsDialog } from '../../leaves/leaves-details-dialog';
 import { exportDailyReportToExcel } from './daily-report-excel-exporter';
 import { AttendanceDailyReportView } from './attendance-daily-report-view';
+import {
+    TimeFilterControl,
+    DEFAULT_TIME_FILTER,
+    type TimeFilterValue,
+    ReportAttributeFilters,
+} from '../../components/report-attribute-filters';
 
 
 export function AttendanceReportView() {
@@ -85,6 +91,12 @@ export function AttendanceReportView() {
     const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
     const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
     const [employee, setEmployee] = useState<string[]>([]);
+    const [department, setDepartment] = useState<string[]>([]);
+    const [designation, setDesignation] = useState<string[]>([]);
+    const [line, setLine] = useState<string[]>([]);
+    const [employeeType, setEmployeeType] = useState<string[]>([]);
+    const [inTimeFilter, setInTimeFilter] = useState<TimeFilterValue>(DEFAULT_TIME_FILTER);
+    const [outTimeFilter, setOutTimeFilter] = useState<TimeFilterValue>(DEFAULT_TIME_FILTER);
     const [status, setStatus] = useState('all');
     const [sortBy, setSortBy] = useState('date_asc');
     const [currentView, setCurrentView] = useState<'list' | 'calendar' | 'muster' | 'daily'>('list');
@@ -454,7 +466,21 @@ export function AttendanceReportView() {
             if (fromDate) filters.from_date = fromDate.format('YYYY-MM-DD');
             if (toDate) filters.to_date = toDate.format('YYYY-MM-DD');
             if (employee.length > 0) filters.employee = employee;
+            if (department.length > 0) filters.department = department;
+            if (designation.length > 0) filters.designation = designation;
+            if (line.length > 0) filters.line = line;
+            if (employeeType.length > 0) filters.employee_type = employeeType;
             if (status !== 'all') filters.status = status;
+            if (inTimeFilter.operator) {
+                filters.in_time_op = inTimeFilter.operator;
+                if (inTimeFilter.time) filters.in_time_val = inTimeFilter.time;
+                if (inTimeFilter.toTime) filters.in_time_to = inTimeFilter.toTime;
+            }
+            if (outTimeFilter.operator) {
+                filters.out_time_op = outTimeFilter.operator;
+                if (outTimeFilter.time) filters.out_time_val = outTimeFilter.time;
+                if (outTimeFilter.toTime) filters.out_time_to = outTimeFilter.toTime;
+            }
 
             const result = await runReport('Attendance Report', filters);
             let finalData = result.result || [];
@@ -507,7 +533,7 @@ export function AttendanceReportView() {
         } finally {
             setLoading(false);
         }
-    }, [fromDate, toDate, employee, status, sortBy]);
+    }, [fromDate, toDate, employee, department, designation, line, employeeType, status, sortBy, inTimeFilter, outTimeFilter]);
 
     useEffect(() => {
         if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -530,6 +556,12 @@ export function AttendanceReportView() {
         }
         setStatus('all');
         setSortBy('date_asc');
+        setDepartment([]);
+        setDesignation([]);
+        setLine([]);
+        setEmployeeType([]);
+        setInTimeFilter(DEFAULT_TIME_FILTER);
+        setOutTimeFilter(DEFAULT_TIME_FILTER);
     };
 
 
@@ -1420,6 +1452,43 @@ export function AttendanceReportView() {
                             )}
                         />
                     </Box>
+
+                    {isHR && (
+                        <Box sx={{ mt: 2 }}>
+                            <ReportAttributeFilters
+                                department={department}
+                                onDepartmentChange={setDepartment}
+                                designation={designation}
+                                onDesignationChange={setDesignation}
+                                line={line}
+                                onLineChange={setLine}
+                                employeeType={employeeType}
+                                onEmployeeTypeChange={setEmployeeType}
+                            />
+                        </Box>
+                    )}
+
+                    <Box
+                        sx={{
+                            mt: 2,
+                            display: 'grid',
+                            gap: 1.5,
+                            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                        }}
+                    >
+                        <TimeFilterControl
+                            label="In Time"
+                            value={inTimeFilter}
+                            onChange={setInTimeFilter}
+                            compact
+                        />
+                        <TimeFilterControl
+                            label="Out Time"
+                            value={outTimeFilter}
+                            onChange={setOutTimeFilter}
+                            compact
+                        />
+                    </Box>
                 </Card>
 
                 <Stack spacing={2}>
@@ -1636,21 +1705,28 @@ export function AttendanceReportView() {
                                                                                     );
                                                                                 }
                                                                                 return (
-                                                                                    <Label
-                                                                                        variant="soft"
-                                                                                        color={
-                                                                                            (row.status === 'Present' && 'success') ||
-                                                                                            (row.status === 'Absent' && 'error') ||
-                                                                                            (row.status === 'Half Day' && 'warning') ||
-                                                                                            (row.status === 'Missing' && 'warning') ||
-                                                                                            (row.status === 'On Leave' && 'info') ||
-                                                                                            (row.status === 'Holiday' && 'secondary') ||
-                                                                                            (row.status === 'Compensatory Off' && 'secondary') ||
-                                                                                            'default'
-                                                                                        }
-                                                                                    >
-                                                                                        {row.status}
-                                                                                    </Label>
+                                                                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: 'flex-start' }}>
+                                                                                        <Label
+                                                                                            variant="soft"
+                                                                                            color={
+                                                                                                (row.status === 'Present' && 'success') ||
+                                                                                                (row.status === 'Absent' && 'error') ||
+                                                                                                (row.status === 'Half Day' && 'warning') ||
+                                                                                                (row.status === 'Missing' && 'warning') ||
+                                                                                                (row.status === 'On Leave' && 'info') ||
+                                                                                                (row.status === 'Holiday' && 'secondary') ||
+                                                                                                (row.status === 'Compensatory Off' && 'secondary') ||
+                                                                                                'default'
+                                                                                            }
+                                                                                        >
+                                                                                            {row.status}
+                                                                                        </Label>
+                                                                                        {(row.punching_status === 'Missing OUT' || row.punching_status === 'Missing IN') && (
+                                                                                            <Label variant="soft" color="warning" sx={{ fontSize: '0.68rem' }}>
+                                                                                                {row.punching_status === 'Missing OUT' ? 'OUT Punch Pending' : 'Missing IN'}
+                                                                                            </Label>
+                                                                                        )}
+                                                                                    </Box>
                                                                                 );
                                                                             })()}
                                                                         </TableCell>

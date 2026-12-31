@@ -2317,9 +2317,16 @@ export interface Shift {
     half_day_threshold_type?: 'By Working Hours' | 'By Timing';
     min_hours_for_half_day?: number;
     half_day_working_hours?: number;
+    present_grace_minutes?: number;
     half_day_cutoff_time?: string;
     include_lunch_for_half_day?: number | boolean;
     include_break_for_half_day?: number | boolean;
+    enable_early_in_adjustment?: number | boolean;
+    early_in_employee_types?: string;
+    early_in_target_time?: string;
+    enable_early_in_variation?: number | boolean;
+    early_in_variation_minutes?: number;
+    count_working_hours_from_adjusted_in?: number | boolean;
     description?: string;
     break_duration?: number;
     enable_auto_attendance?: boolean;

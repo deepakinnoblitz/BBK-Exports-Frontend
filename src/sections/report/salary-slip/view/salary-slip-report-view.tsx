@@ -49,6 +49,8 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 import { useAuth } from 'src/auth/auth-context';
 
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
+
 // ----------------------------------------------------------------------
 
 export function SalarySlipReportView() {
@@ -70,6 +72,10 @@ export function SalarySlipReportView() {
     const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
     const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
     const [employee, setEmployee] = useState<string[]>([]);
+    const [department, setDepartment] = useState<string[]>([]);
+    const [designation, setDesignation] = useState<string[]>([]);
+    const [line, setLine] = useState<string[]>([]);
+    const [employeeType, setEmployeeType] = useState<string[]>([]);
     const [sortBy, setSortBy] = useState('pay_period_start_desc');
 
     // Options
@@ -86,6 +92,15 @@ export function SalarySlipReportView() {
 
     // Selection
     const [selected, setSelected] = useState<string[]>([]);
+
+    const getOtAmount = (row: any) => {
+        const direct = Number(row?.ot_amount);
+        if (!Number.isNaN(direct) && direct > 0) return direct;
+        const otEarning = (row?.earnings || []).find((e: any) =>
+            String(e.component_name || '').toLowerCase().includes('overtime')
+        );
+        return Number(otEarning?.amount || 0);
+    };
 
     const isFilterApplied = !!fromDate && !!toDate;
 
@@ -162,6 +177,18 @@ export function SalarySlipReportView() {
             if (employee.length > 0) {
                 filterValues.employee = employee;
             }
+            if (department.length > 0) {
+                filterValues.department = department;
+            }
+            if (designation.length > 0) {
+                filterValues.designation = designation;
+            }
+            if (line.length > 0) {
+                filterValues.line = line;
+            }
+            if (employeeType.length > 0) {
+                filterValues.employee_type = employeeType;
+            }
 
             let orderBy = 'pay_period_start';
             let order: 'asc' | 'desc' = 'desc';
@@ -202,7 +229,7 @@ export function SalarySlipReportView() {
         } finally {
             setLoading(false);
         }
-    }, [fromDate, toDate, employee, sortBy, enqueueSnackbar]);
+    }, [fromDate, toDate, employee, department, designation, line, employeeType, sortBy, enqueueSnackbar]);
 
     useEffect(() => {
         if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -224,6 +251,10 @@ export function SalarySlipReportView() {
             setEmployee([user.employee]);
         }
         setSortBy('pay_period_start_desc');
+        setDepartment([]);
+        setDesignation([]);
+        setLine([]);
+        setEmployeeType([]);
     };
 
     const handleExport = async () => {
@@ -239,9 +270,15 @@ export function SalarySlipReportView() {
                 employee: employee.length > 0 ? employee : undefined,
             });
 
+            const filteredNames = new Set(reportData.map((r: any) => r.name));
+            const matchingSlips =
+                department.length > 0 || designation.length > 0 || line.length > 0 || employeeType.length > 0
+                    ? detailedSlips.filter((d: any) => filteredNames.has(d.name))
+                    : detailedSlips;
+
             const exportData = selected.length > 0
-                ? detailedSlips.filter((d: any) => selected.includes(d.name))
-                : detailedSlips;
+                ? matchingSlips.filter((d: any) => selected.includes(d.name))
+                : matchingSlips;
 
             mainSheet.columns = [
                 { header: 'Slip ID', key: 'name', width: 15 },
@@ -253,6 +290,8 @@ export function SalarySlipReportView() {
                 { header: 'Deductions', key: 'total_deduction', width: 15 },
                 { header: 'LOP Days', key: 'lop_days', width: 15 },
                 { header: 'LOP Amount', key: 'lop', width: 15 },
+                { header: 'Overtime (Hrs)', key: 'ot_hours', width: 15 },
+                { header: 'Overtime Pay', key: 'ot_amount', width: 15 },
                 { header: 'Net Salary', key: 'grand_net_pay', width: 15 },
             ];
 
@@ -276,6 +315,8 @@ export function SalarySlipReportView() {
                     total_deduction: row.total_deduction ?? 0,
                     lop_days: row.lop_days ?? 0,
                     lop: row.lop ?? 0,
+                    ot_hours: row.ot_hours ?? 0,
+                    ot_amount: getOtAmount(row),
                     grand_net_pay: row.grand_net_pay ?? row.net_pay ?? 0,
                 });
             });
@@ -323,6 +364,8 @@ export function SalarySlipReportView() {
                 { header: 'No of Leave', key: 'no_of_leave', width: 15 },
                 { header: 'No of Paid Leave', key: 'no_of_paid_leave', width: 15 },
                 { header: 'LOP Days', key: 'lop_days', width: 15 },
+                { header: 'Overtime (Hrs)', key: 'ot_hours', width: 15 },
+                { header: 'Overtime Pay', key: 'ot_amount', width: 15 },
             ];
 
             const earningColumns = uniqueEarnings.map((name: string) => ({
@@ -372,6 +415,8 @@ export function SalarySlipReportView() {
                     no_of_leave: row.no_of_leave ?? 0,
                     no_of_paid_leave: row.no_of_paid_leave ?? 0,
                     lop_days: row.lop_days ?? 0,
+                    ot_hours: row.ot_hours ?? 0,
+                    ot_amount: getOtAmount(row),
                     grand_gross_pay: row.grand_gross_pay ?? row.gross_pay ?? 0,
                     lop: row.lop ?? 0,
                     total_deduction: row.total_deduction ?? 0,
@@ -432,9 +477,15 @@ export function SalarySlipReportView() {
                 employee: employee.length > 0 ? employee : undefined,
             });
 
+            const filteredNames = new Set(reportData.map((r: any) => r.name));
+            const matchingSlips =
+                department.length > 0 || designation.length > 0 || line.length > 0 || employeeType.length > 0
+                    ? detailedSlips.filter((d: any) => filteredNames.has(d.name))
+                    : detailedSlips;
+
             const exportData = selected.length > 0
-                ? detailedSlips.filter((d: any) => selected.includes(d.name))
-                : detailedSlips;
+                ? matchingSlips.filter((d: any) => selected.includes(d.name))
+                : matchingSlips;
 
             if (exportData.length === 0) {
                 enqueueSnackbar('No data to export', { variant: 'warning' });
@@ -480,6 +531,8 @@ export function SalarySlipReportView() {
                 'Leave',
                 'Paid Leave',
                 'LOP Days',
+                'OT Hrs',
+                'OT Pay',
                 ...uniqueEarnings,
                 'Gross Pay',
                 ...uniqueDeductions,
@@ -504,6 +557,8 @@ export function SalarySlipReportView() {
                     row.no_of_leave ?? 0,
                     row.no_of_paid_leave ?? 0,
                     row.lop_days ?? 0,
+                    row.ot_hours ?? 0,
+                    fNumber(getOtAmount(row), { locale: hrSettings.default_locale }),
                 ];
 
                 // Add dynamic earnings
@@ -890,6 +945,21 @@ export function SalarySlipReportView() {
                             )}
                         />
                     </Box>
+
+                    {isHR && (
+                        <Box sx={{ mt: 2 }}>
+                            <ReportAttributeFilters
+                                department={department}
+                                onDepartmentChange={setDepartment}
+                                designation={designation}
+                                onDesignationChange={setDesignation}
+                                line={line}
+                                onLineChange={setLine}
+                                employeeType={employeeType}
+                                onEmployeeTypeChange={setEmployeeType}
+                            />
+                        </Box>
+                    )}
                 </Card>
 
                 <Box
@@ -926,6 +996,8 @@ export function SalarySlipReportView() {
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Employee</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Pay Period</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Gross Pay</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Overtime</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Overtime Pay</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Deductions</TableCell>
                                         <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Net Pay</TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary', position: 'sticky', right: 0, bgcolor: '#f4f6f8', zIndex: 11 }}>Actions</TableCell>
@@ -934,7 +1006,7 @@ export function SalarySlipReportView() {
                                 <TableBody>
                                     {loading ? (
                                         <TableRow>
-                                            <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
+                                            <TableCell colSpan={10} align="center" sx={{ py: 10 }}>
                                                 <CircularProgress sx={{ color: '#059669' }} />
                                             </TableCell>
                                         </TableRow>
@@ -980,6 +1052,13 @@ export function SalarySlipReportView() {
                                                                 <Box component="span" sx={{ fontFamily: 'Arial', mr: 0.2 }}>{hrSettings.currency_symbol}</Box>
                                                                 {fNumber(row.grand_gross_pay ?? row.gross_pay ?? 0, { locale: hrSettings.default_locale })}
                                                             </TableCell>
+                                                            <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                                                {row.ot_hours ?? 0} hrs
+                                                            </TableCell>
+                                                            <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'warning.dark' }}>
+                                                                <Box component="span" sx={{ fontFamily: 'Arial', mr: 0.2 }}>{hrSettings.currency_symbol}</Box>
+                                                                {fNumber(getOtAmount(row), { locale: hrSettings.default_locale })}
+                                                            </TableCell>
                                                             <TableCell sx={{ fontWeight: 700, color: 'error.main' }}>
                                                                 <Box component="span" sx={{ fontFamily: 'Arial', mr: 0.2 }}>{hrSettings.currency_symbol}</Box>
                                                                 {fNumber(row.total_deduction ?? 0, { locale: hrSettings.default_locale })}
@@ -999,7 +1078,7 @@ export function SalarySlipReportView() {
 
                                             {reportData.length === 0 && (
                                                 <TableRow>
-                                                    <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
+                                                    <TableCell colSpan={10} align="center" sx={{ py: 10 }}>
                                                         {!isFilterApplied ? (
                                                             <Stack spacing={1} alignItems="center">
                                                                 <Iconify icon={"solar:calendar-date-bold-duotone" as any} width={48} sx={{ color: 'text.disabled' }} />
