@@ -196,6 +196,11 @@ export interface HRDashboardData {
     today_absent?: number;
     today_missing?: number;
     missing_attendance: number;
+    punching_summary?: {
+        complete: number;
+        missing_in: number;
+        missing_out: number;
+    };
     factory_manpower?: FactoryManpowerData;
     weekly_present_absent?: Array<{ date: string; day: string; present: number; half_day?: number; absent: number; missing?: number }>;
     todays_leaves: Array<{ employee_name: string; employee: string }>;

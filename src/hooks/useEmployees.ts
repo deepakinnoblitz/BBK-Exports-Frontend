@@ -8,8 +8,8 @@ export function useEmployees(
     search: string,
     orderBy?: string,
     order?: 'asc' | 'desc',
-    filterDepartment?: string,
-    filterDesignation?: string,
+    filterDepartment?: string | string[],
+    filterDesignation?: string | string[],
     filterStatus?: string,
     filterCountry?: string,
     filterState?: string,
@@ -17,10 +17,10 @@ export function useEmployees(
     joiningDateFrom?: string | null,
     joiningDateTo?: string | null,
     filterEmployee?: string[],
-    filterEmployeeType?: string,
+    filterEmployeeType?: string | string[],
     filterProductionType?: string,
     filterSkill?: string,
-    filterLine?: string,
+    filterLine?: string | string[],
     filterShift?: string
 ) {
     const [data, setData] = useState<any[]>([]);
@@ -34,7 +34,11 @@ export function useEmployees(
             const or_filters: any[] = [];
 
             // Add department filter
-            if (filterDepartment && filterDepartment !== 'all') {
+            if (Array.isArray(filterDepartment)) {
+                if (filterDepartment.length > 0) {
+                    filters.push(['Employee', 'department', 'in', filterDepartment]);
+                }
+            } else if (filterDepartment && filterDepartment !== 'all') {
                 filters.push(['Employee', 'department', '=', filterDepartment]);
             }
  
@@ -55,7 +59,11 @@ export function useEmployees(
             }
 
             // Add designation filter
-            if (filterDesignation && filterDesignation !== 'all') {
+            if (Array.isArray(filterDesignation)) {
+                if (filterDesignation.length > 0) {
+                    filters.push(['Employee', 'designation', 'in', filterDesignation]);
+                }
+            } else if (filterDesignation && filterDesignation !== 'all') {
                 if (filterDesignation.length >= 2) {
                     filters.push(['Employee', 'designation', 'like', `%${filterDesignation}%`]);
                 } else {
@@ -93,7 +101,11 @@ export function useEmployees(
             }
 
             // Add employee type filter
-            if (filterEmployeeType && filterEmployeeType !== 'all') {
+            if (Array.isArray(filterEmployeeType)) {
+                if (filterEmployeeType.length > 0) {
+                    filters.push(['Employee', 'employee_type', 'in', filterEmployeeType]);
+                }
+            } else if (filterEmployeeType && filterEmployeeType !== 'all') {
                 filters.push(['Employee', 'employee_type', '=', filterEmployeeType]);
             }
 
@@ -108,7 +120,11 @@ export function useEmployees(
             }
 
             // Add line filter
-            if (filterLine && filterLine !== 'all') {
+            if (Array.isArray(filterLine)) {
+                if (filterLine.length > 0) {
+                    filters.push(['Employee', 'line_order', 'in', filterLine]);
+                }
+            } else if (filterLine && filterLine !== 'all') {
                 filters.push(['Employee', 'line_order', '=', filterLine]);
             }
 

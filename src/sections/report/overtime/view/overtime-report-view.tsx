@@ -15,9 +15,11 @@ import { useMemo, useState, useEffect, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
+import Radio from '@mui/material/Radio';
 import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
 import Select from '@mui/material/Select';
 import Divider from '@mui/material/Divider';
 import Popover from '@mui/material/Popover';
@@ -28,15 +30,20 @@ import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
+import RadioGroup from '@mui/material/RadioGroup';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+import DialogTitle from '@mui/material/DialogTitle';
 import FormControl from '@mui/material/FormControl';
 import Autocomplete from '@mui/material/Autocomplete';
 import { alpha, useTheme } from '@mui/material/styles';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
 import TableContainer from '@mui/material/TableContainer';
 import TablePagination from '@mui/material/TablePagination';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import CircularProgress from '@mui/material/CircularProgress';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -53,6 +60,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 import { useAuth } from 'src/auth/auth-context';
 
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
 import { AttendanceDetailsDialog } from '../../attendance/attendance-details-dialog';
 
 // ----------------------------------------------------------------------
@@ -80,6 +88,11 @@ const DEFAULT_SUMMARY: OvertimeReportSummary = {
   total_extra_ot_display: '0:00',
 };
 
+const formatMinutesHHMM = (mins: number) => {
+  const m = Math.max(0, Math.round(mins || 0));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+};
+
 const formatTime12h = (val?: string | null) => {
   if (!val) return '-';
   const s = String(val).trim();
@@ -93,7 +106,13 @@ export function OvertimeReportView() {
   const { user } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
 
-  const isSystemManager = Boolean(user?.roles?.includes('System Manager'));
+  const isSystemManager = Boolean(
+    user?.roles?.some((r: string) => ['System Manager', 'HR', 'HR Manager', 'Administrator'].includes(r))
+  );
+  const [currentView, setCurrentView] = useState<'list' | 'roster'>('list');
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [selectedExportView, setSelectedExportView] = useState<'list' | 'roster'>('list');
+  const [selectedOtExportType, setSelectedOtExportType] = useState<'both' | 'official' | 'extra'>('both');
   const actionPerms =
     user?.permissions?.actions?.my_attendance_report ||
     user?.permissions?.actions?.attendance_report ||
@@ -120,9 +139,10 @@ export function OvertimeReportView() {
   const [draftMaxOt, setDraftMaxOt] = useState<dayjs.Dayjs | null>(null);
   const [sortBy, setSortBy] = useState<string>('ot_desc');
   const [employee, setEmployee] = useState<string[]>([]);
-  const [employeeType, setEmployeeType] = useState<string | null>(null);
-  const [department, setDepartment] = useState<string | null>(null);
-  const [lineOrder, setLineOrder] = useState<string | null>(null);
+  const [employeeType, setEmployeeType] = useState<string[]>([]);
+  const [department, setDepartment] = useState<string[]>([]);
+  const [lineOrder, setLineOrder] = useState<string[]>([]);
+  const [designation, setDesignation] = useState<string[]>([]);
   const [shift, setShift] = useState<string | null>(null);
 
   // Pagination
@@ -131,25 +151,12 @@ export function OvertimeReportView() {
 
   // Master Options
   const [employeeOptions, setEmployeeOptions] = useState<any[]>([]);
-  const [employeeTypeOptions, setEmployeeTypeOptions] = useState<string[]>([]);
-  const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
-  const [lineOptions, setLineOptions] = useState<string[]>([]);
   const [shiftOptions, setShiftOptions] = useState<string[]>([]);
 
   useEffect(() => {
-    getDoctypeList('Employee', ['name', 'employee_name', 'employee_type', 'department', 'line_order'])
+    getDoctypeList('Employee', ['name', 'employee_name'])
       .then((list) => {
-        const rows = list || [];
-        setEmployeeOptions(rows);
-        setEmployeeTypeOptions(
-          Array.from(new Set(rows.map((r: any) => r.employee_type).filter(Boolean))).sort() as string[]
-        );
-        setDepartmentOptions(
-          Array.from(new Set(rows.map((r: any) => r.department).filter(Boolean))).sort() as string[]
-        );
-        setLineOptions(
-          Array.from(new Set(rows.map((r: any) => r.line_order).filter(Boolean))).sort() as string[]
-        );
+        setEmployeeOptions(list || []);
       })
       .catch(console.error);
 
@@ -167,9 +174,10 @@ export function OvertimeReportView() {
         from_date: fromDate ? fromDate.format('YYYY-MM-DD') : undefined,
         to_date: toDate ? toDate.format('YYYY-MM-DD') : undefined,
         employee,
-        employee_type: employeeType || 'all',
-        department: department || 'all',
-        line_order: lineOrder || 'all',
+        employee_type: employeeType,
+        department,
+        line_order: lineOrder,
+        designation,
         shift: shift || 'all',
         min_ot: minOt.trim() || undefined,
         max_ot: maxOt.trim() || undefined,
@@ -184,7 +192,7 @@ export function OvertimeReportView() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, employee, employeeType, department, lineOrder, shift, minOt, maxOt, enqueueSnackbar]);
+  }, [fromDate, toDate, employee, employeeType, department, lineOrder, designation, shift, minOt, maxOt, enqueueSnackbar]);
 
   useEffect(() => {
     fetchReport();
@@ -244,9 +252,10 @@ export function OvertimeReportView() {
     setMaxOt('');
     setSortBy('ot_desc');
     setEmployee([]);
-    setEmployeeType(null);
-    setDepartment(null);
-    setLineOrder(null);
+    setEmployeeType([]);
+    setDepartment([]);
+    setLineOrder([]);
+    setDesignation([]);
     setShift(null);
     setPage(0);
   };
@@ -276,7 +285,210 @@ export function OvertimeReportView() {
     [sortedLogs, page, rowsPerPage]
   );
 
-  const handleExportExcel = async () => {
+  const rosterDates = useMemo(() => {
+    if (!fromDate || !toDate) return [];
+    const start = fromDate.isAfter(toDate, 'day') ? toDate : fromDate;
+    const end = fromDate.isAfter(toDate, 'day') ? fromDate : toDate;
+    const dates: dayjs.Dayjs[] = [];
+    let cur = start.startOf('day');
+    const last = end.startOf('day');
+    while (!cur.isAfter(last, 'day') && dates.length < 62) {
+      dates.push(cur);
+      cur = cur.add(1, 'day');
+    }
+    return dates;
+  }, [fromDate, toDate]);
+
+  const rosterRows = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        employee: string;
+        employee_name: string;
+        employee_type: string;
+        line_order: string;
+        line_status: string;
+        date_of_joining: string;
+        gender: string;
+        logsByDate: Record<string, OvertimeDetailedLogRow>;
+        otDays: number;
+        totalOfficialMins: number;
+        totalExtraMins: number;
+      }
+    >();
+
+    detailedLogs.forEach((log) => {
+      let entry = map.get(log.employee);
+      if (!entry) {
+        entry = {
+          employee: log.employee,
+          employee_name: log.employee_name,
+          employee_type: log.employee_type || '',
+          line_order: log.line_order || '',
+          line_status: log.line_status || '',
+          date_of_joining: log.date_of_joining || '',
+          gender: log.gender || '',
+          logsByDate: {},
+          otDays: 0,
+          totalOfficialMins: 0,
+          totalExtraMins: 0,
+        };
+        map.set(log.employee, entry);
+      }
+      if (log.attendance_date) {
+        entry.logsByDate[log.attendance_date] = log;
+      }
+      entry.otDays += 1;
+      entry.totalOfficialMins += log.official_ot_minutes || 0;
+      entry.totalExtraMins += log.extra_ot_minutes || 0;
+    });
+
+    const list = Array.from(map.values());
+    if (sortBy === 'ot_desc') {
+      list.sort((a, b) => b.totalExtraMins + b.totalOfficialMins - (a.totalExtraMins + a.totalOfficialMins));
+    } else if (sortBy === 'ot_asc') {
+      list.sort((a, b) => a.totalExtraMins + a.totalOfficialMins - (b.totalExtraMins + b.totalOfficialMins));
+    } else if (sortBy === 'name_asc') {
+      list.sort((a, b) => a.employee_name.localeCompare(b.employee_name));
+    } else if (sortBy === 'name_desc') {
+      list.sort((a, b) => b.employee_name.localeCompare(a.employee_name));
+    }
+    return list;
+  }, [detailedLogs, sortBy]);
+
+  const paginatedRosterRows = useMemo(
+    () => rosterRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
+    [rosterRows, page, rowsPerPage]
+  );
+
+  const handleViewChange = (nextView: 'list' | 'roster') => {
+    setCurrentView(nextView);
+    setPage(0);
+    if (nextView === 'roster' && fromDate && toDate && fromDate.isSame(toDate, 'day')) {
+      setFromDate(fromDate.startOf('month'));
+      setToDate(fromDate.isSame(dayjs(), 'month') ? dayjs() : fromDate.endOf('month'));
+    }
+  };
+
+  const handleExportExcel = async (
+    exportView: 'list' | 'roster' = selectedExportView,
+    otType: 'both' | 'official' | 'extra' = selectedOtExportType
+  ) => {
+    const effectiveOtType = isSystemManager ? otType : 'official';
+    const includeOfficial = effectiveOtType === 'both' || effectiveOtType === 'official';
+    const includeExtra = isSystemManager && (effectiveOtType === 'both' || effectiveOtType === 'extra');
+
+    if (exportView === 'roster') {
+      if (rosterRows.length === 0) return;
+      setExportingExcel(true);
+      try {
+        const workbook = new ExcelJS.Workbook();
+        const sheet = workbook.addWorksheet('Overtime Monthly Roster');
+        sheet.views = [{ state: 'frozen', xSplit: 3, ySplit: 1 }];
+
+        const headers = [
+          'S.No',
+          'Employee ID',
+          'Employee Name',
+          'DOJ',
+          'Gender',
+          'Employee Type',
+          'Line',
+          'Line Status',
+          ...rosterDates.map((d) => d.format('DD-MM')),
+          'OT Days',
+          ...(includeOfficial ? ['Total Official OT'] : []),
+          ...(includeExtra ? ['Total Extra OT'] : []),
+        ];
+        const headerRow = sheet.addRow(headers);
+        headerRow.height = 28;
+        headerRow.eachCell((cell) => {
+          cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0ea5e9' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF000000' } },
+            left: { style: 'thin', color: { argb: 'FF000000' } },
+            bottom: { style: 'thin', color: { argb: 'FF000000' } },
+            right: { style: 'thin', color: { argb: 'FF000000' } },
+          };
+        });
+
+        rosterRows.forEach((r, idx) => {
+          const dayCells = rosterDates.map((d) => {
+            const log = r.logsByDate[d.format('YYYY-MM-DD')];
+            if (!log) return '-';
+            if (includeOfficial && includeExtra) {
+              return log.extra_ot_minutes > 0
+                ? `Off: ${log.official_overtime}\nExt: ${log.unofficial_overtime}`
+                : `Off: ${log.official_overtime}`;
+            }
+            if (includeOfficial) {
+              return log.official_overtime;
+            }
+            return log.extra_ot_minutes > 0 ? log.unofficial_overtime : '-';
+          });
+          const row = sheet.addRow([
+            idx + 1,
+            r.employee,
+            r.employee_name,
+            r.date_of_joining ? dayjs(r.date_of_joining).format('DD-MM-YYYY') : '-',
+            r.gender || '-',
+            r.employee_type || '-',
+            r.line_order || '-',
+            r.line_status || '-',
+            ...dayCells,
+            r.otDays,
+            ...(includeOfficial ? [formatMinutesHHMM(r.totalOfficialMins)] : []),
+            ...(includeExtra ? [formatMinutesHHMM(r.totalExtraMins)] : []),
+          ]);
+          row.height = includeOfficial && includeExtra ? 28 : 20;
+          row.eachCell((cell, colNumber) => {
+            cell.alignment = {
+              vertical: 'middle',
+              horizontal: colNumber === 3 ? 'left' : 'center',
+              wrapText: true,
+            };
+            if (idx % 2 === 1) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+            }
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FF000000' } },
+              left: { style: 'thin', color: { argb: 'FF000000' } },
+              bottom: { style: 'thin', color: { argb: 'FF000000' } },
+              right: { style: 'thin', color: { argb: 'FF000000' } },
+            };
+          });
+        });
+
+        sheet.getColumn(1).width = 7;
+        sheet.getColumn(2).width = 14;
+        sheet.getColumn(3).width = 24;
+        sheet.getColumn(4).width = 13;
+        sheet.getColumn(5).width = 10;
+        sheet.getColumn(6).width = 16;
+        sheet.getColumn(7).width = 12;
+        sheet.getColumn(8).width = 14;
+        for (let i = 9; i < 9 + rosterDates.length; i++) {
+          sheet.getColumn(i).width = 12;
+        }
+        let totCol = 9 + rosterDates.length;
+        sheet.getColumn(totCol++).width = 10;
+        if (includeOfficial) sheet.getColumn(totCol++).width = 16;
+        if (includeExtra) sheet.getColumn(totCol++).width = 16;
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        saveAs(new Blob([buffer]), `Overtime_Monthly_Roster_${dayjs().format('YYYYMMDD')}.xlsx`);
+        enqueueSnackbar('Monthly Roster Excel exported successfully', { variant: 'success' });
+      } catch (error) {
+        console.error('Excel export failed:', error);
+        enqueueSnackbar('Failed to export Excel', { variant: 'error' });
+      } finally {
+        setExportingExcel(false);
+      }
+      return;
+    }
+
     if (sortedLogs.length === 0) return;
     setExportingExcel(true);
     try {
@@ -296,8 +508,8 @@ export function OvertimeReportView() {
         'In Time',
         'Out Time',
         'Working Hours',
-        'Official OT (hrs)',
-        ...(isSystemManager ? ['Extra OT (hrs)'] : []),
+        ...(includeOfficial ? ['Official OT (hrs)'] : []),
+        ...(includeExtra ? ['Extra OT (hrs)'] : []),
         'Status',
       ];
       const headerRow = sheet.addRow(headers);
@@ -314,7 +526,11 @@ export function OvertimeReportView() {
         };
       });
 
-      const centeredCols = new Set([1, 2, 3, 9, 10, 11, 12, ...(isSystemManager ? [13, 14] : [13])]);
+      const otColCount = (includeOfficial ? 1 : 0) + (includeExtra ? 1 : 0);
+      const centeredCols = new Set([1, 2, 3, 9, 10, 11]);
+      for (let i = 0; i <= otColCount; i++) {
+        centeredCols.add(12 + i);
+      }
       sortedLogs.forEach((r, idx) => {
         const row = sheet.addRow([
           idx + 1,
@@ -328,8 +544,8 @@ export function OvertimeReportView() {
           r.in_time ? formatTime12h(r.in_time) : '-',
           r.out_time ? formatTime12h(r.out_time) : '-',
           r.working_hours_display || '0:00',
-          r.official_overtime,
-          ...(isSystemManager ? [r.unofficial_overtime] : []),
+          ...(includeOfficial ? [r.official_overtime] : []),
+          ...(includeExtra ? [r.unofficial_overtime] : []),
           r.status || '-',
         ]);
         row.height = 21;
@@ -350,7 +566,22 @@ export function OvertimeReportView() {
         });
       });
 
-      const colWidths = [8, 14, 16, 26, 16, 18, 12, 18, 12, 12, 15, 16, ...(isSystemManager ? [16] : []), 12];
+      const colWidths = [
+        8,
+        14,
+        16,
+        26,
+        16,
+        18,
+        12,
+        18,
+        12,
+        12,
+        15,
+        ...(includeOfficial ? [16] : []),
+        ...(includeExtra ? [16] : []),
+        12,
+      ];
       colWidths.forEach((w, i) => {
         sheet.getColumn(i + 1).width = w;
       });
@@ -366,7 +597,84 @@ export function OvertimeReportView() {
     }
   };
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (
+    exportView: 'list' | 'roster' = selectedExportView,
+    otType: 'both' | 'official' | 'extra' = selectedOtExportType
+  ) => {
+    const effectiveOtType = isSystemManager ? otType : 'official';
+    const includeOfficial = effectiveOtType === 'both' || effectiveOtType === 'official';
+    const includeExtra = isSystemManager && (effectiveOtType === 'both' || effectiveOtType === 'extra');
+
+    if (exportView === 'roster') {
+      if (rosterRows.length === 0) return;
+      setExportingPdf(true);
+      try {
+        const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+        doc.setFontSize(14);
+        doc.text('Overtime Monthly Roster', 14, 15);
+        doc.setFontSize(10);
+        doc.text(
+          `Period: ${fromDate ? fromDate.format('DD-MM-YYYY') : '-'} to ${toDate ? toDate.format('DD-MM-YYYY') : '-'}`,
+          14,
+          22
+        );
+
+        autoTable(doc, {
+          startY: 28,
+          head: [[
+            'S.No',
+            'Emp ID',
+            'Name',
+            'DOJ',
+            'Gender',
+            'Type',
+            'Line',
+            'Line Status',
+            ...rosterDates.map((d) => d.format('DD')),
+            'OT Days',
+            ...(includeOfficial ? ['Official OT'] : []),
+            ...(includeExtra ? ['Extra OT'] : []),
+          ]],
+          body: rosterRows.map((r, idx) => [
+            idx + 1,
+            r.employee,
+            r.employee_name,
+            r.date_of_joining ? dayjs(r.date_of_joining).format('DD-MM-YYYY') : '-',
+            r.gender || '-',
+            r.employee_type || '-',
+            r.line_order || '-',
+            r.line_status || '-',
+            ...rosterDates.map((d) => {
+              const log = r.logsByDate[d.format('YYYY-MM-DD')];
+              if (!log) return '-';
+              if (includeOfficial && includeExtra) {
+                return log.extra_ot_minutes > 0
+                  ? `O:${log.official_overtime}\nE:${log.unofficial_overtime}`
+                  : log.official_overtime;
+              }
+              if (includeOfficial) {
+                return log.official_overtime;
+              }
+              return log.extra_ot_minutes > 0 ? log.unofficial_overtime : '-';
+            }),
+            r.otDays,
+            ...(includeOfficial ? [formatMinutesHHMM(r.totalOfficialMins)] : []),
+            ...(includeExtra ? [formatMinutesHHMM(r.totalExtraMins)] : []),
+          ]),
+          styles: { fontSize: 6.5, cellPadding: 1.5 },
+        });
+
+        doc.save(`Overtime_Monthly_Roster_${dayjs().format('YYYYMMDD')}.pdf`);
+        enqueueSnackbar('Monthly Roster PDF exported successfully', { variant: 'success' });
+      } catch (error) {
+        console.error('PDF export failed:', error);
+        enqueueSnackbar('Failed to export PDF', { variant: 'error' });
+      } finally {
+        setExportingPdf(false);
+      }
+      return;
+    }
+
     if (sortedLogs.length === 0) return;
     setExportingPdf(true);
     try {
@@ -391,8 +699,8 @@ export function OvertimeReportView() {
           'In Time',
           'Out Time',
           'Work Hrs',
-          'Official OT',
-          ...(isSystemManager ? ['Extra OT'] : []),
+          ...(includeOfficial ? ['Official OT'] : []),
+          ...(includeExtra ? ['Extra OT'] : []),
           'Status',
         ]],
         body: sortedLogs.map((r, idx) => [
@@ -404,8 +712,8 @@ export function OvertimeReportView() {
           r.in_time ? formatTime12h(r.in_time) : '-',
           r.out_time ? formatTime12h(r.out_time) : '-',
           r.working_hours_display || '0:00',
-          r.official_overtime,
-          ...(isSystemManager ? [r.unofficial_overtime] : []),
+          ...(includeOfficial ? [r.official_overtime] : []),
+          ...(includeExtra ? [r.unofficial_overtime] : []),
           r.status || '-',
         ]),
         styles: { fontSize: 8 },
@@ -559,8 +867,11 @@ export function OvertimeReportView() {
                       <Iconify icon={'solar:export-bold' as any} width={18} />
                     )
                   }
-                  onClick={handleExportExcel}
-                  disabled={sortedLogs.length === 0 || exportingExcel}
+                  onClick={() => {
+                    setSelectedExportView(currentView);
+                    setExportDialogOpen(true);
+                  }}
+                  disabled={(currentView === 'roster' ? rosterRows.length === 0 : sortedLogs.length === 0) || exportingExcel}
                   sx={{
                     background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                     color: '#fff',
@@ -596,8 +907,11 @@ export function OvertimeReportView() {
                       <Iconify icon={'solar:file-download-bold' as any} width={18} />
                     )
                   }
-                  onClick={handleExportPdf}
-                  disabled={sortedLogs.length === 0 || exportingPdf}
+                  onClick={() => {
+                    setSelectedExportView(currentView);
+                    setExportDialogOpen(true);
+                  }}
+                  disabled={(currentView === 'roster' ? rosterRows.length === 0 : sortedLogs.length === 0) || exportingPdf}
                   sx={{
                     background: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)',
                     color: '#fff',
@@ -880,66 +1194,30 @@ export function OvertimeReportView() {
             />
           </Box>
 
-          {/* Filter Inputs Grid Row 2 (All Autocomplete) */}
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 1.5,
-              gridTemplateColumns: {
-                xs: 'repeat(1, 1fr)',
-                sm: 'repeat(2, 1fr)',
-                md: 'repeat(4, 1fr)',
-              },
-            }}
-          >
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={employeeTypeOptions}
-              value={employeeType}
-              onChange={(_, val) => setEmployeeType(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Employee Type" placeholder="All Employee Types" />
-              )}
-            />
-
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={departmentOptions}
-              value={department}
-              onChange={(_, val) => setDepartment(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Department" placeholder="All Departments" />
-              )}
-            />
-
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={lineOptions}
-              value={lineOrder}
-              onChange={(_, val) => setLineOrder(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Line" placeholder="All Lines" />
-              )}
-            />
-
-            <Autocomplete
-              size="small"
-              fullWidth
-              options={shiftOptions}
-              value={shift}
-              onChange={(_, val) => setShift(val)}
-              sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
-              renderInput={(params) => (
-                <TextField {...params} label="Shift" placeholder="All Shifts" />
-              )}
-            />
-          </Box>
+          {/* Filter Inputs Grid Row 2 (Multi-Select Employee Attributes + Shift) */}
+          <ReportAttributeFilters
+            department={department}
+            onDepartmentChange={setDepartment}
+            designation={designation}
+            onDesignationChange={setDesignation}
+            line={lineOrder}
+            onLineChange={setLineOrder}
+            employeeType={employeeType}
+            onEmployeeTypeChange={setEmployeeType}
+            extraContent={
+              <Autocomplete
+                size="small"
+                fullWidth
+                options={shiftOptions}
+                value={shift}
+                onChange={(_, val) => setShift(val)}
+                sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'background.paper', borderRadius: 1.5 } }}
+                renderInput={(params) => (
+                  <TextField {...params} label="Shift" placeholder="All Shifts" />
+                )}
+              />
+            }
+          />
         </Card>
 
         {/* Summary Cards */}
@@ -961,8 +1239,201 @@ export function OvertimeReportView() {
           )}
         </Box>
 
-        {/* List UI Table Card (matching Attendance Report List UI) */}
+        {/* View Mode Toggle (List View / Monthly Roster) */}
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Box
+            sx={{
+              display: 'inline-flex',
+              p: 0.5,
+              bgcolor: alpha(theme.palette.grey[500], 0.08),
+              borderRadius: '24px',
+              border: `1px solid ${alpha(theme.palette.grey[500], 0.08)}`,
+            }}
+          >
+            {[
+              { value: 'list' as const, label: 'List View', icon: 'solar:list-bold' },
+              { value: 'roster' as const, label: 'Monthly Roster', icon: 'material-symbols:grid-on' },
+            ].map((tab) => {
+              const isActive = currentView === tab.value;
+              return (
+                <Button
+                  key={tab.value}
+                  onClick={() => handleViewChange(tab.value)}
+                  startIcon={<Iconify icon={tab.icon as any} width={16} />}
+                  sx={{
+                    borderRadius: '20px',
+                    px: 3,
+                    py: 0.75,
+                    fontSize: '0.825rem',
+                    fontWeight: isActive ? 700 : 600,
+                    color: isActive ? '#fff' : theme.palette.text.secondary,
+                    bgcolor: isActive ? '#059669' : 'transparent',
+                    boxShadow: isActive ? `0 2px 8px ${alpha('#059669', 0.3)}` : 'none',
+                    textTransform: 'capitalize',
+                    transition: 'all 0.2s ease-in-out',
+                    '&:hover': {
+                      bgcolor: isActive ? '#059669' : alpha(theme.palette.grey[500], 0.08),
+                    },
+                  }}
+                >
+                  {tab.label}
+                </Button>
+              );
+            })}
+          </Box>
+        </Box>
+
+        {/* List UI / Monthly Roster Table Card */}
         <Card>
+          {currentView === 'roster' ? (
+            <TableContainer sx={{ position: 'relative', overflowX: 'auto' }}>
+              <Table
+                size="small"
+                stickyHeader
+                sx={{
+                  borderCollapse: 'collapse',
+                  '& .MuiTableCell-root': {
+                    borderBottom: (t) => `1px solid ${t.palette.divider}`,
+                    borderRight: (t) => `1px solid ${t.palette.divider}`,
+                  },
+                  '& .MuiTableRow-root .MuiTableCell-root:last-of-type': {
+                    borderRight: 'none',
+                  },
+                }}
+              >
+                <TableHead>
+                  <TableRow sx={{ bgcolor: '#f4f6f8' }}>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 56 }}>S.No</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 190 }}>Employee</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 100 }}>Line</TableCell>
+                    {rosterDates.map((d) => (
+                      <TableCell
+                        key={d.format('YYYY-MM-DD')}
+                        align="center"
+                        sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 78, px: 0.75, py: 1.25 }}
+                      >
+                        <Typography variant="caption" sx={{ fontSize: '0.68rem', fontWeight: 700, color: 'text.secondary', display: 'block', lineHeight: 1.2, textTransform: 'uppercase' }}>
+                          {d.format('MMM')}
+                        </Typography>
+                        <Typography variant="caption" sx={{ fontSize: '0.7rem', color: 'text.disabled', display: 'block', lineHeight: 1.2, my: 0.25 }}>
+                          {d.format('ddd')}
+                        </Typography>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', display: 'block', lineHeight: 1.2 }}>
+                          {d.format('DD')}
+                        </Typography>
+                      </TableCell>
+                    ))}
+                    <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 76 }}>
+                      OT Days
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 105 }}>
+                      Official OT
+                    </TableCell>
+                    {isSystemManager && (
+                      <TableCell align="right" sx={{ fontWeight: 700, color: 'text.secondary', minWidth: 105 }}>
+                        Extra OT
+                      </TableCell>
+                    )}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={rosterDates.length + (isSystemManager ? 6 : 5)} align="center" sx={{ py: 10 }}>
+                        <CircularProgress sx={{ color: '#059669' }} />
+                      </TableCell>
+                    </TableRow>
+                  ) : paginatedRosterRows.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={rosterDates.length + (isSystemManager ? 6 : 5)} align="center" sx={{ py: 8 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          No overtime records found for the selected filters.
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paginatedRosterRows.map((row, idx) => (
+                      <TableRow key={row.employee} hover>
+                        <TableCell>
+                          <Box
+                            sx={{
+                              width: 28,
+                              height: 28,
+                              display: 'flex',
+                              borderRadius: '50%',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
+                              color: 'primary.main',
+                              typography: 'subtitle2',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {page * rowsPerPage + idx + 1}
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                            {row.employee_name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {row.employee}
+                          </Typography>
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.line_order || '-'}</TableCell>
+                        {rosterDates.map((d) => {
+                          const dateKey = d.format('YYYY-MM-DD');
+                          const log = row.logsByDate[dateKey];
+                          return (
+                            <TableCell key={dateKey} align="center" sx={{ px: 0.75, py: 1.25 }}>
+                              {log ? (
+                                <Tooltip title="View Attendance Details">
+                                  <Stack
+                                    spacing={0.75}
+                                    alignItems="center"
+                                    onClick={() => setSelectedAttendanceId(log.name)}
+                                    sx={{ cursor: 'pointer' }}
+                                  >
+                                    <Label color="secondary" variant="soft" sx={{ fontSize: '0.68rem', px: 0.6 }}>
+                                      {log.official_overtime}
+                                    </Label>
+                                    {isSystemManager && log.extra_ot_minutes > 0 && (
+                                      <Label color="warning" variant="soft" sx={{ fontSize: '0.68rem', px: 0.6 }}>
+                                        {log.unofficial_overtime}
+                                      </Label>
+                                    )}
+                                  </Stack>
+                                </Tooltip>
+                              ) : (
+                                <Typography variant="caption" color="text.disabled">
+                                  -
+                                </Typography>
+                              )}
+                            </TableCell>
+                          );
+                        })}
+                        <TableCell align="center" sx={{ fontWeight: 700 }}>
+                          {row.otDays}
+                        </TableCell>
+                        <TableCell align="right">
+                          <Label color="secondary" variant="soft">
+                            {formatMinutesHHMM(row.totalOfficialMins)} hrs
+                          </Label>
+                        </TableCell>
+                        {isSystemManager && (
+                          <TableCell align="right">
+                            <Label color="warning" variant="soft">
+                              {formatMinutesHHMM(row.totalExtraMins)} hrs
+                            </Label>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          ) : (
           <TableContainer sx={{ position: 'relative', overflow: 'unset' }}>
             <Scrollbar>
               <Table
@@ -1076,10 +1547,11 @@ export function OvertimeReportView() {
               </Table>
             </Scrollbar>
           </TableContainer>
+          )}
 
           <TablePagination
             component="div"
-            count={sortedLogs.length}
+            count={currentView === 'roster' ? rosterRows.length : sortedLogs.length}
             page={page}
             onPageChange={(_, newPage) => setPage(newPage)}
             rowsPerPage={rowsPerPage}
@@ -1097,6 +1569,153 @@ export function OvertimeReportView() {
         attendanceId={selectedAttendanceId}
         onClose={() => setSelectedAttendanceId(null)}
       />
+
+      {/* Export Report Modal (matching Attendance Report) */}
+      <Dialog
+        open={exportDialogOpen}
+        onClose={() => {
+          if (!exportingExcel && !exportingPdf) setExportDialogOpen(false);
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1.5 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            Export Report
+          </Typography>
+          <IconButton
+            size="small"
+            onClick={() => setExportDialogOpen(false)}
+            disabled={exportingExcel || exportingPdf}
+          >
+            <Iconify icon={'mingcute:close-line' as any} width={20} />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent sx={{ pt: 1 }}>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
+            Please choose which data view you would like to export:
+          </Typography>
+
+          <RadioGroup
+            value={selectedExportView}
+            onChange={(e) => setSelectedExportView(e.target.value as 'list' | 'roster')}
+          >
+            <FormControlLabel
+              value="list"
+              control={<Radio color="primary" />}
+              label={
+                <Box sx={{ ml: 0.5 }}>
+                  <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
+                    <Iconify icon={'solar:list-bold' as any} width={18} sx={{ color: 'text.secondary' }} />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                      List View
+                    </Typography>
+                  </Stack>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                    Exports detailed overtime attendance logs, including employee names, in-times, out-times, working hours, and overtime.
+                  </Typography>
+                </Box>
+              }
+              sx={{
+                pt: 2,
+                mt: 1,
+                borderTop: (t) => `1px solid ${t.palette.divider}`,
+                mb: 2.5,
+                alignItems: 'flex-start',
+              }}
+            />
+
+            <FormControlLabel
+              value="roster"
+              control={<Radio color="primary" />}
+              label={
+                <Box sx={{ ml: 0.5 }}>
+                  <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
+                    <Iconify icon={'material-symbols:grid-on' as any} width={18} sx={{ color: 'text.secondary' }} />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                      Monthly Roster View
+                    </Typography>
+                  </Stack>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+                    Exports grid-based monthly overtime roster with daily Official OT &amp; Extra OT hours and employee totals (Excel &amp; PDF).
+                  </Typography>
+                </Box>
+              }
+              sx={{
+                alignItems: 'flex-start',
+                mb: 1.5,
+              }}
+            />
+          </RadioGroup>
+
+          {isSystemManager && selectedExportView === 'roster' && (
+            <Box sx={{ mt: 2, pt: 2, borderTop: (t) => `1px solid ${t.palette.divider}` }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                Overtime Timing
+              </Typography>
+              <RadioGroup
+                row
+                value={selectedOtExportType}
+                onChange={(e) => setSelectedOtExportType(e.target.value as 'both' | 'official' | 'extra')}
+                sx={{ gap: 1.5 }}
+              >
+                <FormControlLabel
+                  value="both"
+                  control={<Radio color="primary" size="small" />}
+                  label="Both (Official & Unofficial)"
+                />
+                <FormControlLabel
+                  value="official"
+                  control={<Radio color="primary" size="small" />}
+                  label="Official Only"
+                />
+                <FormControlLabel
+                  value="extra"
+                  control={<Radio color="primary" size="small" />}
+                  label="Unofficial Only"
+                />
+              </RadioGroup>
+            </Box>
+          )}
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+          <Button
+            variant="contained"
+            disabled={exportingExcel || exportingPdf}
+            onClick={async () => {
+              await handleExportExcel(
+                selectedExportView,
+                selectedExportView === 'roster' ? selectedOtExportType : 'both'
+              );
+              setExportDialogOpen(false);
+            }}
+            sx={{
+              bgcolor: '#059669',
+              fontWeight: 700,
+              '&:hover': { bgcolor: '#047857' },
+            }}
+          >
+            {exportingExcel ? 'Exporting...' : 'Export Excel'}
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            disabled={exportingExcel || exportingPdf}
+            onClick={async () => {
+              await handleExportPdf(
+                selectedExportView,
+                selectedExportView === 'roster' ? selectedOtExportType : 'both'
+              );
+              setExportDialogOpen(false);
+            }}
+            sx={{ fontWeight: 700 }}
+          >
+            {exportingPdf ? 'Exporting...' : 'Export PDF'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </DashboardContent>
   );
 }

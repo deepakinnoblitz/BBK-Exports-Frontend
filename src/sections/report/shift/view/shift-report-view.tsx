@@ -58,6 +58,7 @@ import { useAuth } from 'src/auth/auth-context';
 
 import { ShiftCalendar } from './shift-calendar';
 import { ShiftDetailsDialog } from '../shift-details-dialog';
+import { ReportAttributeFilters } from '../../components/report-attribute-filters';
 
 // ----------------------------------------------------------------------
 
@@ -107,6 +108,10 @@ export function ShiftReportView() {
   const [fromDate, setFromDate] = useState<dayjs.Dayjs | null>(null);
   const [toDate, setToDate] = useState<dayjs.Dayjs | null>(null);
   const [employee, setEmployee] = useState<string[]>([]);
+  const [department, setDepartment] = useState<string[]>([]);
+  const [designation, setDesignation] = useState<string[]>([]);
+  const [line, setLine] = useState<string[]>([]);
+  const [employeeType, setEmployeeType] = useState<string[]>([]);
   const [shiftFilter, setShiftFilter] = useState('all');
   const [sortBy, setSortBy] = useState('date_asc');
   const [currentView, setCurrentView] = useState<'list' | 'calendar' | 'muster'>('list');
@@ -245,6 +250,10 @@ export function ShiftReportView() {
         to_date: toDate.format('YYYY-MM-DD'),
       };
       if (employee.length > 0) filters.employee = employee;
+      if (department.length > 0) filters.department = department;
+      if (designation.length > 0) filters.designation = designation;
+      if (line.length > 0) filters.line = line;
+      if (employeeType.length > 0) filters.employee_type = employeeType;
       if (shiftFilter !== 'all') filters.shift = shiftFilter;
 
       let result: any = null;
@@ -254,6 +263,10 @@ export function ShiftReportView() {
           to_date: filters.to_date,
         });
         if (filters.employee) queryParams.set('employee', JSON.stringify(filters.employee));
+        if (filters.department) queryParams.set('department', JSON.stringify(filters.department));
+        if (filters.designation) queryParams.set('designation', JSON.stringify(filters.designation));
+        if (filters.line) queryParams.set('line', JSON.stringify(filters.line));
+        if (filters.employee_type) queryParams.set('employee_type', JSON.stringify(filters.employee_type));
         if (filters.shift) queryParams.set('shift', filters.shift);
 
         const res = await frappeRequest(
@@ -312,7 +325,7 @@ export function ShiftReportView() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, employee, shiftFilter, sortBy, enqueueSnackbar]);
+  }, [fromDate, toDate, employee, department, designation, line, employeeType, shiftFilter, sortBy, enqueueSnackbar]);
 
   useEffect(() => {
     if (fromDate && toDate && toDate.isBefore(fromDate, 'day')) {
@@ -384,6 +397,10 @@ export function ShiftReportView() {
     }
     setShiftFilter('all');
     setSortBy('date_asc');
+    setDepartment([]);
+    setDesignation([]);
+    setLine([]);
+    setEmployeeType([]);
     setSelected([]);
   };
 
@@ -1160,6 +1177,19 @@ export function ShiftReportView() {
                 )}
               />
             </Box>
+
+            {isHR && (
+              <ReportAttributeFilters
+                department={department}
+                onDepartmentChange={setDepartment}
+                designation={designation}
+                onDesignationChange={setDesignation}
+                line={line}
+                onLineChange={setLine}
+                employeeType={employeeType}
+                onEmployeeTypeChange={setEmployeeType}
+              />
+            )}
           </Stack>
         </Card>
 
