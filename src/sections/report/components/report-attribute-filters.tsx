@@ -1,9 +1,17 @@
+import dayjs from 'dayjs';
 import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import FormControl from '@mui/material/FormControl';
 import Autocomplete from '@mui/material/Autocomplete';
+import { TimePicker } from '@mui/x-date-pickers/TimePicker';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { getDoctypeList } from 'src/api/leads';
 
@@ -184,5 +192,149 @@ export function ReportAttributeFilters({
       )}
       {extraContent}
     </Box>
+  );
+}
+
+// ----------------------------------------------------------------------
+
+export type TimeFilterOperator = '' | '<' | '>' | '<=' | '>=' | 'between';
+
+export interface TimeFilterValue {
+  operator: TimeFilterOperator;
+  time: string | null;
+  toTime?: string | null;
+}
+
+export const DEFAULT_TIME_FILTER: TimeFilterValue = {
+  operator: '',
+  time: null,
+  toTime: null,
+};
+
+export function isTimeFilterActive(f?: TimeFilterValue | null): boolean {
+  if (!f || !f.operator) return false;
+  if (f.operator === 'between') return Boolean(f.time && f.toTime);
+  return Boolean(f.time);
+}
+
+interface TimeFilterControlProps {
+  label: string;
+  value: TimeFilterValue;
+  onChange: (next: TimeFilterValue) => void;
+  size?: 'small' | 'medium';
+  compact?: boolean;
+}
+
+export function TimeFilterControl({
+  label,
+  value,
+  onChange,
+  size = 'small',
+  compact = false,
+}: TimeFilterControlProps) {
+  const parseT = (t?: string | null) => {
+    if (!t) return null;
+    const d = dayjs(`2000-01-01 ${t}`);
+    return d.isValid() ? d : null;
+  };
+
+  return (
+    <Stack spacing={1}>
+      {!compact && (
+        <Typography variant="subtitle2" sx={{ color: 'text.primary', fontWeight: 600 }}>
+          {label}
+        </Typography>
+      )}
+      <Stack direction={compact ? 'row' : 'column'} spacing={1} alignItems={compact ? 'center' : 'stretch'}>
+        <FormControl fullWidth size={size} sx={compact ? { minWidth: 145 } : undefined}>
+          <Select
+            value={value.operator}
+            onChange={(e) => {
+              const op = e.target.value as TimeFilterOperator;
+              onChange({
+                operator: op,
+                time: op ? value.time : null,
+                toTime: op === 'between' ? value.toTime || null : null,
+              });
+            }}
+            displayEmpty
+            sx={{
+              borderRadius: 1.5,
+              bgcolor: compact ? 'background.paper' : 'background.neutral',
+            }}
+          >
+            <MenuItem value="">{compact ? `${label}: All` : 'All'}</MenuItem>
+            <MenuItem value="<">Before (&lt;)</MenuItem>
+            <MenuItem value=">">After (&gt;)</MenuItem>
+            <MenuItem value="<=">At or Before (&le;)</MenuItem>
+            <MenuItem value=">=">At or After (&ge;)</MenuItem>
+            <MenuItem value="between">Between</MenuItem>
+          </Select>
+        </FormControl>
+
+        {value.operator && (
+          <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <Stack
+              direction={{ xs: 'column', sm: value.operator === 'between' ? 'row' : 'column' }}
+              spacing={1}
+              sx={{ width: '100%' }}
+            >
+              <TimePicker
+                label={value.operator === 'between' ? 'From' : label}
+                views={['hours', 'minutes', 'seconds']}
+                timeSteps={{ hours: 1, minutes: 1, seconds: 1 }}
+                format="hh:mm:ss A"
+                value={parseT(value.time)}
+                onChange={(nv) =>
+                  onChange({
+                    ...value,
+                    time: nv && nv.isValid() ? nv.format('HH:mm:ss') : null,
+                  })
+                }
+                slotProps={{
+                  textField: {
+                    fullWidth: true,
+                    size,
+                    sx: {
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: 1.5,
+                        bgcolor: compact ? 'background.paper' : 'background.neutral',
+                      },
+                    },
+                  },
+                }}
+              />
+              {value.operator === 'between' && (
+                <TimePicker
+                  label="To"
+                  views={['hours', 'minutes', 'seconds']}
+                  timeSteps={{ hours: 1, minutes: 1, seconds: 1 }}
+                  format="hh:mm:ss A"
+                  value={parseT(value.toTime)}
+                  onChange={(nv) =>
+                    onChange({
+                      ...value,
+                      toTime: nv && nv.isValid() ? nv.format('HH:mm:ss') : null,
+                    })
+                  }
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      size,
+                      sx: {
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 1.5,
+                          bgcolor: compact ? 'background.paper' : 'background.neutral',
+                        },
+                      },
+                    },
+                  }}
+                />
+              )}
+            </Stack>
+          </LocalizationProvider>
+        )}
+      </Stack>
+    </Stack>
   );
 }

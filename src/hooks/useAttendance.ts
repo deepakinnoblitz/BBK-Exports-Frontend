@@ -1,3 +1,5 @@
+import type { TimeFilterValue } from 'src/sections/report/components/report-attribute-filters';
+
 import { useState, useEffect, useCallback } from 'react';
 
 import { frappeRequest } from 'src/utils/csrf';
@@ -18,7 +20,9 @@ export function useAttendance(
     filterDesignation?: string[],
     filterEmployeeType?: string[],
     filterLine?: string[],
-    filterShift?: string[]
+    filterShift?: string[],
+    filterInTime?: TimeFilterValue,
+    filterOutTime?: TimeFilterValue
 ) {
     const [data, setData] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
@@ -46,6 +50,24 @@ export function useAttendance(
             if (filterShift && filterShift.length > 0) {
                 filters.push(['Attendance', 'shift', 'in', filterShift]);
             }
+
+            // Add In Time / Out Time filters
+            const applyTimeFilter = (field: 'in_time' | 'out_time', tf?: TimeFilterValue) => {
+                if (!tf || !tf.operator) return;
+                if (tf.operator === 'between') {
+                    if (tf.time && tf.toTime) {
+                        filters.push(['Attendance', field, 'is', 'set']);
+                        filters.push(['Attendance', field, '!=', '00:00:00']);
+                        filters.push(['Attendance', field, 'between', [tf.time, tf.toTime]]);
+                    }
+                } else if (tf.time) {
+                    filters.push(['Attendance', field, 'is', 'set']);
+                    filters.push(['Attendance', field, '!=', '00:00:00']);
+                    filters.push(['Attendance', field, tf.operator, tf.time]);
+                }
+            };
+            applyTimeFilter('in_time', filterInTime);
+            applyTimeFilter('out_time', filterOutTime);
 
             // Resolve Employee attribute filters if any
             const empAttrFilters: any[] = [];
@@ -112,6 +134,8 @@ export function useAttendance(
         filterEmployeeType,
         filterLine,
         filterShift,
+        filterInTime,
+        filterOutTime,
     ]);
 
     useEffect(() => {

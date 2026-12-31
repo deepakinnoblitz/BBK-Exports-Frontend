@@ -24,6 +24,7 @@ type Props = {
         employeeName: string;
         attendanceDate: string;
         status: string;
+        punching_status?: string;
         inTime?: string;
         out_time?: string;
         working_hours_display?: string;
@@ -203,6 +204,34 @@ export function AttendanceTableRow({
                         </Tooltip>
                     )}
                 </Box>
+            </TableCell>
+
+            <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
+                {(() => {
+                    const hasIn = Boolean(row.inTime && row.inTime !== '00:00:00');
+                    const hasOut = Boolean(row.out_time && row.out_time !== '00:00:00');
+                    const pStatus =
+                        row.punching_status ||
+                        (hasIn && hasOut
+                            ? 'Complete'
+                            : hasIn && !hasOut
+                              ? 'Missing OUT'
+                              : !hasIn && hasOut
+                                ? 'Missing IN'
+                                : 'No Punches');
+                    const pColor =
+                        pStatus === 'Complete'
+                            ? 'success'
+                            : pStatus === 'Missing OUT' || pStatus === 'Missing IN'
+                              ? 'warning'
+                              : 'error';
+                    const pLabel = pStatus === 'Missing OUT' ? 'OUT Pending' : pStatus;
+                    return (
+                        <Label variant="soft" color={pColor}>
+                            {pLabel}
+                        </Label>
+                    );
+                })()}
             </TableCell>
 
             <TableCell>

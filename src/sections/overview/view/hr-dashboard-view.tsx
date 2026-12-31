@@ -2,7 +2,14 @@ import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
 import { useState, useEffect, useCallback } from 'react';
-import { FaUsers, FaUserCheck, FaUserXmark } from "react-icons/fa6";
+import {
+    FaUsers,
+    FaUserCheck,
+    FaUserXmark,
+    FaUserClock,
+    FaFingerprint,
+    FaTriangleExclamation,
+} from "react-icons/fa6";
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -420,6 +427,35 @@ export function HRDashboardView() {
                         color="#f97316"
                         loading={loading || chartLoading}
                         icon={<FaUserXmark />}
+                    />
+                </Grid>
+
+                {/* Separate Punching Status Indicators */}
+                <Grid size={{ xs: 12, sm: 4 }}>
+                    <HRSummaryWidget
+                        title={selectedStartDate.isSame(dayjs(), 'day') && selectedEndDate.isSame(dayjs(), 'day') ? "Today Punching: Complete" : "Punching: Complete"}
+                        total={data.punching_summary?.complete ?? 0}
+                        color="#0ea5e9"
+                        loading={loading || chartLoading}
+                        icon={<FaFingerprint />}
+                    />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 4 }}>
+                    <HRSummaryWidget
+                        title={selectedStartDate.isSame(dayjs(), 'day') && selectedEndDate.isSame(dayjs(), 'day') ? "Today Punching: Missing OUT (Pending)" : "Punching: Missing OUT (Pending)"}
+                        total={data.punching_summary?.missing_out ?? 0}
+                        color="#f59e0b"
+                        loading={loading || chartLoading}
+                        icon={<FaUserClock />}
+                    />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 4 }}>
+                    <HRSummaryWidget
+                        title={selectedStartDate.isSame(dayjs(), 'day') && selectedEndDate.isSame(dayjs(), 'day') ? "Today Punching: Missing IN" : "Punching: Missing IN"}
+                        total={data.punching_summary?.missing_in ?? 0}
+                        color="#ef4444"
+                        loading={loading || chartLoading}
+                        icon={<FaTriangleExclamation />}
                     />
                 </Grid>
 

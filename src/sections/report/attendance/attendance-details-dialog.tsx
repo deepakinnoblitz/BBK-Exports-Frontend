@@ -516,7 +516,7 @@ export function AttendanceDetailsDialog({ open, onClose, attendanceId }: Props) 
                             )}
 
                             {/* Biometric Punch History */}
-                            {attendance.attendance_punches && attendance.attendance_punches.length > 0 && (
+                            {isSuperAdmin && attendance.attendance_punches && attendance.attendance_punches.length > 0 && (
                                 <Box sx={{ px: 1, pb: 2 }}>
                                     <BiometricPunchesTable punches={attendance.attendance_punches} />
                                 </Box>

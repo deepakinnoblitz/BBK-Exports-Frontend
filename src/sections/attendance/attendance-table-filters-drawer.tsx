@@ -23,7 +23,7 @@ import { getDoctypeList } from 'src/api/leads';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 
-import { MultiSelectFilter } from 'src/sections/report/components/report-attribute-filters';
+import { MultiSelectFilter, TimeFilterControl, DEFAULT_TIME_FILTER } from 'src/sections/report/components/report-attribute-filters';
 
 // ----------------------------------------------------------------------
 
@@ -437,6 +437,18 @@ export function AttendanceTableFiltersDrawer({
                                 </Select>
                             </FormControl>
                         </Stack>
+
+                        <TimeFilterControl
+                            label="In Time"
+                            value={filters.inTimeFilter || DEFAULT_TIME_FILTER}
+                            onChange={(next) => onFilters({ inTimeFilter: next })}
+                        />
+
+                        <TimeFilterControl
+                            label="Out Time"
+                            value={filters.outTimeFilter || DEFAULT_TIME_FILTER}
+                            onChange={(next) => onFilters({ outTimeFilter: next })}
+                        />
 
                         {isHR && (
                             <>

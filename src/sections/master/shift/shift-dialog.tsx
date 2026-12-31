@@ -9,25 +9,31 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
+import Popover from '@mui/material/Popover';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import DialogTitle from '@mui/material/DialogTitle';
+import Autocomplete from '@mui/material/Autocomplete';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
+import InputAdornment from '@mui/material/InputAdornment';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import CircularProgress from '@mui/material/CircularProgress';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
+import { getDoctypeList } from 'src/api/leads';
 import { getShift, createShift, updateShift, renameShift } from 'src/api/masters';
 
 import { Iconify } from 'src/components/iconify';
 
 import { CustomSwitch } from 'src/sections/email-settings/view/email-settings-view';
+
+import { useAuth } from 'src/auth/auth-context';
 
 // ----------------------------------------------------------------------
 
@@ -41,6 +47,11 @@ type Props = {
 };
 
 export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreated }: Props) {
+    const { user } = useAuth();
+    const hasHRRole = user?.roles?.some((role: string) => ['HR', 'HR Manager'].includes(role));
+    const hasSMRole = user?.roles?.some((role: string) => ['System Manager', 'Administrator'].includes(role));
+    const isSuperAdmin = Boolean((hasHRRole && hasSMRole) || user?.roles?.includes('Administrator'));
+
     const [shiftName, setShiftName] = useState('');
     const [startTime, setStartTime] = useState<Dayjs | null>(null);
     const [endTime, setEndTime] = useState<Dayjs | null>(null);
@@ -57,6 +68,14 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
     const [halfDayCutoffTime, setHalfDayCutoffTime] = useState<Dayjs | null>(null);
     const [includeLunchForHalfDay, setIncludeLunchForHalfDay] = useState(false);
     const [includeBreakForHalfDay, setIncludeBreakForHalfDay] = useState(false);
+    const [enableEarlyInAdjustment, setEnableEarlyInAdjustment] = useState(false);
+    const [earlyInEmployeeTypes, setEarlyInEmployeeTypes] = useState('');
+    const [employeeTypeOptions, setEmployeeTypeOptions] = useState<string[]>([]);
+    const [earlyInTargetTime, setEarlyInTargetTime] = useState<Dayjs | null>(() => dayjs('2000-01-01T08:15:00'));
+    const [enableVariation, setEnableVariation] = useState(false);
+    const [variationEndTime, setVariationEndTime] = useState<Dayjs | null>(() => dayjs('2000-01-01T08:22:00'));
+    const [variationAnchorEl, setVariationAnchorEl] = useState<HTMLElement | null>(null);
+    const [countWorkingHoursFromAdjustedIn, setCountWorkingHoursFromAdjustedIn] = useState(true);
     const [description, setDescription] = useState('');
 
     const [loading, setLoading] = useState(false);
@@ -73,6 +92,16 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
         const parsed = dayjs(`2000-01-01T${normalized}`);
         return parsed.isValid() ? parsed : null;
     };
+
+    useEffect(() => {
+        if (!open) return;
+        getDoctypeList('Employee Type', ['name'], {}, 200)
+            .then((list) => {
+                const names = (list || []).map((r: any) => r.name).filter(Boolean);
+                setEmployeeTypeOptions(Array.from(new Set(names)).sort() as string[]);
+            })
+            .catch(console.error);
+    }, [open]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -97,6 +126,22 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                         setHalfDayCutoffTime(parseTimeString(data.half_day_cutoff_time));
                         setIncludeLunchForHalfDay(!!data.include_lunch_for_half_day);
                         setIncludeBreakForHalfDay(!!data.include_break_for_half_day);
+                        setEnableEarlyInAdjustment(!!data.enable_early_in_adjustment);
+                        setEarlyInEmployeeTypes(data.early_in_employee_types || '');
+                        const targetTimeParsed = parseTimeString(data.early_in_target_time || '08:15:00') || dayjs('2000-01-01T08:15:00');
+                        setEarlyInTargetTime(targetTimeParsed);
+                        const loadedVar = Math.max(0, Number(data.early_in_variation_minutes || 0));
+                        const hasVarFlag =
+                            data.enable_early_in_variation !== undefined
+                                ? Boolean(data.enable_early_in_variation)
+                                : loadedVar > 0;
+                        setEnableVariation(hasVarFlag && loadedVar > 0);
+                        setVariationEndTime(targetTimeParsed.add(loadedVar > 0 ? loadedVar : 7, 'minute'));
+                        setCountWorkingHoursFromAdjustedIn(
+                            data.count_working_hours_from_adjusted_in !== undefined
+                                ? !!data.count_working_hours_from_adjusted_in
+                                : true
+                        );
                         setDescription(data.description || '');
                     } catch (err) {
                         console.error('Failed to fetch shift:', err);
@@ -121,6 +166,12 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                     setHalfDayCutoffTime(null);
                     setIncludeLunchForHalfDay(false);
                     setIncludeBreakForHalfDay(false);
+                    setEnableEarlyInAdjustment(false);
+                    setEarlyInEmployeeTypes('');
+                    setEarlyInTargetTime(dayjs('2000-01-01T08:15:00'));
+                    setEnableVariation(false);
+                    setVariationEndTime(dayjs('2000-01-01T08:22:00'));
+                    setCountWorkingHoursFromAdjustedIn(true);
                     setDescription('');
                 }
                 setError('');
@@ -162,10 +213,19 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                     half_day_threshold_type: halfDayThresholdType,
                     min_hours_for_half_day: minHoursForHalfDay !== '' ? Number(minHoursForHalfDay) : 0,
                     half_day_working_hours: halfDayThresholdType === 'By Working Hours' && halfDayWorkingHours !== '' ? Number(halfDayWorkingHours) : 4,
-                    present_grace_minutes: halfDayThresholdType === 'By Working Hours' && presentGraceMinutes !== '' ? Math.max(0, Number(presentGraceMinutes)) : 0,
+                    present_grace_minutes: presentGraceMinutes !== '' ? Math.max(0, Number(presentGraceMinutes)) : 0,
                     half_day_cutoff_time: halfDayThresholdType === 'By Timing' && halfDayCutoffTime ? halfDayCutoffTime.format('HH:mm:ss') : null,
                     include_lunch_for_half_day: includeLunchForHalfDay ? 1 : 0,
                     include_break_for_half_day: includeBreakForHalfDay ? 1 : 0,
+                    enable_early_in_adjustment: enableEarlyInAdjustment ? 1 : 0,
+                    early_in_employee_types: earlyInEmployeeTypes.trim(),
+                    early_in_target_time: earlyInTargetTime ? earlyInTargetTime.format('HH:mm:ss') : '08:15:00',
+                    enable_early_in_variation: enableVariation ? 1 : 0,
+                    early_in_variation_minutes:
+                        enableVariation && earlyInTargetTime && variationEndTime
+                            ? Math.max(0, variationEndTime.diff(earlyInTargetTime, 'minute'))
+                            : 0,
+                    count_working_hours_from_adjusted_in: countWorkingHoursFromAdjustedIn ? 1 : 0,
                     description: description.trim() || null,
                 };
 
@@ -184,10 +244,19 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                     half_day_threshold_type: halfDayThresholdType,
                     min_hours_for_half_day: minHoursForHalfDay !== '' ? Number(minHoursForHalfDay) : 0,
                     half_day_working_hours: halfDayThresholdType === 'By Working Hours' && halfDayWorkingHours !== '' ? Number(halfDayWorkingHours) : 4,
-                    present_grace_minutes: halfDayThresholdType === 'By Working Hours' && presentGraceMinutes !== '' ? Math.max(0, Number(presentGraceMinutes)) : 0,
+                    present_grace_minutes: presentGraceMinutes !== '' ? Math.max(0, Number(presentGraceMinutes)) : 0,
                     half_day_cutoff_time: halfDayThresholdType === 'By Timing' && halfDayCutoffTime ? halfDayCutoffTime.format('HH:mm:ss') : undefined,
                     include_lunch_for_half_day: includeLunchForHalfDay ? 1 : 0,
                     include_break_for_half_day: includeBreakForHalfDay ? 1 : 0,
+                    enable_early_in_adjustment: enableEarlyInAdjustment ? 1 : 0,
+                    early_in_employee_types: earlyInEmployeeTypes.trim(),
+                    early_in_target_time: earlyInTargetTime ? earlyInTargetTime.format('HH:mm:ss') : '08:15:00',
+                    enable_early_in_variation: enableVariation ? 1 : 0,
+                    early_in_variation_minutes:
+                        enableVariation && earlyInTargetTime && variationEndTime
+                            ? Math.max(0, variationEndTime.diff(earlyInTargetTime, 'minute'))
+                            : 0,
+                    count_working_hours_from_adjusted_in: countWorkingHoursFromAdjustedIn ? 1 : 0,
                     description: description.trim(),
                 };
 
@@ -432,20 +501,18 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                                 )}
                             </Box>
 
-                            {halfDayThresholdType === 'By Working Hours' && (
-                                <TextField
-                                    fullWidth
-                                    type="number"
-                                    label="Present Grace (Minutes)"
-                                    placeholder="e.g. 10"
-                                    value={presentGraceMinutes}
-                                    onChange={(e) => setPresentGraceMinutes(e.target.value)}
-                                    disabled={loading}
-                                    InputLabelProps={{ shrink: true }}
-                                    inputProps={{ min: 0, step: 1 }}
-                                    helperText="Grace mins below Max Hours still marked Present (e.g. 10 mins → 7:50+ = Present)"
-                                />
-                            )}
+                            <TextField
+                                fullWidth
+                                type="number"
+                                label="Present Grace (Minutes)"
+                                placeholder="e.g. 10"
+                                value={presentGraceMinutes}
+                                onChange={(e) => setPresentGraceMinutes(e.target.value)}
+                                disabled={loading}
+                                InputLabelProps={{ shrink: true }}
+                                inputProps={{ min: 0, step: 1 }}
+                                helperText="Grace mins below Max Hours still marked Present (e.g. 10 mins → 7:50+ = Present)"
+                            />
 
                             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, pt: 0.5 }}>
                                 <FormControlLabel
@@ -481,6 +548,192 @@ export function ShiftDialog({ open, onClose, onSuccess, id, initialName, onCreat
                             </Box>
                         </Stack>
                     </Box>
+
+                    {/* Separate Early Punch-In Adjustment Card (Super Admin only) */}
+                    {isSuperAdmin && (
+                    <Box
+                        sx={{
+                            p: 2,
+                            borderRadius: 1.5,
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            bgcolor: 'background.neutral',
+                        }}
+                    >
+                        <FormControlLabel
+                            control={
+                                <CustomSwitch
+                                    checked={enableEarlyInAdjustment}
+                                    onChange={(e) => setEnableEarlyInAdjustment(e.target.checked)}
+                                    disabled={loading}
+                                />
+                            }
+                            label={
+                                <Typography variant="subtitle2" sx={{ fontWeight: 700, ml: 1 }}>
+                                    Enable Early Punch-In Adjustment
+                                </Typography>
+                            }
+                            sx={{ m: 0, mb: enableEarlyInAdjustment ? 2 : 0 }}
+                        />
+
+                        {enableEarlyInAdjustment && (
+                            <Stack spacing={2}>
+                                <Autocomplete
+                                    multiple
+                                    disableCloseOnSelect
+                                    fullWidth
+                                    options={employeeTypeOptions}
+                                    value={earlyInEmployeeTypes
+                                        .split(',')
+                                        .map((s) => s.trim())
+                                        .filter(Boolean)}
+                                    onChange={(_, newValue) => setEarlyInEmployeeTypes(newValue.join(', '))}
+                                    disabled={loading}
+                                    renderOption={(props, option, { selected: isSelected }) => (
+                                        <li {...props} key={option}>
+                                            <Typography variant="body2" sx={{ flexGrow: 1, fontWeight: isSelected ? 700 : 500 }}>
+                                                {option}
+                                            </Typography>
+                                            {isSelected && (
+                                                <Iconify
+                                                    icon={'solar:check-circle-bold' as any}
+                                                    width={18}
+                                                    sx={{ color: 'primary.main', ml: 1 }}
+                                                />
+                                            )}
+                                        </li>
+                                    )}
+                                    renderInput={(params) => (
+                                        <TextField
+                                            {...params}
+                                            label="Applicable Employee Types"
+                                            placeholder="Select Employee Types"
+                                            helperText="Staff and unselected types keep actual punch-in time"
+                                        />
+                                    )}
+                                />
+
+                                {enableVariation ? (
+                                    <>
+                                        <TextField
+                                            fullWidth
+                                            label="Variation Timing (From – To)"
+                                            value={
+                                                earlyInTargetTime && earlyInTargetTime.isValid() && variationEndTime && variationEndTime.isValid()
+                                                    ? `${earlyInTargetTime.format('hh:mm:ss A')} – ${variationEndTime.format('hh:mm:ss A')}`
+                                                    : ''
+                                            }
+                                            onClick={(e) => !loading && setVariationAnchorEl(e.currentTarget)}
+                                            disabled={loading}
+                                            helperText={
+                                                earlyInTargetTime && variationEndTime && variationEndTime.isValid() && earlyInTargetTime.isValid()
+                                                    ? `Spread: ${Math.max(0, variationEndTime.diff(earlyInTargetTime, 'minute'))} mins`
+                                                    : undefined
+                                            }
+                                            InputLabelProps={{ shrink: true }}
+                                            InputProps={{
+                                                readOnly: true,
+                                                endAdornment: (
+                                                    <InputAdornment position="end">
+                                                        <Iconify icon={'solar:clock-circle-bold' as any} width={20} sx={{ color: 'text.secondary' }} />
+                                                    </InputAdornment>
+                                                ),
+                                            }}
+                                            sx={{ '& .MuiInputBase-root': { cursor: 'pointer' } }}
+                                        />
+                                        <Popover
+                                            open={Boolean(variationAnchorEl)}
+                                            anchorEl={variationAnchorEl}
+                                            onClose={() => setVariationAnchorEl(null)}
+                                            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                                            slotProps={{ paper: { sx: { p: 2, mt: 0.5, borderRadius: 1.5 } } }}
+                                        >
+                                            <LocalizationProvider dateAdapter={AdapterDayjs}>
+                                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
+                                                    <TimePicker
+                                                        label="From Time"
+                                                        value={earlyInTargetTime}
+                                                        onChange={(newValue) => setEarlyInTargetTime(newValue)}
+                                                        views={['hours', 'minutes', 'seconds']}
+                                                        format="hh:mm:ss A"
+                                                        timeSteps={{ hours: 1, minutes: 1, seconds: 1 }}
+                                                        slotProps={{ textField: { InputLabelProps: { shrink: true } } }}
+                                                    />
+                                                    <TimePicker
+                                                        label="To Time"
+                                                        value={variationEndTime}
+                                                        minTime={earlyInTargetTime || undefined}
+                                                        onChange={(newValue) => setVariationEndTime(newValue)}
+                                                        views={['hours', 'minutes', 'seconds']}
+                                                        format="hh:mm:ss A"
+                                                        timeSteps={{ hours: 1, minutes: 1, seconds: 1 }}
+                                                        slotProps={{ textField: { InputLabelProps: { shrink: true } } }}
+                                                    />
+                                                </Stack>
+                                            </LocalizationProvider>
+                                        </Popover>
+                                    </>
+                                ) : (
+                                    <LocalizationProvider dateAdapter={AdapterDayjs}>
+                                        <TimePicker
+                                            label="Early In Target Time"
+                                            value={earlyInTargetTime}
+                                            onChange={(newValue) => setEarlyInTargetTime(newValue)}
+                                            disabled={loading}
+                                            views={['hours', 'minutes', 'seconds']}
+                                            format="hh:mm:ss A"
+                                            timeSteps={{ hours: 1, minutes: 1, seconds: 1 }}
+                                            slotProps={{
+                                                textField: {
+                                                    fullWidth: true,
+                                                    InputLabelProps: { shrink: true },
+                                                },
+                                            }}
+                                        />
+                                    </LocalizationProvider>
+                                )}
+
+                                <FormControlLabel
+                                    control={
+                                        <CustomSwitch
+                                            checked={enableVariation}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                setEnableVariation(checked);
+                                                if (checked && (!variationEndTime || !variationEndTime.isValid()) && earlyInTargetTime) {
+                                                    setVariationEndTime(earlyInTargetTime.add(7, 'minute'));
+                                                }
+                                            }}
+                                            disabled={loading}
+                                        />
+                                    }
+                                    label={
+                                        <Typography variant="body2" sx={{ fontWeight: 500, ml: 1 }}>
+                                            Variation
+                                        </Typography>
+                                    }
+                                    sx={{ m: 0 }}
+                                />
+
+                                <FormControlLabel
+                                    control={
+                                        <CustomSwitch
+                                            checked={countWorkingHoursFromAdjustedIn}
+                                            onChange={(e) => setCountWorkingHoursFromAdjustedIn(e.target.checked)}
+                                            disabled={loading}
+                                        />
+                                    }
+                                    label={
+                                        <Typography variant="body2" sx={{ fontWeight: 500, ml: 1 }}>
+                                            Count Working Hours &amp; OT from Adjusted In Time
+                                        </Typography>
+                                    }
+                                    sx={{ m: 0 }}
+                                />
+                            </Stack>
+                        )}
+                    </Box>
+                    )}
 
                     <TextField
                         fullWidth

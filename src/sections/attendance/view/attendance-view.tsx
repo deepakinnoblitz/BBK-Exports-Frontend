@@ -62,6 +62,11 @@ import { LeadTableHead as AttendanceTableHead } from '../../lead/lead-table-head
 import { AttendanceTableFiltersDrawer } from '../attendance-table-filters-drawer';
 import { LeadTableToolbar as AttendanceTableToolbar } from '../../lead/lead-table-toolbar';
 import { AttendanceDetailsDialog } from '../../report/attendance/attendance-details-dialog';
+import {
+    isTimeFilterActive,
+    DEFAULT_TIME_FILTER,
+    type TimeFilterValue,
+} from '../../report/components/report-attribute-filters';
 
 // ----------------------------------------------------------------------
 
@@ -109,6 +114,8 @@ export function AttendanceView() {
     const [filterEmployeeType, setFilterEmployeeType] = useState<string[]>([]);
     const [filterLine, setFilterLine] = useState<string[]>([]);
     const [filterShift, setFilterShift] = useState<string[]>([]);
+    const [inTimeFilter, setInTimeFilter] = useState<TimeFilterValue>(DEFAULT_TIME_FILTER);
+    const [outTimeFilter, setOutTimeFilter] = useState<TimeFilterValue>(DEFAULT_TIME_FILTER);
     const [openFilters, setOpenFilters] = useState(false);
 
     // Alert & Dialog State
@@ -225,7 +232,9 @@ export function AttendanceView() {
         filterDesignation,
         filterEmployeeType,
         filterLine,
-        filterShift
+        filterShift,
+        inTimeFilter,
+        outTimeFilter
     );
 
     const notFound = !data.length && !!filterName;
@@ -233,7 +242,7 @@ export function AttendanceView() {
 
     useEffect(() => {
         getHRPermissions('Attendance').then(setPermissions);
-        getDoctypeList('Employee', ['name', 'employee_name', 'shift']).then(setEmployeeOptions).catch(console.error);
+        getDoctypeList('Employee', ['name', 'employee_name', 'shift', 'employee_type']).then(setEmployeeOptions).catch(console.error);
         getDoctypeList('Shift', [
             'name',
             'shift_name',
@@ -251,6 +260,12 @@ export function AttendanceView() {
             'half_day_cutoff_time',
             'include_lunch_for_half_day',
             'include_break_for_half_day',
+            'enable_early_in_adjustment',
+            'early_in_employee_types',
+            'early_in_target_time',
+            'enable_early_in_variation',
+            'early_in_variation_minutes',
+            'count_working_hours_from_adjusted_in',
         ]).then(setShiftList).catch(console.error);
     }, []);
 
@@ -260,6 +275,7 @@ export function AttendanceView() {
         setResolvedShiftMeta(null);
         setFormData({
             status: 'Present',
+            punching_status: 'No Punches',
             attendance_date: dayjs().format('YYYY-MM-DD'),
             attendance_punches: [],
             manual: 1,
@@ -332,11 +348,34 @@ export function AttendanceView() {
         return null;
     };
 
-    const clampInTimeToShift = (inTime?: string, outTime?: string, shiftObj?: any) => {
-        if (!inTime || inTime === '00:00:00' || !shiftObj?.start_time) return inTime || '';
+    const clampInTimeToShift = (inTime?: string, outTime?: string, shiftObj?: any, employeeId?: string) => {
+        if (!inTime || inTime === '00:00:00' || !shiftObj) return inTime || '';
         const inDt = dayjs(`2000-01-01 ${inTime}`);
+        if (!inDt.isValid()) return inTime;
+
+        if (shiftObj.enable_early_in_adjustment) {
+            const empObj = employeeId ? employeeOptions.find((e) => e.name === employeeId) : null;
+            const empType = (empObj?.employee_type || '').trim().toLowerCase();
+            const allowedTypes = new Set(
+                String(shiftObj.early_in_employee_types || '')
+                    .replace(/\n/g, ',')
+                    .split(',')
+                    .map((t) => t.trim().toLowerCase())
+                    .filter(Boolean)
+            );
+            if (empType && allowedTypes.has(empType)) {
+                const targetStr = shiftObj.early_in_target_time || '08:15:00';
+                const targetDt = dayjs(`2000-01-01 ${targetStr}`);
+                if (targetDt.isValid() && inDt.isBefore(targetDt)) {
+                    return targetDt.format('HH:mm:ss');
+                }
+            }
+            return inTime;
+        }
+
+        if (!shiftObj.start_time) return inTime;
         const sStart = dayjs(`2000-01-01 ${shiftObj.start_time}`);
-        if (!inDt.isValid() || !sStart.isValid()) return inTime;
+        if (!sStart.isValid()) return inTime;
 
         const normalizedStart = sStart.format('HH:mm:ss');
         if (shiftObj.end_time) {
@@ -361,7 +400,13 @@ export function AttendanceView() {
         return inDt.isBefore(sStart) ? normalizedStart : inTime;
     };
 
-    const calculateHoursAndOvertime = (inTime?: string, outTime?: string, shiftObj?: any, isPermission?: boolean) => {
+    const calculateHoursAndOvertime = (
+        inTime?: string,
+        outTime?: string,
+        shiftObj?: any,
+        isPermission?: boolean,
+        employeeId?: string
+    ) => {
         if (!inTime || !outTime || inTime === '00:00:00' || outTime === '00:00:00') {
             return {
                 workingHoursDisplay: '0:00',
@@ -372,7 +417,7 @@ export function AttendanceView() {
             };
         }
 
-        const effectiveIn = clampInTimeToShift(inTime, outTime, shiftObj);
+        const effectiveIn = clampInTimeToShift(inTime, outTime, shiftObj, employeeId);
         const start = dayjs(`2000-01-01 ${effectiveIn}`);
         let end = dayjs(`2000-01-01 ${outTime}`);
 
@@ -467,19 +512,61 @@ export function AttendanceView() {
 
         if (hdType === 'By Timing' && shiftObj?.half_day_cutoff_time) {
             let cutoffDt = dayjs(`2000-01-01 ${shiftObj.half_day_cutoff_time}`);
-            if (cutoffDt.isValid()) {
-                if (shiftObj?.start_time) {
-                    const sStartTmp = dayjs(`2000-01-01 ${shiftObj.start_time}`);
-                    if (sStartTmp.isValid() && cutoffDt.isBefore(sStartTmp)) {
-                        cutoffDt = cutoffDt.add(1, 'day');
-                    }
+            const sStartTmp = shiftObj?.start_time ? dayjs(`2000-01-01 ${shiftObj.start_time}`) : start;
+            let sEndTmp = shiftObj?.end_time ? dayjs(`2000-01-01 ${shiftObj.end_time}`) : end;
+            if (cutoffDt.isValid() && sStartTmp.isValid()) {
+                if (cutoffDt.isBefore(sStartTmp)) {
+                    cutoffDt = cutoffDt.add(1, 'day');
                 }
-                if ((!end.isAfter(cutoffDt) || !start.isBefore(cutoffDt)) && !isPermission) {
+                if (sEndTmp.isValid() && sEndTmp.isBefore(sStartTmp)) {
+                    sEndTmp = sEndTmp.add(1, 'day');
+                }
+                const graceMinutes = Math.max(0, parseInt(shiftObj?.present_grace_minutes ?? 0, 10) || 0);
+                const rawMaxHd = parseFloat(shiftObj?.half_day_working_hours);
+                const maxHdHours = !Number.isNaN(rawMaxHd) && rawMaxHd > 0 ? rawMaxHd : 8.0;
+                const effectivePresentMinutes = Math.max(minHdMinutes, Math.floor(maxHdHours * 60) - graceMinutes);
+
+                if (!start.isAfter(sStartTmp) && !end.isBefore(sEndTmp)) {
+                    computedStatus = 'Present';
+                    displayMinutes = netWorkingMinutes;
+                } else if (!start.isAfter(sStartTmp) && !end.isBefore(cutoffDt) && end.isBefore(sEndTmp)) {
+                    if (
+                        isPermission ||
+                        (graceMinutes > 0 &&
+                            (!end.isBefore(sEndTmp.subtract(graceMinutes, 'minute')) ||
+                                netWorkingMinutes >= effectivePresentMinutes))
+                    ) {
+                        computedStatus = 'Present';
+                        displayMinutes = netWorkingMinutes;
+                    } else {
+                        computedStatus = 'Half Day';
+                        displayMinutes = hdNetMinutes;
+                    }
+                } else if (!start.isAfter(sStartTmp) && end.isBefore(cutoffDt)) {
+                    computedStatus = 'Absent';
+                    displayMinutes = hdNetMinutes;
+                } else if (start.isAfter(sStartTmp) && !start.isAfter(cutoffDt) && !end.isBefore(sEndTmp)) {
+                    if (
+                        isPermission ||
+                        (graceMinutes > 0 &&
+                            (!start.isAfter(sStartTmp.add(graceMinutes, 'minute')) ||
+                                netWorkingMinutes >= effectivePresentMinutes))
+                    ) {
+                        computedStatus = 'Present';
+                        displayMinutes = netWorkingMinutes;
+                    } else {
+                        computedStatus = 'Half Day';
+                        displayMinutes = hdNetMinutes;
+                    }
+                } else if (start.isAfter(sStartTmp) && !end.isBefore(cutoffDt) && end.isBefore(sEndTmp)) {
+                    displayMinutes = hdNetMinutes;
+                    computedStatus = minHdMinutes > 0 && hdNetMinutes < minHdMinutes ? 'Absent' : 'Half Day';
+                } else if (start.isAfter(cutoffDt) && !end.isBefore(sEndTmp)) {
                     displayMinutes = hdNetMinutes;
                     computedStatus = minHdMinutes > 0 && hdNetMinutes < minHdMinutes ? 'Absent' : 'Half Day';
                 } else {
-                    displayMinutes = netWorkingMinutes;
-                    computedStatus = minHdMinutes > 0 && netWorkingMinutes < minHdMinutes ? 'Absent' : 'Present';
+                    computedStatus = 'Absent';
+                    displayMinutes = hdNetMinutes;
                 }
             }
         } else {
@@ -513,25 +600,43 @@ export function AttendanceView() {
 
     const applyWorkingHours = (targetForm: Record<string, any>, shiftDoc: any) => {
         const clampedInTime = targetForm.in_time
-            ? clampInTimeToShift(targetForm.in_time, targetForm.out_time, shiftDoc)
+            ? clampInTimeToShift(targetForm.in_time, targetForm.out_time, shiftDoc, targetForm.employee)
             : targetForm.in_time;
 
-        if (!clampedInTime || !targetForm.out_time) {
-            return clampedInTime !== targetForm.in_time
-                ? { ...targetForm, in_time: clampedInTime }
-                : targetForm;
+        const hasIn = Boolean(clampedInTime && clampedInTime !== '00:00:00');
+        const hasOut = Boolean(targetForm.out_time && targetForm.out_time !== '00:00:00');
+
+        if (!hasIn || !hasOut) {
+            const pStatus = hasIn ? 'Missing OUT' : hasOut ? 'Missing IN' : 'No Punches';
+            return {
+                ...targetForm,
+                in_time: clampedInTime,
+                punching_status: pStatus,
+                working_hours_display: '0:00',
+                working_hours_decimal: 0,
+                official_overtime: '0:00',
+                unofficial_overtime: '0:00',
+                ...(!targetForm.leave_type && (hasIn || hasOut) ? { status: 'Present' } : {}),
+            };
         }
 
         const { workingHoursDisplay, workingHoursDecimal, officialOvertime, unofficialOvertime, computedStatus } =
-            calculateHoursAndOvertime(clampedInTime, targetForm.out_time, shiftDoc, Boolean(targetForm.is_permission));
+            calculateHoursAndOvertime(
+                clampedInTime,
+                targetForm.out_time,
+                shiftDoc,
+                Boolean(targetForm.is_permission),
+                targetForm.employee
+            );
         return {
             ...targetForm,
             in_time: clampedInTime,
+            punching_status: 'Complete',
             working_hours_display: workingHoursDisplay,
             working_hours_decimal: workingHoursDecimal,
             official_overtime: officialOvertime,
             unofficial_overtime: unofficialOvertime,
-            ...(!targetForm.leave_type && computedStatus && computedStatus !== 'Absent'
+            ...(!targetForm.leave_type && computedStatus
                 ? { status: computedStatus }
                 : {}),
         };
@@ -754,9 +859,22 @@ export function AttendanceView() {
         if (!formData.status) return 'Status is required';
 
         // Time validation for Present / Half Day / Absent / Missing
-        if (formData.status === 'Present' || formData.status === 'Half Day') {
-            if (!formData.in_time) return 'In Time is required for ' + formData.status;
-            if (!formData.out_time) return 'Out Time is required for ' + formData.status;
+        if (formData.status === 'Present') {
+            const pStatus = formData.punching_status;
+            if (pStatus === 'Missing OUT' || (formData.in_time && !formData.out_time && pStatus !== 'Complete')) {
+                if (!formData.in_time) return 'In Time is required for Present (Missing OUT)';
+            } else if (pStatus === 'Missing IN' || (formData.out_time && !formData.in_time && pStatus !== 'Complete')) {
+                if (!formData.out_time) return 'Out Time is required for Present (Missing IN)';
+            } else if (pStatus === 'Complete') {
+                if (!formData.in_time) return 'In Time is required for Present';
+                if (!formData.out_time) return 'Out Time is required for Present';
+            } else if (!formData.in_time && !formData.out_time) {
+                return 'Please enter In Time or Out Time for Present status';
+            }
+        }
+        if (formData.status === 'Half Day') {
+            if (!formData.in_time) return 'In Time is required for Half Day';
+            if (!formData.out_time) return 'Out Time is required for Half Day';
         }
         if (formData.status === 'Absent' && (formData.in_time || formData.out_time)) {
             return 'In Time and Out Time must be empty for Absent status';
@@ -1058,6 +1176,8 @@ export function AttendanceView() {
         if (update.employeeType !== undefined) setFilterEmployeeType(update.employeeType);
         if (update.line !== undefined) setFilterLine(update.line);
         if (update.shift !== undefined) setFilterShift(update.shift);
+        if (update.inTimeFilter !== undefined) setInTimeFilter(update.inTimeFilter);
+        if (update.outTimeFilter !== undefined) setOutTimeFilter(update.outTimeFilter);
         setPage(0);
     };
 
@@ -1071,6 +1191,8 @@ export function AttendanceView() {
         setFilterEmployeeType([]);
         setFilterLine([]);
         setFilterShift([]);
+        setInTimeFilter(DEFAULT_TIME_FILTER);
+        setOutTimeFilter(DEFAULT_TIME_FILTER);
         setFilterName('');
         setPage(0);
     };
@@ -1126,8 +1248,27 @@ export function AttendanceView() {
         if (touched) {
             if (required && !formData[fieldname]) {
                 errorMsg = `${label} is required`;
-            } else if ((fieldname === 'in_time' || fieldname === 'out_time') && (formData.status === 'Present' || formData.status === 'Half Day') && !formData[fieldname]) {
-                errorMsg = `${label} is required for ${formData.status}`;
+            } else if (fieldname === 'in_time' && !formData.in_time) {
+                if (formData.status === 'Half Day') {
+                    errorMsg = 'In Time is required for Half Day';
+                } else if (
+                    formData.status === 'Present' &&
+                    (formData.punching_status === 'Complete' ||
+                        formData.punching_status === 'Missing OUT' ||
+                        (!formData.out_time && formData.punching_status !== 'Missing IN'))
+                ) {
+                    errorMsg = 'In Time is required for Present';
+                }
+            } else if (fieldname === 'out_time' && !formData.out_time) {
+                if (formData.status === 'Half Day') {
+                    errorMsg = 'Out Time is required for Half Day';
+                } else if (
+                    formData.status === 'Present' &&
+                    formData.punching_status !== 'Missing OUT' &&
+                    (!formData.in_time || formData.punching_status === 'Complete')
+                ) {
+                    errorMsg = 'Out Time is required for Present';
+                }
             }
         }
 
@@ -1408,7 +1549,9 @@ export function AttendanceView() {
                         filterDesignation.length > 0 ||
                         filterEmployeeType.length > 0 ||
                         filterLine.length > 0 ||
-                        filterShift.length > 0
+                        filterShift.length > 0 ||
+                        isTimeFilterActive(inTimeFilter) ||
+                        isTimeFilterActive(outTimeFilter)
                     }
                 />
 
@@ -1426,6 +1569,8 @@ export function AttendanceView() {
                         employeeType: filterEmployeeType,
                         line: filterLine,
                         shift: filterShift,
+                        inTimeFilter,
+                        outTimeFilter,
                     }}
                     onFilters={handleFilters}
                     canReset={
@@ -1438,7 +1583,9 @@ export function AttendanceView() {
                         filterDesignation.length > 0 ||
                         filterEmployeeType.length > 0 ||
                         filterLine.length > 0 ||
-                        filterShift.length > 0
+                        filterShift.length > 0 ||
+                        isTimeFilterActive(inTimeFilter) ||
+                        isTimeFilterActive(outTimeFilter)
                     }
                     onResetFilters={handleResetFilters}
                     employeeOptions={employeeOptions}
@@ -1460,6 +1607,7 @@ export function AttendanceView() {
                                     { id: 'employee_name', label: 'Employee', minWidth: { xs: 130, md: 150 }, sx: { maxWidth: 170, display: { xs: 'none', md: 'table-cell' } } },
                                     { id: 'attendance_date', label: 'Date', minWidth: 95 },
                                     { id: 'status', label: 'Status', minWidth: 80 },
+                                    { id: 'punching_status', label: 'Punching Status', minWidth: 115, sx: { display: { xs: 'none', md: 'table-cell' } } },
                                     { id: 'attendance_source', label: 'Source', minWidth: 80 },
                                     { id: 'in_time', label: 'In Time', minWidth: 85, sx: { display: { xs: 'none', md: 'table-cell' } } },
                                     { id: 'out_time', label: 'Out Time', minWidth: 85, sx: { display: { xs: 'none', md: 'table-cell' } } },
@@ -1490,6 +1638,7 @@ export function AttendanceView() {
                                                     employeeName: row.employee_name,
                                                     attendanceDate: row.attendance_date,
                                                     status: row.status,
+                                                    punching_status: row.punching_status,
                                                     inTime: row.in_time,
                                                     out_time: row.out_time,
                                                     working_hours_display: row.working_hours_display,
@@ -1624,15 +1773,24 @@ export function AttendanceView() {
                                     return false;
                                 }
                             }, true)}
-                            {renderField(
-                                'status',
-                                'Status',
-                                'select',
-                                formData.status && !['Present', 'Absent', 'Half Day', 'Missing'].includes(formData.status)
-                                    ? ['Present', 'Absent', 'Half Day', 'Missing', formData.status]
-                                    : ['Present', 'Absent', 'Half Day', 'Missing'],
-                                { hidden: false }
-                            )}
+                            <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: '1fr 1fr' }} gap={2}>
+                                {renderField(
+                                    'status',
+                                    'Status',
+                                    'select',
+                                    formData.status && !['Present', 'Absent', 'Half Day', 'Missing'].includes(formData.status)
+                                        ? ['Present', 'Absent', 'Half Day', 'Missing', formData.status]
+                                        : ['Present', 'Absent', 'Half Day', 'Missing'],
+                                    { hidden: false }
+                                )}
+                                {renderField(
+                                    'punching_status',
+                                    'Punching Status',
+                                    'select',
+                                    ['Complete', 'Missing OUT', 'Missing IN', 'No Punches'],
+                                    { hidden: false }
+                                )}
+                            </Box>
 
                             <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: '1fr 1fr' }} gap={2}>
                                 {renderField('in_time', 'In Time', 'time', [], {
@@ -1836,20 +1994,22 @@ export function AttendanceView() {
                                 )}
                             </Box>
 
-                            <Box sx={{ mt: 1 }}>
-                                {loadingDoc ? (
-                                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                                        <CircularProgress size={32} sx={{ color: '#059669' }} />
-                                    </Box>
-                                ) : (
-                                    <BiometricPunchesTable
-                                        editable
-                                        punches={formData.attendance_punches || []}
-                                        attendanceDate={formData.attendance_date}
-                                        onPunchesChange={handlePunchesChange}
-                                    />
-                                )}
-                            </Box>
+                            {isSuperAdmin && (
+                                <Box sx={{ mt: 1 }}>
+                                    {loadingDoc ? (
+                                        <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+                                            <CircularProgress size={32} sx={{ color: '#059669' }} />
+                                        </Box>
+                                    ) : (
+                                        <BiometricPunchesTable
+                                            editable
+                                            punches={formData.attendance_punches || []}
+                                            attendanceDate={formData.attendance_date}
+                                            onPunchesChange={handlePunchesChange}
+                                        />
+                                    )}
+                                </Box>
+                            )}
                         </Box>
                     </LocalizationProvider>
                 </DialogContent>
